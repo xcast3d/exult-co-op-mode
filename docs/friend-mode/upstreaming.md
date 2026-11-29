@@ -42,6 +42,80 @@ Left off for now:
 Not standalone (part of the Target System and its hints): Ready for
 torches, Give all and Drop all.
 
+Later, once QotC itself is finished: **Targeting and controller** as one
+branch. The controller's rings, aiming and conversation choices all run
+through the Target System, so neither stands without the other. The other
+keyboard pieces left out above (backpack and paperdoll keys, Space closing
+signs, Ready, Give all and Drop all, the item menu, the new way to drop)
+would go with it. It is the biggest to untangle from co-op.
+
+### Order
+
+Smallest and most self-contained first, so the method is worked out on easy
+ones:
+
+1. **Lighting**, with the night palette fade. Finished and documented, and
+   another fork has asked about it.
+2. **Enemy health bars.** Small; a second easy one.
+3. **Smooth walking**, with the diagonal step fix.
+4. **Party formation and order.** It moves the same actors as smooth
+   walking: if it turns out to need it, stack it on the Smooth walking
+   branch and say so in its notes.
+5. **Keyboard movement** (WASD, doors when walking into them).
+6. **Smart placement and Sort.**
+7. **Corner minimap.** Needs the HUD-scaled layer it draws in.
+8. **Combat.** The most to untangle: Q targeting out, Exult's cursor in.
+9. Later: **Targeting and controller.**
+
+### How each branch is made and kept
+
+- **Name:** `standalone/<system>` (`standalone/lighting`,
+  `standalone/health-bars`, …), so they can't be mistaken for working
+  branches.
+- **Base:** upstream Exult's `master` at the time, so each one is a clean
+  pull request. Each is on its own unless its notes say it is stacked.
+- **Plain names:** no `Friend_` prefixes, no co-op calls, Exult's own
+  strings and config keys, upstream's `.clang-format`.
+- **A notes file at the root,** `STANDALONE.md`: what is in it, how to turn
+  it on, keys or defaults it changes, the files it touches, credits, and two
+  lines:
+  - `Exult base:` the upstream commit it starts from;
+  - `QotC source:` the `feature/friend-mode` commit (and release tag) it is
+    in step with.
+- **Commit trailers:** each commit carries `QotC-Source: <commit>` naming
+  the QotC commit or commits it brings over.
+- **The table below** keeps the same facts on `feature/friend-mode`.
+
+**Keeping them up to date.** Commit subjects already start with the system
+("Lighting:", "Combat System:"). To see what a branch is missing:
+
+```bash
+git log --oneline <QotC source>..feature/friend-mode -- <its files>
+```
+
+Bring over what applies, update `QotC source:` in `STANDALONE.md` and in the
+table. Check them at each QotC release (add it to [releasing](releasing.md)
+when the first branch exists), and merge upstream `master` into them now
+and then.
+
+| Branch | Exult base | QotC source | Made |
+| --- | --- | --- | --- |
+| `standalone/lighting` | | | |
+| `standalone/health-bars` | | | |
+| `standalone/smooth-walking` | | | |
+| `standalone/formation` | | | |
+| `standalone/keyboard-movement` | | | |
+| `standalone/smart-placement` | | | |
+| `standalone/minimap` | | | |
+| `standalone/combat` | | | |
+
+### Old branches on GitHub
+
+`feature/battle-orders` and `feature/controller` were working branches;
+both are fully merged into `feature/friend-mode` and have nothing it lacks.
+They were deleted from GitHub and locally on 2026-11-29 so no one takes
+them for standalone branches (last commits `8bc56d954` and `dda7ca465`). Older docs that name them are history.
+
 Not decided yet: the interface kept in the day palette at night, and two
 fixes to check against stock Exult (monster bodies kept forever after
 loading; Serpent Isle cloaks shown as plain items after loading).
