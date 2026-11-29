@@ -215,10 +215,30 @@ has, with or without lighting. So:
 - The Light spell still switches to the spell palette, **and** adds a wide,
   pale lamp (200 px, about 25 tiles) over the viewer, blocked by visible
   walls. Great Light is the same lamp; there is no separate radius.
-- Since 0.8.12 a change between night palettes (night, candle, one light,
-  many lights) fades over 0.6 s instead of jumping. The lighting takes its
-  shade tables from the palette shown part way through the fade
-  (`Game_clock::shown_palette()`).
+### Night palette fade (0.8.12)
+
+The original swaps straight between the night, candle, one-light and
+many-lights palettes as the light level crosses a threshold (under 224,
+under 640, above), so walking through a town at night jumped in three hard
+cuts. This happens with or without our lighting.
+
+- A change of night palette now fades from what is on screen to the new
+  palette over **0.6 s in 30 steps**, in real time from the main loop
+  (`Game_clock::start_light_fade` and `light_fade_frame` in `gameclk.cc`),
+  so it looks the same at any frame rate. It uses Exult's palette blending
+  (`create_intermediate`), as dawn and dusk do.
+- It starts from whatever shows: another fade under way, an hour or weather
+  transition, or the palette as set, so quick changes run into each other.
+- The light level changes all the time as you walk; a fade starts only when
+  the palette would change.
+- Guests get it too.
+- With our lighting on, the shade tables come from the palette on screen
+  part way through the fade (`Game_clock::shown_palette()`), or the fade
+  wouldn't show under the lighting. Weather transitions show for the same
+  reason.
+- The in-between palettes are marked as the game's own and carry the
+  brightness, so interface layers kept in the day palette (status bar,
+  skills bar, minimap) don't follow the fade and snap back.
 
 ## Speed
 
