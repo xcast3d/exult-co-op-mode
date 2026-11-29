@@ -72,8 +72,10 @@ ones:
 - **Name:** `standalone/<system>` (`standalone/lighting`,
   `standalone/health-bars`, …), so they can't be mistaken for working
   branches.
-- **Base:** upstream Exult's `master` at the time, so each one is a clean
-  pull request. Each is on its own unless its notes say it is stacked.
+- **Base:** our fork point from upstream Exult, `58f31e831` (1.13.1,
+  2026-10-11), so a branch holds only its feature. Each is on its own
+  unless its notes say it is stacked. Before a pull request to Exult,
+  rebase it onto upstream's `master` of the day.
 - **Plain names:** no `Friend_` prefixes, no co-op calls, Exult's own
   strings and config keys, upstream's `.clang-format`.
 - **A notes file at the root,** `STANDALONE.md`: what is in it, how to turn
@@ -82,6 +84,12 @@ ones:
   - `Exult base:` the upstream commit it starts from;
   - `QotC source:` the `feature/friend-mode` commit (and release tag) it is
     in step with.
+- **Testing:** build it in its own worktree (`git worktree add
+  ../exult-standalone-<system> standalone/<system>`, `autoreconf -i`,
+  `./configure`, `make`). Stock Exult's settings point their data folder at
+  this checkout, so give the worktree its own config with `data_path` set
+  to its own `data` (an untracked `standalone-test.cfg`) and run
+  `./exult -c standalone-test.cfg --bg`.
 - **Commit trailers:** each commit carries `QotC-Source: <commit>` naming
   the QotC commit or commits it brings over.
 - **The table below** keeps the same facts on `feature/friend-mode`.
@@ -100,7 +108,7 @@ and then.
 
 | Branch | Exult base | QotC source | Made |
 | --- | --- | --- | --- |
-| `standalone/lighting` | | | |
+| `standalone/lighting` | `58f31e831` | `d020f1641` | 2026-11-29 (`85216225c`) |
 | `standalone/health-bars` | | | |
 | `standalone/smooth-walking` | | | |
 | `standalone/formation` | | | |
