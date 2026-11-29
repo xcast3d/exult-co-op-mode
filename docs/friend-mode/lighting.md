@@ -223,9 +223,42 @@ After 60 lit frames it also times the current view once at 6:30, 7:30,
 sweep on all cores), and how many pixels' sun shadow differ between the old
 and new.
 
-The only figure written down so far is the dawn one above (30.6 ms to
-1.1 ms at 512×384). We haven't timed a busy town at night (Trinsic, Britain)
-with many lights.
+### Measured (2026-11-20, the 0.8.7 speed work)
+
+A tester at 2560×1440 found the game unplayable from about 6 to 8 am, and
+the menu cursor dragged at any hour. Dawn and dusk were the worst. The old
+sun walk climbed so slowly that nearly every pixel walked the full distance,
+and lamps were still on as well, since the game counts early morning as
+partly night.
+
+The bench run after the fix, in a town at 512×384 game pixels on an
+18-core Mac, the best of 3 runs each:
+
+| Time of day | Old walk, 1 core | Sweep, 1 core | Sweep, all cores | Faster by | Shadow pixels that differ |
+|---|---|---|---|---|---|
+| 6:30 am | 30.6 ms | 6.1 ms | **1.1 ms** | ~28× | 0.10% |
+| 7:30 am | 16.2 ms | 6.0 ms | **1.1 ms** | ~15× | 0.34% |
+| Noon | 8.7 ms | 6.0 ms | **1.1 ms** | ~8× | 2.11% |
+| 5:30 pm | 27.0 ms | 6.1 ms | **1.1 ms** | ~25× | 0.31% |
+| 9 pm | 2.2 ms | 2.1 ms | **0.4 ms** | ~5× | 0.00% |
+
+- The two gains separate cleanly. The sweep made dawn and dusk cost the same
+  as noon (6 ms on one core), and spreading across the cores took that from
+  6 ms to 1.1 ms, about 5.5×.
+- The noon difference: the old walk tested only every second or fourth pixel
+  toward the sun, and the sweep tests all of them, so thin posts and trunks
+  cast slightly fuller shadows.
+- The "old walk" column is the old sun walk inside the new code. The lamps
+  already had the 16-step limit and the faint-pixel skip, so the real old
+  cost was a little higher.
+- While playing afterwards, whole lit frames averaged 0.5 to 2.6 ms
+  (3 am, 6 am, 7:40 am, 9 am, noon, 9 pm, midnight), with between about a
+  third and all of each 120 frames reusing the light.
+- 2560×1440 is about 19 times the pixels. Scaled up, dawn was roughly
+  580 ms a frame before and should be around 20 ms now on that Mac; fewer
+  cores means slower. We never got real numbers from the tester's PC.
+
+We haven't timed a busy town at night (Trinsic, Britain) with many lights.
 
 ## Settings
 
