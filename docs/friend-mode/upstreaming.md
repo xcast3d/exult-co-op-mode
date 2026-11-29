@@ -90,6 +90,13 @@ ones:
   this checkout, so give the worktree its own config with `data_path` set
   to its own `data` (an untracked `standalone-test.cfg`) and run
   `./exult -c standalone-test.cfg --bg`.
+- **CI guard first:** stock Exult's GitHub workflows run on every push and
+  fail on a fork. Each branch's first commit guards their jobs with
+  `github.repository_owner == 'exult'`, as QotC's `ab0668a41` did (the
+  workflow lines of that commit, without `friend-mode-windows.yml`).
+- **When it's tested:** commit, then remove the worktree folder
+  (`git worktree remove --force ../exult-standalone-<system>`). The branch
+  stays in git and on GitHub.
 - **Commit trailers:** each commit carries `QotC-Source: <commit>` naming
   the QotC commit or commits it brings over.
 - **The table below** keeps the same facts on `feature/friend-mode`.
@@ -108,8 +115,8 @@ and then.
 
 | Branch | Exult base | QotC source | Made |
 | --- | --- | --- | --- |
-| `standalone/lighting` | `58f31e831` | `d020f1641` | 2026-11-29 (`85216225c`) |
-| `standalone/health-bars` | | | |
+| `standalone/lighting` | `58f31e831` | `d020f1641` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`) |
+| `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | | | |
 | `standalone/formation` | | | |
 | `standalone/keyboard-movement` | | | |
