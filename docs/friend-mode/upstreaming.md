@@ -8,7 +8,45 @@ are, where the code is, and what to untangle first.
 Everything here is GPL, like Exult. Upstream Exult formats with its
 `.clang-format` and wants one feature per pull request.
 
-## Candidates
+## Standalone branches (decided 2026-11-29)
+
+Quest of the Companions stays one project: most of its systems lean on
+co-op and the Target System. What we offer other forks and upstream is a
+clean branch for each feature that stands alone, pushed to our repo.
+Nothing is split yet.
+
+| Branch | What goes in it | Notes |
+| --- | --- | --- |
+| **Combat** | Simple Avatar orders, smarter enemy AI, flanking and backstabs for enemies and companions | Ours picks whom to attack with Q (the Target System); on the branch, Exult's own cursor picks instead |
+| **Smooth walking** | Actors glide between tiles; diagonal steps take longer than straight ones | |
+| **Party formation and order** | The original game's formation for each party size; reordering without leaving and rejoining; doors held until the last member is through and single file near them; two columns in swamps and passages; "Hold here!" with a natural stop and idling, "Journey Onward!" to follow | |
+| **Lighting** | The experimental lighting ([lighting](lighting.md)), and the night palette fade (`gameclk.cc`) | Done apart from bug fixes. The fade works without the lighting too |
+| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding); doors open when you walk into them, from standing as well as mid-walk | The branch's README must list the default keys it overrides. Exult already opens doors when you walk with the mouse. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch |
+| **Smart placement and Sort** | Items go to the first free spot in a container window; Sort lays it out by kind | Made for the controller; on a branch, plain buttons. The kind list names Black Gate shapes |
+| **Enemy health bars** | Optional bars over hurt foes | |
+| **Corner minimap** | A small ground map with dots | Drop the co-op player dots |
+
+Not to be split out:
+- **Space closes signs and books:** Space is the Target System's use key;
+  in Exult, Escape or a right click closes them.
+- **The font's asterisk:** only needed for our chat and emotes.
+- **Return to Main Menu:** minor, added for testing.
+- **Combat pause in single player:** Exult has it already. Ours only adds
+  Space as the pause key when nothing is targeted.
+
+Left off for now:
+- **Backpack and paperdoll keys:** made for the controller and keyboard
+  play; maybe later with Keyboard movement.
+- **Feeding menu (F).**
+
+Not standalone (part of the Target System and its hints): Ready for
+torches, Give all and Drop all.
+
+Not decided yet: the interface kept in the day palette at night, and two
+fixes to check against stock Exult (monster bodies kept forever after
+loading; Serpent Isle cloaks shown as plain items after loading).
+
+## Candidates (October notes)
 
 | Feature | What it does | Where | Co-op ties |
 | --- | --- | --- | --- |
