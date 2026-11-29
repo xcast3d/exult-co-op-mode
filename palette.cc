@@ -231,6 +231,26 @@ static int ui_palette_mode_to_number(int mode) {
 	}
 }
 
+const Palette& Palette::day_palette() {
+	static std::unique_ptr<Palette> day;
+	// Loaded again when the game changes: before one is chosen (Exult's
+	// own menu) palettes.flx isn't Black Gate's or Serpent Isle's.
+	static uint32 day_game = 0;
+	if (day && day_game != Game::Get_unique_gamecode()) {
+		day.reset();
+	}
+	if (!day) {
+		day_game = Game::Get_unique_gamecode();
+		day = std::make_unique<Palette>(this);
+		try {
+			day->load(PALETTES_FLX, PATCH_PALETTES, PALETTE_DAY);
+		} catch (...) {
+			// palettes.flx not available: the copy of this one stands in.
+		}
+	}
+	return *day;
+}
+
 void Palette::update_ui_layer_palettes() {
 	if (win == nullptr) {
 		return;
@@ -517,7 +537,7 @@ void Palette::create_palette_map(const Palette* to, unsigned char* buf) const {
  *  Creates a palette in-between two palettes.
  */
 
-std::unique_ptr<Palette> Palette::create_intermediate(const Palette& to, int nsteps, int pos) const {
+std::unique_ptr<Palette> Palette::create_intermediate(const Palette& to, int nsteps, int pos, bool repaint) const {
 	auto newpal = std::make_unique<Palette>();
 	if (fades_enabled) {
 		for (int c = 0; c < 768; c++) {
@@ -536,7 +556,8 @@ std::unique_ptr<Palette> Palette::create_intermediate(const Palette& to, int nst
 	// Reset palette data and set.
 	memset(newpal->pal2, 0, 768);
 	newpal->border255 = true;
-	newpal->apply(true);
+	newpal->brightness = brightness;    // As set, or a fade flashes.
+	newpal->apply(repaint);
 	return newpal;
 }
 

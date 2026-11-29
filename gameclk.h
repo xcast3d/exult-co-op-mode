@@ -49,6 +49,15 @@ class Game_clock : public Time_sensitive {
 	int                                 fog;    // >0 if there is fog.
 	bool                                was_foggy;
 	std::unique_ptr<Palette_transition> transition;    // For smooth palette transitions.
+	// A change of light at night (moving toward or away from lamps and
+	// torches) fades over a moment instead of cutting from one palette to
+	// the next.  Real time, from the main loop.
+	std::unique_ptr<Palette> light_fade_from, light_fade_to, light_fade_now;
+	int                      light_fade_target = -1;    // The palette it ends on.
+	uint32                   light_fade_start  = 0;
+	int                      light_fade_pos    = -1;
+	void                     start_light_fade(int palette);
+	void                     end_light_fade(bool apply);
 	unsigned short                      time_rate;
 	void                                set_time_palette(bool force);
 	void                                set_light_source_level(int lev);
@@ -119,10 +128,26 @@ public:
 		old_invisible            = false;
 		dungeon                  = 255;
 		transition.reset();
+		end_light_fade(false);
 	}
+
+	// Each frame: the next step of a light fade, if one is going.
+	void light_fade_frame();
+	// The palette on screen when it isn't the game's own (a fade or a
+	// transition part way), else null.
+	const Palette* shown_palette() const;
 
 	void set_overcast(bool onoff);      // Start/end cloud cover.
 	void set_fog(bool onoff);           // Start/end cloud cover.
+
+	bool is_foggy() const {
+		return fog > 0;
+	}
+
+	bool is_overcast() const {    // Overcast, a rain storm or snow.
+		return overcast > 0;
+	}
+
 	void increment(int num_minutes);    // Increment clock.
 	void handle_event(unsigned long curtime, uintptr udata) override;
 	void fake_next_period();    // For debugging.

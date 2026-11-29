@@ -36,6 +36,7 @@ private:
 		id_audio_options,
 		id_game_display_options,
 		id_game_engine_options,
+		id_lighting,
 		id_input,
 		id_quit,
 		id_count
@@ -72,6 +73,7 @@ public:
 	void game_display_options();
 	void game_engine_options();
 	void input_options();
+	void lighting_options();    // Experimental lighting.
 
 	static void  do_exult_menu();
 	Gump_button* on_button(int mx, int my) override;
