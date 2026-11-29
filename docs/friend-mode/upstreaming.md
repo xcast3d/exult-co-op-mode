@@ -117,7 +117,7 @@ and then.
 | --- | --- | --- | --- |
 | `standalone/lighting` | `58f31e831` | `d020f1641` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`) |
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
-| `standalone/smooth-walking` | | | |
+| `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
 | `standalone/formation` | | | |
 | `standalone/keyboard-movement` | | | |
 | `standalone/smart-placement` | | | |
