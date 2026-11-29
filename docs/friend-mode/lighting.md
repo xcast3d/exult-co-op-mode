@@ -1,0 +1,312 @@
+# Lighting (experimental)
+
+How the lighting works, why it works that way, and what it costs. It is off
+by default: the Lighting page of the game menu, or Ctrl+Shift+L, turns it on.
+Ctrl+Alt+Shift+L cycles the debug views (height, light, normal).
+
+The code is the `Relight` namespace in [gamerend.cc](../../gamerend.cc) and
+[gamerend.h](../../gamerend.h); the window's light layer is in
+[imagewin.cc](../../imagewin/imagewin.cc) (`set_light_overlay`). It was added
+in 0.8.6 (merge `dc21eee17`) and changed in 0.8.7, 0.8.9, 0.8.10 and 0.8.12;
+see the history at the end.
+
+## The idea
+
+The original pixels stay as they are. While the map paints, every pixel
+gets a **height**, a **facing** (top, east face or south face) and a few
+flags, worked out from the 3D box of the shape that drew it. From that
+height map the lighting traces sun shadows, ambient occlusion, light through
+doors and windows, and lamp pools, then puts the result over the frame.
+
+Units are game pixels: a tile is 8 px, and one lift raises a pixel 4 px up
+and 4 px left, so a world point (wx, wy, z) shows at (wx - z, wy - z).
+
+## Recording the heights
+
+- `stamp()` gives each painted pixel the highest point of its object's box
+  along the line of sight: the top, or the east or south face, whichever is
+  nearest. That is also the pixel's facing.
+- Parts drawn beyond the box's south or east side (a ship's sail) count as
+  hanging from the top of the box, not lying at its foot; otherwise the
+  lower half of a sail sat in the shadow of the upper half. Figures are
+  drawn bigger than their tile, so they are left out of this rule.
+- A rim a lift or so deep (the edge of a roof piece) counts as part of the
+  top, or every roof piece gets an outline.
+- Each pixel also records the **base** of what stands there, so the flying
+  carpet doesn't darken the ground beside it as a wall would, and whether it
+  is a **figure** (a person or creature), so figures' shadows start at their
+  feet.
+- The buffer reaches **128 px past the screen** on every side, and things
+  just out of view are stamped there (`scan_world`), so shadows don't pop in
+  as you walk.
+- Moongates and vehicle frames (barges) cast nothing.
+
+## Roofs and rooms
+
+Exult hides the roof when you go indoors. The lighting keeps using it:
+
+- The hidden roof is stamped into a separate **casters** map, so the
+  building still casts its shadow outside, and the floor straight below it is
+  marked **covered** (indoors).
+- The floor used is the viewer's storey (5 lifts), not the height they stand
+  at, so stairs don't flicker; part way up stairs with the floor above
+  shown, that floor is used.
+- A room by day is dimmer than outside, but a room **open to the outside**
+  (`room_is_open`: a window or open shutter, or floor you can walk across
+  from where you stand to open sky) is lit almost fully.
+- **Doorway light:** a two-pass chamfer distance over the indoor floor from
+  every uncovered floor pixel. The floor near an opening takes up to 75% of
+  the light outside (all of it from sunlit ground, about half from shade),
+  fading over 168 px. It spreads only across floor, so walls stop it.
+- **Sunbeams:** indoor floor that can see the sun out through a door or
+  window gets a patch of direct sun, slanting with the time of day. The ray
+  has to leave below the eaves (about a door's height, 26 px over the
+  floor), not through the roof.
+- **Windows and shutters** are found by name ("window" or "shutters", but
+  not "closed"), and each puts a soft daylight lamp on the room's side of the
+  wall.
+- A light under a roof that is still shown (you are outside) doesn't light
+  the roof.
+
+## The sun
+
+- **Path:** the sun rises in the east (+x), swings round through the
+  **north** (-y) at noon and sets in the west. It does not pass overhead.
+  With Ultima VII's view looking down from the south, a sun in the north
+  makes noon shadows fall toward the viewer, onto the ground you can see,
+  instead of shrinking to nothing under each object.
+- **Height:** elevation is 0.10 + 0.78 × sin(angle) radians, so at most
+  about 50° at noon. Keeping it low keeps shadows long all day.
+- **Screen direction:** the walk toward the sun is the sun's ground
+  direction minus the slope on both axes, since rising in height moves a
+  point up and left on screen.
+- **Fading:** shadows and sunlight fade in over the first part of the
+  morning and out before dusk (× min(1, 4 × sin)).
+- **Colour (full colour):** warm sun, golden when low; cool sky light in
+  the shade.
+- **Faces:** east and south faces are brighter or darker by how squarely
+  the sun hits them, between 0.75 and 1.3.
+- **Dead zone:** a step of just over a lift (5 px) casts no shadow, so the
+  rows of a sloped roof don't shade each other. Figures skip most of it, so
+  their shadows join their feet, but they keep it on their own pixels so
+  they don't shade themselves.
+
+### Sun shadows: one sweep per line
+
+A pixel is in shadow when something within 240 px toward the sun stands
+above the sun's ray from it. The first version walked that ray from every
+pixel, which was slow at dawn and dusk because a low ray seldom clears
+anything. Now (`sweep_shadows`, 0.8.7) each line of pixels toward the sun is
+swept once, keeping the highest thing in reach with a sliding maximum (a
+monotonic deque), so every hour costs the same. At 6:30 am at 512×384 that
+took sun shadows from 30.6 ms to 1.1 ms. The old walk is kept as
+`march_shadows` to compare against in the bench.
+
+Soft shadows blur the shadow mask with a 5×5 box. Hard shadows skip the blur.
+
+### Ambient occlusion
+
+For each pixel, 8 directions at 3 and 7 px: neighbours higher by more than
+the dead zone, and rising from about this pixel's level (not something in
+the air), add occlusion. Some stays in fog so things still stand on the
+ground.
+
+## Lamps
+
+`scan_world` collects lights each frame:
+
+| Source | How it's found | Radius (px) | Notes |
+|---|---|---|---|
+| Lamps, fires, sconces | `get_object_light()` (the game's own light data) | 60–140 by light level; 128 indoors | Warm; at the middle of the object's top |
+| Carried torches | `get_light_source()` on party members | 85–130; 128 indoors | Head high, power 0.8 |
+| Light spell | `is_special_light()` | 200 | Pale, even spread, over whoever the view follows |
+| Windows, open shutters | By name | 64 | Daylight, indoors by day only |
+| Moongates, magic items | By name ("magic", "moongate", "crystal", "wand", …, not "dispel"/"unlock") | 36–72 | Blue round glow on the picture, no shadows |
+| Magic the party wears | By name, per worn item | 60 | A fifth of a torch each |
+
+Indoors and in dungeons a lamp fills the room evenly to about 16 tiles
+(128 px). By day indoor lamps run at half strength, so daylight through
+doors and windows leads. Magic glows faintly even by day.
+
+**Blocking:** each lit pixel walks toward the lamp through the heights, at
+most 16 steps. Only what is shown blocks lamps: the hidden roof or a
+dungeon's ceiling would shut every light in. Low clutter doesn't block, and
+things above the lamp (tree tops) take a gentler share unblocked, so pools
+have no hard rim. Pixels too faint to see (under 0.004) skip the walk.
+
+**Soft lamp shadows** (0.8.9): the light each lamp loses where it is blocked
+goes into a separate buffer, which is blurred 5×5 like the sun's shadows and
+taken off again, never below what was there before the lamps.
+
+Facing counts too: surfaces facing the lamp get more of it.
+
+## Night edges
+
+At night the edges of the view fade toward dark in an oval (Subtle 35%,
+Deeper 55%; 70% of that in dungeons), a little like fog of war. Lamps are
+added afterwards, so they still glow at the edges.
+
+## Weather
+
+From 0.8.10. Fog scatters sunlight, so in fog the sun's direction is lost:
+shadows, sunlight boost, the sun's warm tint and face contrast fade out.
+Overcast (and a rain storm) halves them. How hazy it is (0 clear, 0.5
+overcast, 1 fog) eases over **4 seconds**, the same time as the weather
+palette's own change (20 ticks of 200 ms), so shadows fade as the fog rolls
+in. While it eases, the screen repaints every frame (`Relight::fading()` in
+`exult.cc`).
+
+Not done: cloud shadows, light on rain and snow, lightning.
+
+## Getting it onto the screen
+
+Two modes (Colour on the Lighting page):
+
+- **Full colour** (default): the light goes to the window as two layers at
+  the game's own pixel size, scaled with the game so they line up with every
+  scaler:
+  - a **multiply ×2** layer (128 = unchanged), for shadows and sun;
+  - an **additive glow** layer: lamp light × each pixel's colour in the
+    *day* palette. This is what lets a lamp bring colours back out of a
+    near-black dungeon, instead of only scaling dark pixels.
+
+  Pixels drawn over the map afterwards (gumps, text, the cursor) are found by
+  comparing with a copy of the painted map, and left unlit.
+- **Game palette:** the light is turned into one of 20 shade levels and
+  each pixel is swapped for its nearest colour in the current palette
+  (tables rebuilt when the palette changes). Colours from 0xE0 up (water and
+  other cycling colours) are left alone.
+
+Save thumbnails and the load screen are left unlit (`Relight::Pause`), and
+menus and scenes clear the layer.
+
+## The original palettes
+
+The lighting sits **on top of** the game's palettes and doesn't replace
+them. [gameclk.cc](../../gameclk.cc) `get_final_palette` still picks the
+night, candle, one-light, many-lights and spell palettes as Exult always
+has, with or without lighting. So:
+
+- At night, carrying a torch still switches to the candle or light palettes,
+  and the lighting adds its own pools over that.
+- The Light spell still switches to the spell palette, **and** adds a wide,
+  pale lamp (200 px, about 25 tiles) over the viewer, blocked by visible
+  walls. Great Light is the same lamp; there is no separate radius.
+- Since 0.8.12 a change between night palettes (night, candle, one light,
+  many lights) fades over 0.6 s instead of jumping. The lighting takes its
+  shade tables from the palette shown part way through the fade
+  (`Game_clock::shown_palette()`).
+
+## Speed
+
+Everything here is per frame, on the CPU:
+
+- **The whole view is relit on every repaint.** Shadows reach across the
+  screen, so `paint_dirty` grows any repaint to the full game view while
+  lighting is on.
+- **Reuse:** if nothing the light depends on changed (view position,
+  minute, fog, settings, dungeon, roof, every height, facing and lamp), the
+  last light is reused. Menus, the cursor and animations don't retrace.
+- **All cores:** `Row_pool` splits every row loop across the CPU, with up to
+  7 worker threads plus the calling one, each taking bands of rows. Rows are
+  independent, so the result is the same as one core.
+- **Lamps:** at most 16 steps per blocking walk, and none for pixels too
+  faint to see.
+- **GPU upload:** only the rows of the light layers that changed are sent.
+
+### Timing it
+
+Run with `QOTC_RELIGHT_BENCH=1` in the environment. Every 120 frames it
+prints the average and worst lighting time, and how many frames were reused.
+After 60 lit frames it also times the current view once at 6:30, 7:30,
+12:00, 17:30 and 21:00, three ways (old walk on one core, sweep on one core,
+sweep on all cores), and how many pixels' sun shadow differ between the old
+and new.
+
+The only figure written down so far is the dawn one above (30.6 ms to
+1.1 ms at 512×384). We haven't timed a busy town at night (Trinsic, Britain)
+with many lights.
+
+## Settings
+
+Saved under `config/video/lighting/`:
+
+| Key | Values | Default |
+|---|---|---|
+| `enabled` | yes, no | no |
+| `shadows` | soft, hard | soft |
+| `strength` | low, medium, high | medium |
+| `colour` | full, palette | full |
+| `sunlight` | off, soft, bright | soft |
+| `night_edges` | off, subtle, deeper | subtle |
+
+## Co-op
+
+Each player lights their own screen. Night lighting and the Light spell
+lamp follow the actor the view follows (`get_camera_actor()`), so a guest
+sees light around their own companion. Nothing about lighting is sent over
+the network beyond the world state it reads (lamps turned on, shutters,
+weather from the host's clock).
+
+## Problems we hit: roofs and stairs
+
+Roof tiles and stairs gave the most trouble, because Ultima VII's roofs and
+stairs are stacks of shapes, not surfaces.
+
+**Roof tiles**
+- *Outlines on every roof piece.* Each piece's box has a shallow rim, which
+  read as a ledge and drew a dark line round every tile. A rim a lift or so
+  deep (5 px or less below the top) now counts as part of the top
+  (`stamp`, 0.8.6).
+- *Sloped roofs striped with shadow.* The rows of a sloped roof step up a
+  lift at a time, and each step shaded the next. Sun shadows and ambient
+  occlusion ignore steps under the 5 px dead zone.
+- *Going indoors lost the building's shadow.* Exult hides the roof, so the
+  heights had a hole where it was. The hidden roof is stamped into
+  `casters` (it still casts) and marks the floor below as covered (shade
+  and indoor light), without showing up in what lamps are blocked by.
+  Otherwise the hidden roof, or a dungeon ceiling, would shut every lamp in.
+- *Lamps lighting the roof from inside.* Seen from outside, a lamp under a
+  roof that is shown lit the roof tiles above it. A lamp is now dropped when
+  something shown stands more than 12 px above it at its spot (0.8.6,
+  `3c633ddde`).
+
+**Stairs** (playtest 2026-11-24, item 10; fixed in 0.8.12)
+- *Flicker on every tread.* The covered floor and the room's light were
+  worked out from the height the viewer stood at, and each tread is a lift
+  higher, so all of it was redone, step by step. It now goes from the
+  storey's floor (lift rounded down to a multiple of 5).
+- *A shadow across the floor above.* Part way up, with the upper floor
+  already shown, the cover was cast a storey too low until you reached the
+  top. When the viewer is between floors and the floor above is shown,
+  that floor is the one used.
+- *Still open:* a carried torch is a lamp at the carrier's lift plus its
+  height, so on stairs it still moves up a lift at each step, and each tread
+  takes light as a little floor of its own. The plan in the feedback notes
+  was to have the torch follow the storey's floor (or ease between steps)
+  and to light stair shapes as a slope between floors. Neither is done.
+
+## Known gaps and ideas
+
+- Windows, magic items and moongates are found by item name, so they work
+  for any game with English names. A shared data file (light sources,
+  see-through shapes, roofs) would be cleaner.
+- Not checked for this doc: Serpent Isle.
+- Time a busy town at night with the bench.
+- Small repaints always grow to the full view, and the light is retraced
+  whenever the party moves. Keeping work between frames while walking would
+  be the next speed step.
+- Weather: cloud shadows, lit rain and snow, lightning.
+
+## History
+
+- **0.8.6** (`eeb37caa9`, `3c633ddde`): first version: heights, sun shadows,
+  AO, roofs, doorways, windows, lamps, magic glows, night edges, full colour
+  and palette modes; then sunbeams, open rooms, moongates.
+- **0.8.7** (`b8040386a`): one sweep per line for sun shadows, reuse,
+  changed rows only, all cores, faint-lamp skip, bench switch.
+- **0.8.9** (`50db14f5f`, `8d401f79b`): shadows from the feet, sails
+  unshaded, soft lamp shadows; no halo round the flying carpet.
+- **0.8.10** (`5000798f1`): fog and overcast aware.
+- **0.8.12** (`d637e05df`): night palettes fade over 0.6 s; stairs lit by the
+  storey shown.
