@@ -91,6 +91,29 @@ Exult hides the roof when you go indoors. The lighting keeps using it:
   their shadows join their feet, but they keep it on their own pixels so
   they don't shade themselves.
 
+### Sun warmth and the Sunlight setting
+
+There is no separate layer for the sun's warmth. It is part of the light
+value each pixel gets, which can go above 1 (brighter than the original)
+as well as below it (shade). In full colour that value goes into the
+multiply ×2 layer, where 128 is unchanged, so the same layer both darkens
+shadows and warms sunlit ground (see "Getting it onto the screen").
+
+- **Warm sun:** sunlit pixels are multiplied by the sun's colour, which
+  changes with its height. A low sun is golden (red 1.12, green 0.92, blue
+  0.72) and from mid-morning it is nearly white (1.03, 1.00, 0.95).
+- **Cool shade:** pixels in shadow get a cool sky light instead (0.92,
+  0.97, 1.10), so shade reads as blue-ish rather than only darker.
+- **Sunlight setting:** brightens what the sun reaches, by 0% (Off), 12%
+  (Soft, the default) or 25% (Bright). It never brightens shadows or
+  indoors, and it fades in after dawn and out before dusk like the shadows.
+  Doorway light and sunbeams indoors use the same boost, and a sunbeam
+  reads 8% brighter again.
+- **Fog:** warmth, cool shade and the boost all ease toward plain white
+  light as the fog comes in; overcast goes half way (see Weather).
+- **Game palette mode** has no tint: only the brightness is used, and above
+  1 it picks one of four brighter shade levels (7.5% each).
+
 ### Sun shadows: one sweep per line
 
 A pixel is in shadow when something within 240 px toward the sun stands
@@ -325,6 +348,8 @@ stairs are stacks of shapes, not surfaces.
   for any game with English names. A shared data file (light sources,
   see-through shapes, roofs) would be cleaner.
 - Not checked for this doc: Serpent Isle.
+- Helm of Light: not reached in playtests yet. Check how it lights (it is
+  probably a carried light source, like a torch).
 - Time a busy town at night with the bench.
 - Small repaints always grow to the full view, and the light is retraced
   whenever the party moves. Keeping work between frames while walking would
