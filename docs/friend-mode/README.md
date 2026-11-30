@@ -70,7 +70,8 @@ protected and what is still open in [security](security.md); how the work splits
 the host leading a companion in [leading a
 companion](leading-companions.md); how the experimental lighting works
 in [lighting](lighting.md); archers picking up their spent arrows and bolts
-in [ammo pickup](ammo-pickup.md); what could go to
+in [ammo pickup](ammo-pickup.md); showing a carried shield in the world, shield
+blocking and the hand rule in [shield in the world](shield-in-world.md); what could go to
 upstream Exult in
 [upstreaming notes](upstreaming.md).
 

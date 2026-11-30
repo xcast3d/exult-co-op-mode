@@ -759,6 +759,10 @@ int Actor::get_effective_weapon_shape() const {
 	}
 }
 
+#ifdef FRIEND_TEST_KEYS
+static bool Shield_box_wanted();    // Test builds: the shield's test square.
+#endif
+
 /**
  *  Add dirty rectangle(s).
  *  @return Returns false if not on screen.
@@ -786,6 +790,13 @@ bool Actor::add_dirty(bool figure_rect    // Recompute weapon rectangle.
 			weapon_rect.w = 0;
 		}
 	}
+#ifdef FRIEND_TEST_KEYS
+	if (Shield_box_wanted()) {    // The test square can stick out a little.
+		TileRect r = gwin->get_shape_rect(this);
+		r.enlarge(c_tilesize);
+		gwin->add_dirty(gwin->clip_to_win(r));
+	}
+#endif
 	if (weapon_rect.w > 0) {    // Repaint weapon area too.
 		TileRect r = weapon_rect;
 		int      xoff;
@@ -2261,10 +2272,74 @@ void Actor::paint() {
 	}
 }
 
+#ifdef FRIEND_TEST_KEYS
+/*
+ *  Friend Mode test builds (QOTC_TEST_SHIELD_BOX=1, 2026-11-29): a square
+ *  where a carried shield would go, to judge its placement before there is
+ *  art for it (docs/friend-mode/shield-in-world.md).  The shield hand is a
+ *  guess: the weapon hand (wihh.dat) mirrored across the figure's middle.
+ *  Red: the shield would be behind the body (facing away); green: in front.
+ *  The party only.
+ */
+static bool Shield_box_wanted() {
+	static const bool wanted = std::getenv("QOTC_TEST_SHIELD_BOX") != nullptr;
+	return wanted;
+}
+
+static bool Shield_box_pos(Actor* actor, int& sx, int& sy, bool& behind) {
+	// The party only (the Avatar and the companions).
+	if (actor->get_party_id() < 0 && actor != Game_window::get_instance()->get_main_actor()) {
+		return false;
+	}
+	const Game_object* shield = actor->get_readied(rhand);
+	if (!shield || shield->get_info().get_weapon_info() || !shield->get_info().get_armor_info()) {
+		return false;    // Only a shield (armour in the off hand).
+	}
+	const int     frame = actor->get_framenum();
+	unsigned char ax;
+	unsigned char ay;
+	actor->get_info().get_weapon_offset(frame & 0x1f, ax, ay);
+	Shape_frame* pic = actor->get_shape();
+	if (ax == 255 || !pic) {
+		return false;    // Lying down, or no hand on this frame.
+	}
+	int hx = -ax;    // The weapon hand, from the figure's hot spot.
+	int hy = -ay;
+	if (frame & 32) {    // A mirrored frame (east or west).
+		std::swap(hx, hy);
+	}
+	const int mid = (pic->get_xright() - pic->get_xleft()) / 2;
+	sx            = 2 * mid - hx;
+	sy            = hy;
+	behind        = (frame & 16) == 0;    // Frames 0-15 face north (or west).
+	return true;
+}
+
+static void Shield_box_paint(Actor* actor) {
+	int  sx;
+	int  sy;
+	bool behind;
+	if (!Shield_box_wanted() || actor->get_flag(Obj_flags::invisible) || !Shield_box_pos(actor, sx, sy, behind)) {
+		return;
+	}
+	int xoff;
+	int yoff;
+	Game_window::get_instance()->get_shape_location(actor, xoff, yoff);
+	constexpr int w = 6;
+	constexpr int h = 8;
+	Image_window8* win = Game_window::get_instance()->get_win();
+	win->fill8(0, w + 2, h + 2, xoff + sx - w / 2 - 1, yoff + sy - h / 2 - 1);    // Black edge.
+	win->fill8(Shape_manager::get_special_pixel(behind ? HIT_PIXEL : POISON_PIXEL), w, h, xoff + sx - w / 2, yoff + sy - h / 2);
+}
+#endif
+
 /*
  *  Draw the weapon in the actor's hand (if any).
  */
 void Actor::paint_weapon() {
+#ifdef FRIEND_TEST_KEYS
+	Shield_box_paint(this);
+#endif
 	int weapon_x;
 	int weapon_y;
 	int weapon_frame;
