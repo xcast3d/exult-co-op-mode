@@ -24,6 +24,45 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
+## Unreleased (0.8.13)
+
+### Changed
+
+- Magic things the party wears or holds glow more: a wand alone gives a
+  soft light, a full set of magic armour about a torch's worth. Swamp
+  boots, the magic rings and the firedoom staff glow too.
+- The journal's automatic notes (with Autonotes on) tell the story: about
+  250 notes for steps of the quests and 85 for the people who matter, in
+  place of code names such as IOLO_BARKED. Notes already in a journal that
+  were only a code name are removed.
+- Short journal notes share a page: the next note follows on the same page
+  when there is room, instead of every note starting a new page.
+- The minimap shows mountains in black, not the passages inside them, and
+  marks the ways in.
+- The journal's pages turn with the controller's shoulder buttons, as the
+  spellbook's do.
+- Sorting a pack or chest, or moving things around in it, shows the same
+  for everyone in a Co-Op game.
+
+### Fixed
+
+- "Steal all" (and "Take all" on things that aren't yours) now asks once
+  and takes everything on the second press.
+- A guest switching companions no longer fills the screen with "switches
+  to" lines: each player's newest switch replaces the last.
+- Guests can use kegs and casks.
+- A guest can look in another party member's paperdoll or pack but no
+  longer drag things out of it (which could make an item vanish on the
+  guest's screen).
+- Bodies left from saves made before 0.8.10 are cleared when the area
+  loads, not only after leaving and coming back.
+- Lightning flashes no longer cause a hitch with the lighting on.
+- Near buildings, walls and trees, companions close in around the leader
+  instead of running round (or in through a door) to keep their places
+  in the formation.
+- Walking with the controller starts at once, instead of a slow first
+  step.
+
 ## 0.8.12, 2026-11-28 (build 310)
 
 ### Added

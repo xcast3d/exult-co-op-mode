@@ -909,6 +909,11 @@ inline unsigned long Get_quality_flags(unsigned char qualbyte    // Quality byte
  *  map patch's).  Main map only.
  */
 
+// Bodies from an older save, read in this superchunk: removed once it is
+// read (2026-11-29: marked temporary, they lay there until the area was
+// left and seen again).
+static std::vector<Game_object_shared> stale_bodies;
+
 static uint64 Body_spot(int shnum, int tx, int ty) {
 	return (static_cast<uint64>(shnum) << 32) | (static_cast<uint64>(tx) << 16) | static_cast<uint64>(ty);
 }
@@ -1152,15 +1157,20 @@ void Game_map::read_ireg_objects(
 			// Friend Mode (0.8.10): a monster's body from a save made before
 			// bodies kept their temporary flag (bit 1 unset) is temporary
 			// again, unless it is an NPC's or the game's map placed it there.
+			bool stale = false;
 			if (extbody && !container && !(entry[6] & 3) && npc_num < 0 && get_num() == 0 && !Game::is_editing()) {
 				const int x = (scx + cx) * c_tiles_per_chunk + tilex;
 				const int y = (scy + cy) * c_tiles_per_chunk + tiley;
 				if (!Original_body_spots().count(Body_spot(shnum, x, y))) {
 					oflags |= 1 << Obj_flags::is_temporary;
-					cout << "Friend Mode: body at " << x << ',' << y << " from an older save will be cleaned up" << endl;
+					stale = true;
+					cout << "Friend Mode: body at " << x << ',' << y << " from an older save is removed" << endl;
 				}
 			}
 			const Dead_body_shared b = std::make_shared<Dead_body>(shnum, frnum, tilex, tiley, lift, npc_num);
+			if (stale) {
+				stale_bodies.push_back(b);
+			}
 			obj                      = b;
 			if (npc_num > 0) {
 				gwin->set_body(npc_num, b.get());
@@ -1328,6 +1338,13 @@ void Game_map::get_superchunk_objects(int schunk    // Superchunk #.
 	get_map_objects(schunk);       // Get map objects/scenery.
 	get_ifix_objects(schunk);      // Get objects from ifix.
 	get_ireg_objects(schunk);      // Get moveable objects.
+	for (const Game_object_shared& body : stale_bodies) {    // Friend Mode.
+		if (body->get_chunk()) {
+			body->delete_contents();
+			body->remove_this(nullptr);
+		}
+	}
+	stale_bodies.clear();
 	schunk_read[schunk] = true;    // Done this one now.
 	map_patches->apply(schunk);    // Move/delete objects.
 }

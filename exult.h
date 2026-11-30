@@ -71,6 +71,9 @@ bool Friend_mode_collect_connection_details();
 // out of the host's world too, dropping places it, and a cancelled drag (or
 // the rest of a split stack) is put back.
 void Friend_mode_note_drag_start(Game_object* obj);
+// A container's window was sorted, or something was dropped in it: tell the
+// other players where its things lie now (Blob_kind::pack_layout).
+void Friend_mode_note_sort(Container_game_object* container);
 void Friend_mode_note_drag_put_back();
 // 'gump_container' is the container whose window received the drop, if any
 // (a dropped stack that merged into another is left detached).

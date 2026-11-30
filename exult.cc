@@ -533,6 +533,23 @@ static void Friend_mode_lead_notice(const std::string& text) {
 // near the top while the log is hidden; not both.
 static void Friend_mode_session_notice(const std::string& text) {
 	cout << "Friend Mode: " << text << endl;
+	// "Marc switches to Iolo" replaces Marc's last switch (2026-11-29: each
+	// switch added a line, filling the log).
+	if (const size_t at = text.find(" switches to "); at != std::string::npos) {
+		const std::string who = text.substr(0, at);
+		const auto        same = [&who](const Friend_log_line& line) {
+            return line.text.rfind(who + " switches to ", 0) == 0
+                   || line.text.rfind(who + " enters the world as ", 0) == 0;
+		};
+		for (auto* lines : {&friend_chat_log, &friend_notices}) {
+			const size_t before = lines->size();
+			lines->erase(std::remove_if(lines->begin(), lines->end(), same), lines->end());
+			if (lines->size() != before) {
+				friend_chat_log_changed = true;
+				friend_notices_changed  = true;
+			}
+		}
+	}
 	if (friend_chat_log_hidden) {
 		Friend_mode_top_line(text);
 	} else {
@@ -937,6 +954,8 @@ bool Friend_mode_guest_usable_shape(int shape) {
 	case 410:    // Mining machine (2026-11-25): makes ore beside it from
 				 // the conveyer belt (411) within 10 tiles; nothing else
 				 // (its close_gumps is skipped run for a guest).
+	case 258:    // Keg and cask (2026-11-29): their scripts (0x628, 0x629)
+	case 434:    // pour a puddle beside them, or fill a bucket set there.
 	case 873:    // Chair (2026-11-12): the host sits the guest's companion
 				 // alone (Friend_mode_use_object_for_guest), not the script,
 				 // which sits the whole party too.
@@ -1478,6 +1497,19 @@ static void Friend_mode_spawn_test_kit() {
 		Friend_test_kit_fill(supplies, 823, 2, 1);    // Paint brush.
 	}
 	Friend_test_kit_place(837, 0, 10, 5);    // Easel, to paint on.
+	// Magic gear, for the light it gives (2026-11-29).
+	Game_object_shared magic;
+	if (Friend_test_kit_place(802, 0, 8, 8, &magic)) {
+		Friend_test_kit_fill(magic, 630, 0, 1);    // Fire wand.
+		Friend_test_kit_fill(magic, 629, 0, 1);    // Lightning wand.
+		Friend_test_kit_fill(magic, 588, 0, 1);    // Swamp boots.
+		Friend_test_kit_fill(magic, 686, 0, 1);    // Magic leggings.
+		Friend_test_kit_fill(magic, 666, 0, 1);    // Magic armor.
+		Friend_test_kit_fill(magic, 383, 0, 1);    // Magic helm.
+		Friend_test_kit_fill(magic, 835, 0, 1);    // Magic gauntlets.
+		Friend_test_kit_fill(magic, 663, 0, 1);    // Magic shield.
+		Friend_test_kit_fill(magic, 547, 0, 1);    // Magic sword.
+	}
 	// Teleporter pads west and east of the Avatar.
 	Friend_test_kit_teleporters(-11, 1, 14, 1);
 	gwin->set_all_dirty();
@@ -2712,6 +2744,114 @@ static bool Friend_read_path(
 	}
 	found = cur;
 	return kind == friend_path_tile || found != nullptr;
+}
+
+// ---- Pack layout -----------------------------------------------------------
+// Where things lie in a container window is each machine's own; a sort
+// (Shift+C, the window's button) is sent so the others see it sorted too
+// (2026-11-29: the host's sort left the guest's pack as it was).  The
+// container's path, then each thing: shape, frame, quality, x, y.
+
+// Host: containers whose layout goes out after the next inventory pass
+// (2026-11-29: a thing moved within a pack was out of it while dragged; the
+// inventory pass sent the pack without it and then with it, and the guest
+// put it back where it found room, after the layout had come).
+static std::vector<Game_object_weak> friend_pending_layouts;
+
+static void Friend_mode_send_layout(Container_game_object* container);
+
+void Friend_mode_note_sort(Container_game_object* container) {
+	if (!container || !friend_session.connected() || friend_session.mode() == Friend_mode_session::Mode::off) {
+		return;
+	}
+	if (friend_session.mode() == Friend_mode_session::Mode::host) {
+		friend_pending_layouts.push_back(weak_from_obj(container));
+		return;
+	}
+	Friend_mode_send_layout(container);
+}
+
+// Host: send the layouts held back, now that the packs have gone out.
+static void Friend_mode_flush_layouts() {
+	std::vector<Game_object_weak> pending;
+	pending.swap(friend_pending_layouts);
+	for (const Game_object_weak& each : pending) {
+		const Game_object_shared obj = each.lock();
+		if (Container_game_object* container = obj ? obj->as_container() : nullptr) {
+			Friend_mode_send_layout(container);
+		}
+	}
+}
+
+static void Friend_mode_send_layout(Container_game_object* container) {
+	std::vector<unsigned char> out;
+	if (!Friend_put_path(out, container)) {
+		return;
+	}
+	std::vector<Game_object*> things;
+	Object_iterator           next(container->get_objects());
+	while (Game_object* each = next.get_next()) {
+		things.push_back(each);
+	}
+	if (things.size() > 0xffff) {
+		return;
+	}
+	Friend_put16(out, static_cast<int>(things.size()));
+	for (Game_object* each : things) {
+		Friend_put16(out, each->get_shapenum());
+		Friend_put8(out, each->get_framenum());
+		Friend_put8(out, each->get_quality());
+		Friend_put8(out, each->get_tx());
+		Friend_put8(out, each->get_ty());
+	}
+	friend_session.send_blob(Friend_mode_session::Blob_kind::pack_layout, out);
+}
+
+// Put things where another player's sort put them.  Things not found (the
+// packs differ for a moment) stay where they are.  The host passes a guest's
+// on to the other guests ('from', the guest it came from).
+static void Friend_mode_apply_pack_layout(const std::vector<unsigned char>& data, int from) {
+	std::size_t  pos = 0;
+	Game_object* found = nullptr;
+	Tile_coord   tile;
+	if (!Friend_read_path(data, pos, found, tile) || !found || pos + 2 > data.size()) {
+		return;
+	}
+	Container_game_object* container = found->as_container();
+	if (!container || container->as_actor()) {
+		return;
+	}
+	const int count = data[pos] | (data[pos + 1] << 8);
+	pos += 2;
+	if (pos + static_cast<std::size_t>(count) * 6 > data.size()) {
+		return;
+	}
+	std::vector<Game_object*> things;
+	Object_iterator           next(container->get_objects());
+	while (Game_object* each = next.get_next()) {
+		things.push_back(each);
+	}
+	std::vector<bool> placed(things.size(), false);
+	for (int i = 0; i < count; ++i, pos += 6) {
+		const int shape   = data[pos] | (data[pos + 1] << 8);
+		const int frame   = data[pos + 2];
+		const int quality = data[pos + 3];
+		for (std::size_t k = 0; k < things.size(); ++k) {
+			if (!placed[k] && things[k]->get_shapenum() == shape && things[k]->get_framenum() == frame
+				&& things[k]->get_quality() == quality) {
+				things[k]->set_shape_pos(data[pos + 4], data[pos + 5]);
+				placed[k] = true;
+				break;
+			}
+		}
+	}
+	gwin->set_all_dirty();
+	ignore_unused_variable_warning(from);
+	if (friend_session.mode() == Friend_mode_session::Mode::host) {
+		// On to the other guests, after the next inventory pass (as the
+		// host's own).  The guest it came from gets the same back.
+		Friend_mode_note_sort(container);
+	}
 }
 
 static bool friend_guest_lifted = false;    // Guest: the host holds our dragged item.
@@ -4451,9 +4591,10 @@ static int Friend_window_index(Game_object* obj) {
 
 static bool Friend_is_theft(Game_object* obj);
 
-// Everything in 'from' into one's pack, asking once ('ask', with 'asker'
-// for the second press) if any of it isn't one's to take.  Shift+Space in
-// a window and the window's take-all button.
+// Everything in 'from' into one's pack, asking once ('ask'; the second
+// press on the same window takes) if any of it isn't one's to take.
+// Shift+Space in a window and the window's take-all button.  True if
+// something was taken.
 bool Friend_mode_take_all(Container_game_object* from, Game_object* asker, const std::string& ask) {
 	Actor* own = gwin->get_controlled_actor();
 	if (!own || !from) {
@@ -4473,9 +4614,13 @@ bool Friend_mode_take_all(Container_game_object* from, Game_object* asker, const
 		Friend_mode_target_notice("Nothing to take");
 		return true;
 	}
+	// Asked about the window, not the thing picked (2026-11-29: the pick
+	// moved on after the first press, so the second asked again and
+	// "Steal all" never took anything).
+	ignore_unused_variable_warning(asker);
 	if (theirs && !gwin->is_in_dungeon() && !from->get_outermost()->get_flag(Obj_flags::in_party)
-		&& !Friend_confirmed(asker, Friend_confirm::take, ask)) {
-		return true;
+		&& !Friend_confirmed(from, Friend_confirm::take, ask)) {
+		return false;
 	}
 	int taken = 0;
 	for (const Game_object_shared& each : all) {
@@ -4485,8 +4630,8 @@ bool Friend_mode_take_all(Container_game_object* from, Game_object* asker, const
 		++taken;
 	}
 	Friend_mode_target_notice(taken ? "Took " + std::to_string(taken) + (taken == 1 ? " thing" : " things")
-									: std::string("Nothing taken"));
-	return true;
+									: std::string(gwin->move_refused ? gwin->move_refused : "Nothing taken"));
+	return taken > 0;
 }
 
 // Taking 'obj' would be theft: not okay to take, outside dungeons, and not
@@ -5683,8 +5828,10 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	// Shift in someone else's window: everything there (in a party member's,
 	// Shift+Space takes just this one).
 	if (shift && window && !member) {
-		Friend_mode_take_all(obj->get_owner(), obj, "Not all yours: Shift+Space again to take all");
-		Friend_mode_pick_next_in_window();
+		// The pick stays while it asks, so the question isn't covered.
+		if (Friend_mode_take_all(obj->get_owner(), obj, "Not all yours: Shift+Space again to take all")) {
+			Friend_mode_pick_next_in_window();
+		}
 		return true;
 	}
 	Container_game_object* pack = Friend_pack_of(own);
@@ -11084,6 +11231,7 @@ static unsigned int         show_items_time    = 0;
 static bool                 show_items_clicked = false;
 static int                  left_down_x = 0, left_down_y = 0;
 static int                  joy_aim_x = 0, joy_aim_y = 0;
+static uint32               joy_walk_started = 0;    // When the stick left the centre.
 Mouse::Avatar_Speed_Factors joy_speed_factor  = Mouse::medium_speed_factor;
 static Uint32               last_speed_cursor = 0;    // When we last updated the mouse cursor
 #if defined _WIN32
@@ -12590,6 +12738,43 @@ static bool Friend_party_order_key(SDL_Keycode key, bool down) {
 
 // The pad's buttons for an open window: the party order first, then the
 // spellbook (east, Escape, closes the newest window as before).
+// The open journal, in front (2026-11-29: the pad couldn't turn its pages).
+static Notebook_gump* Controller_open_journal() {
+	return dynamic_cast<Notebook_gump*>(gwin->get_gump_man()->get_kbd_focus());
+}
+
+// The pad in the open journal: LB / RB turn the pages (Page Up / Down), the
+// D-pad moves through the text (its arrows).  Cross does nothing: as Space
+// it would type into the note.
+static bool Controller_journal_key(SDL_Keycode key, bool down) {
+	Notebook_gump* journal = Controller_open_journal();
+	if (!journal || friend_chat_active) {
+		return false;
+	}
+	if (!down) {
+		return true;
+	}
+	switch (key) {
+	case SDLK_PAGEUP:
+	case SDLK_PAGEDOWN:
+	case SDLK_UP:
+	case SDLK_DOWN:
+	case SDLK_LEFT:
+	case SDLK_RIGHT: {
+		SDL_Event press{};
+		press.type         = SDL_EVENT_KEY_DOWN;
+		press.key.key      = key;
+		press.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
+		press.key.down     = true;
+		journal->handle_kbd_event(&press);
+		gwin->set_all_dirty();
+		return true;
+	}
+	default:
+		return key == SDLK_SPACE;
+	}
+}
+
 static bool Controller_window_keys(SDL_Keycode key, bool down) {
 	if (Friend_party_order_key(key, down)) {
 		return true;
@@ -12597,7 +12782,7 @@ static bool Controller_window_keys(SDL_Keycode key, bool down) {
 	if (key == SDLK_ESCAPE) {
 		return false;
 	}
-	return Controller_spellbook_key(key, down);
+	return Controller_spellbook_key(key, down) || Controller_journal_key(key, down);
 }
 
 // The open spellbook on the pad: its bookmarked spell at the top, and under
@@ -13766,6 +13951,7 @@ static void Main_loop_pass(bool input) {
 					gwin->cull_skipped_chunks();
 					Friend_mode_item_pass(true);
 					Friend_mode_inventory_pass(true);
+					Friend_mode_flush_layouts();    // After the packs themselves.
 					Friend_mode_status_pass(false);
 					Friend_mode_wake_near_guest();
 					Friend_mode_creature_pass(false);
@@ -13942,6 +14128,8 @@ static void Main_loop_pass(bool input) {
 						Friend_mode_use_item_for_guest(request, guest_actor);
 					} else if (kind == Friend_mode_session::Blob_kind::keyring) {
 						Friend_mode_keyring_for_guest(request, guest_actor, guest->held, requester);
+					} else if (kind == Friend_mode_session::Blob_kind::pack_layout) {
+						Friend_mode_apply_pack_layout(request, requester);
 					} else if (kind == Friend_mode_session::Blob_kind::guest_speech) {
 						Friend_mode_guest_speech(request, *guest, requester);
 					} else if (kind == Friend_mode_session::Blob_kind::roster_request) {
@@ -14181,6 +14369,8 @@ static void Main_loop_pass(bool input) {
 					Friend_mode_apply_story_flags(blob);
 				} else if (blob_kind == Friend_mode_session::Blob_kind::keyring) {
 					Friend_mode_apply_keyring(blob);
+				} else if (blob_kind == Friend_mode_session::Blob_kind::pack_layout) {
+					Friend_mode_apply_pack_layout(blob, -1);
 				} else if (blob_kind == Friend_mode_session::Blob_kind::npc_roster) {
 					Friend_mode_apply_npc_roster(blob);
 				} else if (blob_kind == Friend_mode_session::Blob_kind::scene) {
@@ -14767,8 +14957,15 @@ static void Main_loop_pass(bool input) {
 		if (input && (joy_aim_x != 0 || joy_aim_y != 0)) {
 			// Calculate the player speed: by the push, but no faster than
 			// the keys go (R's run or walk, slower in combat).
-			const int speed = std::max(
-					200 * gwin->get_std_delay() / static_cast<int>(joy_speed_factor), get_walking_speed(nullptr));
+			// Friend Mode (2026-11-29): the first moment of a push at the
+			// keys' speed: the stick passes the slow part on its way out,
+			// and the first step, slow, held up the rest (it felt sluggish
+			// to start).
+			const bool just_pushed = SDL_GetTicks() - joy_walk_started < 200;
+			const int  speed       = just_pushed ? get_walking_speed(nullptr)
+												 : std::max(200 * gwin->get_std_delay()
+																	 / static_cast<int>(joy_speed_factor),
+															 get_walking_speed(nullptr));
 
 			// [re]start moving
 			gwin->start_actor(joy_aim_x, joy_aim_y, speed);
@@ -14901,9 +15098,15 @@ static void Main_loop_pass(bool input) {
 		Friend_mode_paint_chat_log();
 		Friend_mode_paint_player_list();
 		{
-			// Controller support: under the open spellbook, how to turn the
-			// pages (its shoulders, as printed on the pad).
-			Spellbook_gump* book = Controller_last_input_is_pad() ? Controller_open_spellbook() : nullptr;
+			// Controller support: under the open spellbook or journal, how to
+			// turn the pages (its shoulders, as printed on the pad).
+			Gump* book = nullptr;
+			if (Controller_last_input_is_pad()) {
+				book = Controller_open_spellbook();
+				if (!book) {
+					book = Controller_open_journal();    // The journal too (2026-11-29).
+				}
+			}
 			if (book) {
 				const TileRect area = book->get_rect();
 				int            note_x;
@@ -15469,9 +15672,11 @@ static void Handle_event(SDL_Event& event) {
 			// plane. All axis readings below this are ignored
 			constexpr const float axis_dead_zone = 0.25f;
 			// Medium-speed threashold; below this, move slow
-			constexpr const float axis_length_move_medium = 0.60f;
+			// (Friend Mode, 2026-11-29: 0.45 and 0.7, were 0.6 and 0.9: a
+			// push was slow most of the way out).
+			constexpr const float axis_length_move_medium = 0.45f;
 			// Fast-speed threashold; above this, move fast
-			constexpr const float axis_length_move_fast = 0.90f;
+			constexpr const float axis_length_move_fast = 0.70f;
 
 			// Many analog game-controllers report non-zero axis values,
 			// even when the controller isn't moving.  These non-zero
@@ -15515,6 +15720,9 @@ static void Handle_event(SDL_Event& event) {
 				const float aim_distance = 50.f;
 				const int   aim_dx       = static_cast<int>(std::lround(aim_distance * axis_x));
 				const int   aim_dy       = static_cast<int>(std::lround(aim_distance * axis_y));
+				if (joy_aim_x == 0 && joy_aim_y == 0) {
+					joy_walk_started = SDL_GetTicks();    // Just pushed.
+				}
 				joy_aim_x                = (gwin->get_width() / 2) + aim_dx;
 				joy_aim_y                = (gwin->get_height() / 2) + aim_dy;
 			}

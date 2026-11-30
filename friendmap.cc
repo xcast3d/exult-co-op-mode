@@ -9,6 +9,7 @@
 #include "friendmap.h"
 
 #include "actors.h"
+#include "chunks.h"
 #include "chunkter.h"
 #include "exult_constants.h"
 #include "font.h"
@@ -101,6 +102,59 @@ const Terrain_colors& colors_for(int tnum) {
 }
 
 // A player's dot: their color with a black edge.
+// Which cells of each chunk lie under a mountain top (2026-11-29: the map
+// showed the passages inside mountains, painted from the cave floor).  A
+// bit per cell.  Bits are only ever added: a chunk read before its
+// neighbours (whose mountain tops cover it too), or read again after it was
+// dropped, knew less, and the passages came back as the party came near.
+// For the map it was worked out on.
+std::vector<int> mountain_cells;
+int              mountain_map = -1;
+
+int mountain_mask(Game_map* map, int cx, int cy) {
+	if (mountain_map != map->get_num() || mountain_cells.empty()) {
+		mountain_map = map->get_num();
+		mountain_cells.assign(c_num_chunks * c_num_chunks, 0);
+	}
+	int& mask = mountain_cells[cy * c_num_chunks + cx];
+	if (!map->is_chunk_read(cx, cy)) {
+		return mask;
+	}
+	Map_chunk* chunk = map->get_chunk_unsafe(cx, cy);
+	if (chunk && chunk->has_dungeon()) {
+		for (int cell = 0; cell < cells * cells; ++cell) {
+			const int tx = (cell % cells) * cell_size + cell_size / 2;
+			const int ty = (cell / cells) * cell_size + cell_size / 2;
+			if (chunk->is_dungeon(tx, ty)) {
+				mask |= 1 << cell;
+			}
+		}
+	}
+	return mask;
+}
+
+// Is the cell holding tile (tx, ty) under a mountain?
+bool under_mountain(Game_map* map, int tx, int ty) {
+	tx = (tx % c_num_tiles + c_num_tiles) % c_num_tiles;
+	ty = (ty % c_num_tiles + c_num_tiles) % c_num_tiles;
+	const int cell = ((ty % c_tiles_per_chunk) / cell_size) * cells + (tx % c_tiles_per_chunk) / cell_size;
+	return (mountain_mask(map, tx / c_tiles_per_chunk, ty / c_tiles_per_chunk) >> cell) & 1;
+}
+
+// Mountains are black; a way in (a cell with mountain on two sides or
+// more, a notch in it) is bright, to stand out against them.
+unsigned char mountain_color() {
+	return 0;
+}
+
+unsigned char entrance_color() {
+	static int color = -1;
+	if (color < 0) {
+		color = day_palette().find_color(60, 52, 30);
+	}
+	return static_cast<unsigned char>(color);
+}
+
 void paint_dot(Image_buffer8* buffer, int x, int y, int color) {
 	buffer->fill8(0, 4, 4, x - 2, y - 2);
 	buffer->fill8(static_cast<unsigned char>(color), 2, 2, x - 1, y - 1);
@@ -247,7 +301,18 @@ void paint_corner_map(const std::vector<Friend_map_dot>& dots) {
 				if (colors.ready) {
 					const int cell
 							= ((ty % c_tiles_per_chunk) / cell_size) * cells + (tx % c_tiles_per_chunk) / cell_size;
-					buffer->put_pixel8(colors.cell[cell], 1 + x, 1 + y);
+					unsigned char color = colors.cell[cell];
+					if (under_mountain(map, tx, ty)) {
+						color = mountain_color();
+					} else {
+						const int sides = under_mountain(map, tx - cell_size, ty) + under_mountain(map, tx + cell_size, ty)
+										  + under_mountain(map, tx, ty - cell_size)
+										  + under_mountain(map, tx, ty + cell_size);
+						if (sides >= 2) {
+							color = entrance_color();
+						}
+					}
+					buffer->put_pixel8(color, 1 + x, 1 + y);
 				}
 			}
 		}

@@ -42,12 +42,25 @@ public:
 };
 
 /*
+ *  Friend Mode (2026-11-29): where a note (or the part of it on that page)
+ *  was painted on a page.  Several short notes share a page now.
+ */
+struct Notebook_slot {
+	int      notenum = 0;
+	int      offset  = 0;    // First character on this page.
+	int      end     = 0;    // Past the last character on this page.
+	TileRect box;            // Its text area, relative to the gump.
+};
+
+/*
  *  A notebook gump represents the in-game journal.
  */
 class Notebook_gump : public Gump {
 	static std::vector<One_note*> notes;    // The text.
 	// Indexed by page#.
 	static std::vector<Notebook_top> page_info;
+	// The notes on each page of the pair last painted, by page#.
+	static std::vector<std::vector<Notebook_slot>> page_slots;
 	static Notebook_gump*            instance;
 	static bool                      initialized;
 	static bool                      initialized_auto_text;
@@ -60,7 +73,11 @@ class Notebook_gump : public Gump {
 	Gump_button *leftpage, *rightpage;
 	// Add new note.
 	static void add_new(const std::string& text, int gflag = -1);
-	bool        paint_page(const TileRect& box, One_note* note, int& offset, int pagenum);
+	bool        paint_page(const TileRect& box, One_note* note, int& offset, int pagenum, int* used = nullptr);
+	// Where 'notenum' is on 'page' (index into page_slots[page]), or -1.
+	int slot_on_page(int page, int notenum) const;
+	// The first character of the current note on the current page.
+	int note_start() const;
 	// Actual drawing of the notebook; call paint() (which routes stray,
 	// non-layer-pass paints to an off-screen buffer to avoid duplicating the
 	// gump into the game view).
@@ -68,7 +85,7 @@ class Notebook_gump : public Gump {
 
 	bool need_next_page() const {
 		return curpage % 2 == 1 && curpage < static_cast<int>(page_info.size()) - 1 && page_info[curpage + 1].offset > 0
-			   && cursor.offset >= page_info[curpage + 1].offset;
+			   && page_info[curpage + 1].notenum == curnote && cursor.offset >= page_info[curpage + 1].offset;
 	}
 
 	void prev_page();
@@ -88,6 +105,9 @@ class Notebook_gump : public Gump {
 	void        show_position(int notenum, int offset);
 	static void reflow(int notenum = -1, int offset = 0);
 	static int  shared_count();
+	// Test builds (QOTC_TEST_CATCHUP_NOTES): notes for story flags already
+	// set, to preview a full journal.
+	void catch_up_notes();
 
 public:
 	Notebook_gump();

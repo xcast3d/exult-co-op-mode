@@ -64,6 +64,7 @@
 #include "objiter.h"
 #include "palette.h"
 #include "party.h"
+#include "paths.h"
 #include "ready.h"
 #include "spellbook.h"
 #include "ucmachine.h"
@@ -1622,6 +1623,10 @@ void Actor::follow(const Actor* leader) {
 	// NOTE:  Avoid delay when moving,
 	//  as it creates jerkiness.  AND,
 	//  0 retries if blocked.
+	// Friend Mode (2026-11-29): a party member following a leader who is
+	// outdoors doesn't cut through a house, opening its doors (unless it is
+	// in one itself: then out by the door).
+	const No_closed_doors outdoors(party_id >= 0 && !Under_roof(leaderpos) && !Under_roof(get_tile()));
 	walk_to_tile(goal, speed, delay, 0);
 }
 

@@ -630,6 +630,7 @@ bool Gump::sort_objects() {
 		i = end;
 	}
 	gwin->set_all_dirty();
+	Friend_mode_note_sort(container);    // The other players' windows too.
 	return true;
 }
 

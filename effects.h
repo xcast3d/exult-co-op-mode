@@ -343,6 +343,11 @@ public:
 		return fromusecode;
 	}
 
+	// The white flash is on screen (Friend Mode's lighting skips it).
+	static bool is_flashing() {
+		return active != 0;
+	}
+
 	bool is_usecode_lightning() const override {
 		return from_usecode();
 	}

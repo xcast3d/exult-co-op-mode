@@ -208,4 +208,7 @@ public:
 	bool formation_spot(const Actor* npc, Tile_coord& spot) const;
 };
 
+// Friend Mode: is a tile under a roof (inside a building)?
+bool Under_roof(const Tile_coord& t);
+
 #endif

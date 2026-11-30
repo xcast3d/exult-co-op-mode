@@ -25,6 +25,7 @@
 #endif
 
 #include "party.h"
+#include "paths.h"
 
 #include "Face_stats.h"
 #include "ShortcutBar_gump.h"
@@ -542,6 +543,72 @@ int Party_manager::formation_slot(const Actor* npc) const {
  *  never, left behind.)
  */
 
+/*
+ *  Friend Mode (2026-11-29): a formation spot inside a building, walking
+ *  past it outside, sent its follower round through the door to it and
+ *  back out.  Walking a straight line from the leader to the spot, the last
+ *  tile before something in the way is used instead; party members on the
+ *  line don't count.  Unchanged when the line is clear, or blocked at once.
+ *  Every spot, so the formation squeezes in near walls and trees.
+ */
+static bool Party_member_at(const Tile_coord& t) {
+	Game_window*   gwin = Game_window::get_instance();
+	Party_manager* pman = gwin->get_party_man();
+	for (int i = -1; i < pman->get_count(); ++i) {
+		Actor* each = i < 0 ? gwin->get_main_actor() : gwin->get_npc(pman->get_member(i));
+		if (each && each->blocks(Tile_coord(t.tx, t.ty, each->get_lift()))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Under a roof (inside a building)?
+bool Under_roof(const Tile_coord& t) {
+	Map_chunk* chunk = Game_window::get_instance()->get_map()->get_chunk_safely(
+			t.tx / c_tiles_per_chunk, t.ty / c_tiles_per_chunk);
+	return chunk && chunk->is_roof(t.tx % c_tiles_per_chunk, t.ty % c_tiles_per_chunk, t.tz) != 255;
+}
+
+static Tile_coord Spot_on_leaders_side(Actor* npc, const Actor* leader, const Tile_coord& spot) {
+	// (2026-11-30: for anything in the way, indoors too, not only a house
+	// with the leader outside: walking a house's inside walls, a follower
+	// went out; the party squeezes in, as along swamps, rather than one
+	// going round.)
+	Tile_coord from  = leader->get_tile();
+	Tile_coord clear = from;    // The last tile one could stand on.
+	bool       moved = false;
+	const int  steps = from.distance_2d(spot);
+	for (int i = 0; i < steps; ++i) {
+		Tile_coord next = from.get_neighbor(Get_direction(from.ty - spot.ty, spot.tx - from.tx));
+		if (npc->is_blocked(next, &from)) {
+			if (!Party_member_at(next)) {
+				return moved ? clear : spot;    // A wall: the tile before it.
+			}
+			next.tz = from.tz;    // Someone of the party: go on past.
+		} else {
+			clear = next;
+			moved = true;
+		}
+		from = next;
+	}
+	return spot;
+}
+
+// Is the straight line from 'from' to 'to' open for 'npc' (party members
+// on it don't count)?
+static bool Straight_way(Actor* npc, Tile_coord from, const Tile_coord& to) {
+	const int steps = from.distance_2d(to);
+	for (int i = 0; i < steps; ++i) {
+		Tile_coord next = from.get_neighbor(Get_direction(from.ty - to.ty, to.tx - from.tx));
+		if (npc->is_blocked(next, &from) && !Party_member_at(next)) {
+			return false;
+		}
+		from = next;
+	}
+	return true;
+}
+
 void Party_manager::move_followers(
 		Actor* npc,       // The leader, who just stepped.
 		int    vindex,    // (Unused.)
@@ -578,6 +645,13 @@ void Party_manager::move_followers(
 		}
 		Tile_coord spot = pos + Formation_offset(formation_spots[count - 1][k], face, mirrored);
 		spot.tz         = pos.tz;
+		if (const Tile_coord kept = Spot_on_leaders_side(each, npc, spot); kept != spot) {
+			if (std::FILE* log = Party_log()) {
+				std::fprintf(log, "  %d %s spot %d,%d behind a wall: %d,%d\n", k, each->get_name().c_str(), spot.tx,
+							 spot.ty, kept.tx, kept.ty);
+			}
+			spot = kept;
+		}
 		// Friend Mode (2026-11-25): one step a step never closes the gap to
 		// a spot that moves as fast (after a turn, a follower was left half
 		// way, the party strung out in a line).  Three tiles or more off,
@@ -585,6 +659,21 @@ void Party_manager::move_followers(
 		// spot will be, then steps with the rest.
 		const Tile_coord at  = each->get_tile();
 		const int        off = at.distance(spot);
+		// Friend Mode (2026-11-30): inside a building with the leader out of
+		// it, or the other way round (it went in or out and turned): not
+		// pressed against the wall toward its spot, but after the leader,
+		// by the door.
+		if (Under_roof(at) != Under_roof(pos)) {
+			const bool walking = each->walk_path_to_tile(pos, std::max(speed * 2 / 3, 50), 0, 2, 1);
+			if (std::FILE* log = Party_log()) {
+				std::fprintf(log, "  %d %s %s at %d,%d (the leader %s): %s\n", k, each->get_name().c_str(),
+							 Under_roof(at) ? "INSIDE" : "OUTSIDE", at.tx, at.ty,
+							 Under_roof(pos) ? "is inside" : "is outside", walking ? "path to the leader" : "no path");
+			}
+			if (walking) {
+				continue;
+			}
+		}
 		// Is its spot ahead of it, the way the leader goes (moving away), or
 		// behind it (coming toward it)?
 		const int toward = ahead_x * Tile_coord::delta(at.tx, spot.tx) + ahead_y * Tile_coord::delta(at.ty, spot.ty);
@@ -600,7 +689,15 @@ void Party_manager::move_followers(
 			goal.tx           = at.tx + std::clamp(Tile_coord::delta(at.tx, goal.tx), -leg, leg);
 			goal.ty           = at.ty + std::clamp(Tile_coord::delta(at.ty, goal.ty), -leg, leg);
 			goal.tz           = pos.tz;
-			if (each->walk_path_to_tile(goal, std::max(speed * 2 / 3, 50), 0, 1, 1)) {
+			// Not into a building either (2026-11-29: the spot was kept out,
+			// but the goal ahead of it went in by the door).
+			goal = Spot_on_leaders_side(each, npc, goal);
+			// Outdoors, not through a house (in at one door, out another).
+			const No_closed_doors outdoors(!Under_roof(pos));
+			// Only a way straight there (2026-11-30: the pathfinder took
+			// followers round whole buildings to reach a spot; stepping,
+			// they slide along the wall and catch up past it).
+			if (Straight_way(each, at, goal) && each->walk_path_to_tile(goal, std::max(speed * 2 / 3, 50), 0, 1, 1)) {
 				if (std::FILE* log = Party_log()) {
 					std::fprintf(log, "  %d %s at %d,%d spot %d,%d off %d: path to %d,%d\n", k, each->get_name().c_str(),
 								 at.tx, at.ty, spot.tx, spot.ty, off, goal.tx, goal.ty);
@@ -641,6 +738,7 @@ bool Party_manager::formation_spot(const Actor* npc, Tile_coord& spot) const {
 	spot            = leader->get_tile()
 			+ Formation_offset(formation_spots[count - 1][it - line.begin()], formation_face, mirrored);
 	spot.tz = leader->get_lift();
+	spot    = Spot_on_leaders_side(const_cast<Actor*>(npc), leader, spot);
 	return true;
 }
 
@@ -742,10 +840,21 @@ bool Party_manager::single_file(Actor* leader, int dir) const {
 			doors.push_back(obj);
 		}
 	}
+	// Friend Mode (2026-11-29): for a follower, only a door the leader's
+	// trail went by (within a tile): walking along a street, one near a
+	// house's door put the party in single file, and they followed one
+	// another in through it.
+	auto on_trail = [&](Game_object* door) {
+		return std::any_of(Leader_trail.begin(), Leader_trail.end(), [&](const Tile_coord& t) {
+			return door_distance(door, t) <= 1;
+		});
+	};
 	auto near_door = [&](const Actor* who) {
-		const Tile_coord at = who->get_tile();
+		const Tile_coord at       = who->get_tile();
+		const bool       follower = who != leader;
 		return std::any_of(doors.begin(), doors.end(), [&](Game_object* door) {
-			return std::abs(door->get_lift() - at.tz) <= 4 && door_distance(door, at) <= 3;
+			return std::abs(door->get_lift() - at.tz) <= 4 && door_distance(door, at) <= 3
+				   && (!follower || on_trail(door));
 		});
 	};
 	Game_map* map        = leader->get_map();

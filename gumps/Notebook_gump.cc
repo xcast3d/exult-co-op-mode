@@ -38,6 +38,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "mouse.h"
 #include "msgfile.h"
 #include "touchui.h"
+#include "ucmachine.h"
 
 using std::cout;
 using std::endl;
@@ -47,6 +48,7 @@ using std::ostream;
 using std::string;
 using std::vector;
 #include <algorithm>
+#include <cstdlib>
 #include <sstream>
 
 class Strings : public GumpStrings {
@@ -69,6 +71,7 @@ bool                 Notebook_gump::initialized           = false;    // Set whe
 bool                 Notebook_gump::initialized_auto_text = false;
 Notebook_gump*       Notebook_gump::instance              = nullptr;
 vector<Notebook_top> Notebook_gump::page_info;
+vector<vector<Notebook_slot>> Notebook_gump::page_slots;
 vector<string>       Notebook_gump::auto_text;
 int                  Notebook_gump::edit_note = -1;
 std::map<int, string> Notebook_gump::remote_writers;
@@ -234,6 +237,7 @@ void Notebook_gump::clear() {
 		notes.pop_back();
 	}
 	page_info.clear();
+	page_slots.clear();
 	initialized = false;
 	edit_note   = -1;
 	remote_writers.clear();
@@ -285,6 +289,11 @@ Notebook_gump* Notebook_gump::create() {
 	}
 	if (!instance) {
 		instance = new Notebook_gump;
+#ifdef FRIEND_TEST_KEYS
+		if (std::getenv("QOTC_TEST_CATCHUP_NOTES") && !Friend_mode_is_guest()) {
+			instance->catch_up_notes();
+		}
+#endif
 		if (touchui != nullptr) {
 			touchui->hideGameControls();
 			SDL_Window* window = gwin->get_win()->get_screen_window();
@@ -339,7 +348,8 @@ bool Notebook_gump::paint_page(
 		const TileRect& box,       // Display box rel. to gump.
 		One_note*       note,      // Note to print.
 		int&            offset,    // Starting offset into text.  Updated.
-		int             pagenum) {
+		int             pagenum,
+		int*            used) {    // Height of the text painted (if wanted).
 	const bool find_cursor = (note == notes[curnote] && cursor.x < 0);
 	if (offset == 0) {    // Print note info. at start.
 		char        buf[60];
@@ -357,19 +367,22 @@ bool Notebook_gump::paint_page(
 		const int fontnum = 2;
 		const int yoffset = 4;
 #endif
-		sman->paint_text(fontnum, buf, x + box.x, y + pagey);
+		// Above the text box (Friend Mode: notes share a page, so not at the
+		// page's top).
+		const int head_y = box.y - 12;
+		sman->paint_text(fontnum, buf, x + box.x, y + head_y);
 		// Friend Mode: someone else is writing this note.
 		const auto found = std::find(notes.begin(), notes.end(), note);
 		const auto writer = remote_writers.find(static_cast<int>(found - notes.begin()));
 		if (writer != remote_writers.end()) {
 			const string who = "(" + writer->second + ")";
-			sman->paint_text(4, who.c_str(), x + box.x + sman->get_text_width(fontnum, buf) + 4, y + pagey);
+			sman->paint_text(4, who.c_str(), x + box.x + sman->get_text_width(fontnum, buf) + 4, y + head_y);
 		}
 		// when cheating show location of entry (in dec - could use sextant
 		// postions)
 		if (cheat()) {
 			snprintf(buf, sizeof(buf), "%d, %d", note->tx, note->ty);
-			sman->paint_text(4, buf, x + box.x + 80, y + pagey - yoffset);
+			sman->paint_text(4, buf, x + box.x + 80, y + head_y - yoffset);
 		}
 		// Use bright green for automatic text.
 		gwin->get_win()->fill8(
@@ -391,6 +404,9 @@ bool Notebook_gump::paint_page(
 		curpage = pagenum;
 	}
 	offset = str - note->text.c_str();    // Return offset past end.
+	if (used) {
+		*used = endoff > 0 ? endoff : box.h;
+	}
 	// Watch for exactly filling page.
 	return endoff > 0 && endoff < box.h;
 }
@@ -444,50 +460,31 @@ Gump_button* Notebook_gump::on_button(
 	} else if (rightpage->on_button(mx, my)) {
 		return rightpage;
 	}
-	const int topleft = curpage & ~1;
-	int       notenum = page_info[topleft].notenum;
-	if (notenum < 0) {
-		return nullptr;
-	}
-	int         offset = page_info[topleft].offset;
-	TileRect    box    = Get_text_area(false, offset == 0);    // Left page.
-	One_note*   note   = notes[notenum];
-	int         coff   = sman->find_cursor(font, note->text.c_str() + offset, x + box.x, y + box.y, box.w, box.h, mx, my, vlead);
-	SDL_Window* window = gwin->get_win()->get_screen_window();
-	if (coff >= 0) {    // Found it?
-		curpage       = topleft;
-		curnote       = page_info[curpage].notenum;
-		cursor.offset = offset + coff;
-		paint();
-		check_edit_focus();
-		updnx = cursor.x - x - lpagex;
-		if (!SDL_TextInputActive(window)) {
-			TouchUI::startTextInput(window);
-		}
-	} else {
-		offset += -coff;    // New offset.
-		if (offset >= static_cast<int>(note->text.length())) {
-			if (notenum == static_cast<int>(notes.size()) - 1) {
-				return nullptr;    // No more.
+	// Friend Mode: the note under the click, among those on the two pages.
+	const int   topleft = curpage & ~1;
+	SDL_Window* window  = gwin->get_win()->get_screen_window();
+	for (int page = topleft; page <= topleft + 1 && page < static_cast<int>(page_slots.size()); ++page) {
+		for (const Notebook_slot& slot : page_slots[page]) {
+			TileRect box = slot.box;
+			box.shift(x, y);    // Window area.
+			if (!box.has_point(mx, my) || slot.notenum >= static_cast<int>(notes.size())) {
+				continue;
 			}
-			note   = notes[++notenum];
-			offset = 0;
-		}
-		box = Get_text_area(true, offset == 0);    // Right page.
-		box.shift(x, y);                           // Window area.
-		coff = box.has_point(mx, my)
-					   ? sman->find_cursor(font, note->text.c_str() + offset, box.x, box.y, box.w, box.h, mx, my, vlead)
-					   : -1;
-		if (coff >= 0) {    // Found it?
-			curpage       = curpage | 1;
-			curnote       = page_info[curpage].notenum;
-			cursor.offset = offset + coff;
+			const One_note* note = notes[slot.notenum];
+			int coff = sman->find_cursor(font, note->text.c_str() + slot.offset, box.x, box.y, box.w, box.h, mx, my, vlead);
+			if (coff < 0) {    // Below its text: its end on this page.
+				coff = slot.end - slot.offset;
+			}
+			curpage       = page;
+			curnote       = slot.notenum;
+			cursor.offset = slot.offset + coff;
 			paint();
 			check_edit_focus();
-			updnx = cursor.x - x - rpagex;
+			updnx = cursor.x - x - ((page % 2) ? rpagex : lpagex);
 			if (!SDL_TextInputActive(window)) {
 				TouchUI::startTextInput(window);
 			}
+			return nullptr;
 		}
 	}
 	return nullptr;
@@ -543,36 +540,67 @@ void Notebook_gump::paint_contents() {
 		leftpage->paint();
 	}
 	const int topleft = curpage & ~1;
-	int       notenum = page_info[topleft].notenum;
-	if (notenum < 0) {
+	if (static_cast<int>(page_slots.size()) < topleft + 2) {
+		page_slots.resize(topleft + 2);
+	}
+	page_slots[topleft].clear();
+	page_slots[topleft + 1].clear();
+	int notenum = page_info[topleft].notenum;
+	if (notenum < 0 || notenum >= static_cast<int>(notes.size())) {
 		return;
 	}
-	int       offset = page_info[topleft].offset;
-	One_note* note   = notes[notenum];
-	cursor.x         = -1;
-	// Paint left page.
-	if (paint_page(Get_text_area(false, offset == 0), note, offset, topleft)) {
-		// Finished note?
-		if (notenum == static_cast<int>(notes.size()) - 1) {
-			return;
+	int offset = page_info[topleft].offset;
+	cursor.x   = -1;
+	// Friend Mode (2026-11-29): a note that ends with room to spare is
+	// followed by the next on the same page (one note a page made a long
+	// journal of mostly empty pages).  A note starts on a page only with
+	// room for its date and two lines.
+	constexpr int gap      = 6;     // Between notes.
+	constexpr int page_h   = 130;   // The text area's height.
+	constexpr int head_h   = 12;    // A note's date line.
+	const int     line_h   = sman->get_text_height(font) + vlead;
+	const int     last     = static_cast<int>(notes.size()) - 1;
+	for (int side = 0; side < 2; ++side) {
+		const int page = topleft + side;
+		if (side == 1) {
+			if (page >= static_cast<int>(page_info.size())) {    // Store right-page info.
+				page_info.resize(page + 1);
+			}
+			page_info[page].notenum = notenum;
+			page_info[page].offset  = offset;
 		}
-		++notenum;
-		note   = notes[notenum];
-		offset = 0;
-	}
-	if (topleft + 1 >= static_cast<int>(page_info.size())) {    // Store right-page info.
-		page_info.resize(topleft + 2);
-	}
-	page_info[topleft + 1].notenum = notenum;
-	page_info[topleft + 1].offset  = offset;
-	// Paint right page.
-	if (paint_page(Get_text_area(true, offset == 0), note, offset, topleft + 1)) {
-		// Finished note?
-		if (notenum == static_cast<int>(notes.size()) - 1) {
-			return;    // No more.
+		int top = 0;    // Used so far, from the page's top.
+		while (true) {
+			TileRect box = Get_text_area(side == 1, offset == 0);
+			box.y += top;
+			box.h -= top;
+			One_note*  note     = notes[notenum];
+			const int  start    = offset;
+			int        used     = 0;
+			const bool finished = paint_page(box, note, offset, page, &used);
+			Notebook_slot slot;
+			slot.notenum = notenum;
+			slot.offset  = start;
+			slot.end     = finished ? static_cast<int>(note->text.length()) : offset;
+			slot.box     = box;
+			page_slots[page].push_back(slot);
+			if (!finished) {
+				break;    // The page is full: the note goes on.
+			}
+			if (notenum == last) {
+				// The last note: its box takes the rest of the page (a click
+				// below it goes to its end).
+				return;    // (No page after this one.)
+			}
+			++notenum;
+			offset = 0;
+			// Earlier notes on the page only take their own lines.
+			page_slots[page].back().box.h = used + gap;
+			top = box.y + used + gap - pagey;
+			if (top + head_h + 2 * line_h > page_h) {
+				break;    // No room to start the next one here.
+			}
 		}
-		++notenum;
-		offset = 0;
 	}
 	rightpage->paint();
 	const int nxt = topleft + 2;    // For next pair of pages.
@@ -583,6 +611,24 @@ void Notebook_gump::paint_contents() {
 	page_info[nxt].offset  = offset;
 }
 
+int Notebook_gump::slot_on_page(int page, int notenum) const {
+	if (page < 0 || page >= static_cast<int>(page_slots.size())) {
+		return -1;
+	}
+	const std::vector<Notebook_slot>& slots = page_slots[page];
+	for (size_t i = 0; i < slots.size(); ++i) {
+		if (slots[i].notenum == notenum) {
+			return static_cast<int>(i);
+		}
+	}
+	return -1;
+}
+
+int Notebook_gump::note_start() const {
+	const int at = slot_on_page(curpage, curnote);
+	return at >= 0 ? page_slots[curpage][at].offset : 0;
+}
+
 /*
  *  Move to end of prev. page.
  */
@@ -591,14 +637,10 @@ void Notebook_gump::prev_page() {
 	if (!curpage) {
 		return;
 	}
-	const Notebook_top& pinfo = page_info[curpage];
+	// The current note goes on from the page before (callers check that).
+	const int start = note_start();
 	--curpage;
-	curnote = page_info[curpage].notenum;
-	if (!pinfo.offset) {    // Going to new note?
-		cursor.offset = notes[curnote]->text.length();
-	} else {
-		cursor.offset = pinfo.offset - 1;
-	}
+	cursor.offset = start > 0 ? start - 1 : 0;
 }
 
 /*
@@ -606,7 +648,7 @@ void Notebook_gump::prev_page() {
  */
 
 void Notebook_gump::next_page() {
-	if (curpage >= static_cast<int>(page_info.size())) {
+	if (curpage + 1 >= static_cast<int>(page_info.size())) {
 		return;
 	}
 	++curpage;
@@ -629,66 +671,102 @@ bool Notebook_gump::on_first_page_line() {
 }
 
 /*
- *  Handle down/up arrows.
+ *  Handle down/up arrows.  (Friend Mode: the cursor's line counts are those
+ *  of the current note's part of the page; past its end it goes to the next
+ *  note, wherever that starts.)
  */
 
 void Notebook_gump::down_arrow() {
-	int       offset = page_info[curpage].offset;
-	TileRect  box    = Get_text_area((curpage % 2) != 0, offset == 0);
-	const int ht     = sman->get_text_height(font);
-	if (on_last_page_line()) {
+	const int ht = sman->get_text_height(font);
+	int       at = slot_on_page(curpage, curnote);
+	if (at < 0) {
+		return;
+	}
+	if (!on_last_page_line()) {
+		const Notebook_slot& slot = page_slots[curpage][at];
+		TileRect             box  = slot.box;
+		box.shift(x, y);    // Window coords.
+		const int mx   = box.x + updnx + 1;
+		const int my   = cursor.y + ht + ht / 2;
+		const int coff = sman->find_cursor(
+				font, notes[curnote]->text.c_str() + slot.offset, box.x, box.y, box.w, box.h, mx, my, vlead);
+		if (coff >= 0) {    // Found it?
+			cursor.offset = slot.offset + coff;
+			paint();
+			return;
+		}
+		// No line below in this note (2026-11-29: a note ending in a line
+		// break stopped the cursor a line short of its end): on to the next.
+	}
+	const Notebook_slot& here = page_slots[curpage][at];
+	if (here.end < static_cast<int>(notes[curnote]->text.length())) {
+		// The note goes on over the page.
 		if (curpage >= static_cast<int>(page_info.size()) - 1) {
 			return;
 		}
 		next_page();
 		paint();
-		offset   = page_info[curpage].offset;
-		box      = Get_text_area((curpage % 2) != 0, offset == 0);
-		cursor.y = y + box.y - ht;
+		return;
 	}
-	box.shift(x, y);    // Window coords.
-	const int mx      = box.x + updnx + 1;
-	const int my      = cursor.y + ht + ht / 2;
-	const int notenum = page_info[curpage].notenum;
-	One_note* note    = notes[notenum];
-	const int coff    = sman->find_cursor(font, note->text.c_str() + offset, box.x, box.y, box.w, box.h, mx, my, vlead);
-	if (coff >= 0) {    // Found it?
-		cursor.offset = offset + coff;
-		paint();
+	// The next note: further down this page, or on the next.
+	if (curnote + 1 >= static_cast<int>(notes.size())) {
+		return;
 	}
+	if (slot_on_page(curpage, curnote + 1) < 0) {
+		if (curpage + 1 >= static_cast<int>(page_info.size())) {
+			return;
+		}
+		++curpage;
+	}
+	++curnote;
+	cursor.offset = 0;
+	paint();
+	check_edit_focus();
 }
 
 void Notebook_gump::up_arrow() {
-	const Notebook_top& pinfo   = page_info[curpage];
-	const int           ht      = sman->get_text_height(font);
-	int                 offset  = pinfo.offset;
-	int                 notenum = pinfo.notenum;
-	if (on_first_page_line()) {    // Above top.
+	const int ht = sman->get_text_height(font);
+	int       at = slot_on_page(curpage, curnote);
+	if (at < 0) {
+		return;
+	}
+	if (!on_first_page_line()) {
+		const Notebook_slot& slot = page_slots[curpage][at];
+		TileRect             box  = slot.box;
+		box.shift(x, y);    // Window coords.
+		const int mx   = box.x + updnx + 1;
+		const int my   = cursor.y - ht / 2;
+		const int coff = sman->find_cursor(
+				font, notes[curnote]->text.c_str() + slot.offset, box.x, box.y, box.w, box.h, mx, my, vlead);
+		if (coff >= 0) {    // Found it?
+			cursor.offset = slot.offset + coff;
+			paint();
+			return;
+		}
+	}
+	if (page_slots[curpage][at].offset > 0) {
+		// The note began on the page before: its end there.
 		if (!curpage) {
 			return;
 		}
 		prev_page();
-		const Notebook_top& pinfo2 = page_info[curpage];
-		notenum                    = pinfo2.notenum;
-		if (pinfo.notenum == notenum) {    // Same note?
-			cursor.offset = offset - 1;
-		} else {
-			cursor.offset = notes[notenum]->text.length();
+		paint();
+		return;
+	}
+	// The note before: its end, on this page or the one before.
+	if (curnote == 0) {
+		return;
+	}
+	if (slot_on_page(curpage, curnote - 1) < 0) {
+		if (!curpage) {
+			return;
 		}
-		paint();
-		offset = pinfo2.offset;
-		cursor.y += ht / 2;    // Past bottom line.
+		--curpage;
 	}
-	TileRect box = Get_text_area((curpage % 2) != 0, offset == 0);
-	box.shift(x, y);    // Window coords.
-	const int mx   = box.x + updnx + 1;
-	const int my   = cursor.y - ht / 2;
-	One_note* note = notes[notenum];
-	const int coff = sman->find_cursor(font, note->text.c_str() + offset, box.x, box.y, box.w, box.h, mx, my, vlead);
-	if (coff >= 0) {    // Found it?
-		cursor.offset = offset + coff;
-		paint();
-	}
+	--curnote;
+	cursor.offset = static_cast<int>(notes[curnote]->text.length());
+	paint();
+	check_edit_focus();
 }
 
 /*
@@ -713,8 +791,12 @@ bool Notebook_gump::handle_kbd_event(void* vev) {
 	if (curpage >= static_cast<int>(page_info.size())) {
 		return false;
 	}
-	const Notebook_top& pinfo = page_info[curpage];
-	One_note*           note  = notes[pinfo.notenum];
+	// Friend Mode: the note the cursor is in (several share a page).
+	if (curnote < 0 || curnote >= static_cast<int>(notes.size())) {
+		return false;
+	}
+	One_note* note  = notes[curnote];
+	const int start = note_start();    // Its first character on this page.
 	switch (chr) {
 	case SDLK_ESCAPE: {
 		// Close the gump
@@ -733,7 +815,7 @@ bool Notebook_gump::handle_kbd_event(void* vev) {
 		jump_to_last_entry();
 		break;
 	case SDLK_RETURN:
-		if (!begin_edit(pinfo.notenum)) {
+		if (!begin_edit(curnote)) {
 			return true;
 		}
 		note->insert('\n', cursor.offset);
@@ -745,18 +827,18 @@ bool Notebook_gump::handle_kbd_event(void* vev) {
 		}
 		break;
 	case SDLK_BACKSPACE:
-		if (cursor.offset > 0 && !begin_edit(pinfo.notenum)) {
+		if (cursor.offset > 0 && !begin_edit(curnote)) {
 			return true;
 		}
 		if (note->del(cursor.offset - 1)) {
-			if (--cursor.offset < pinfo.offset && curpage % 2 == 0) {
+			if (--cursor.offset < start && curpage % 2 == 0) {
 				prev_page();
 			}
 			paint();
 		}
 		break;
 	case SDLK_DELETE:
-		if (cursor.offset < static_cast<int>(note->text.length()) && !begin_edit(pinfo.notenum)) {
+		if (cursor.offset < static_cast<int>(note->text.length()) && !begin_edit(curnote)) {
 			return true;
 		}
 		if (note->del(cursor.offset)) {
@@ -765,7 +847,7 @@ bool Notebook_gump::handle_kbd_event(void* vev) {
 		break;
 	case SDLK_LEFT:
 		if (cursor.offset) {
-			if (--cursor.offset < pinfo.offset && curpage % 2 == 0) {
+			if (--cursor.offset < start && curpage % 2 == 0) {
 				prev_page();
 			}
 			paint();
@@ -806,7 +888,7 @@ bool Notebook_gump::handle_kbd_event(void* vev) {
 		if (unicode == '^') {
 			return true;
 		}
-		if (!begin_edit(pinfo.notenum)) {
+		if (!begin_edit(curnote)) {
 			return true;
 		}
 
@@ -873,7 +955,24 @@ bool Notebook_gump::handle_kbd_event(void* vev) {
  *  Automatically add a text entry when a usecode global flag is set.
  */
 
+// Friend Mode (2026-11-29): Exult's autonotes list every story flag, most
+// only by name ("IOLO_BARKED").  A name isn't a note.
+static bool Is_flag_name(const string& text) {
+	static const string space(" \t\r\n\0", 5);
+	const size_t        first = text.find_first_not_of(space);
+	if (first == string::npos) {
+		return false;
+	}
+	const size_t last = text.find_last_not_of(space);
+	return std::all_of(text.begin() + first, text.begin() + last + 1, [](char c) {
+		return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+	});
+}
+
 void Notebook_gump::add_gflag_text(int gflag, const string& text) {
+	if (Is_flag_name(text)) {
+		return;
+	}
 	if (!initialized) {
 		initialize();
 	}
@@ -886,6 +985,50 @@ void Notebook_gump::add_gflag_text(int gflag, const string& text) {
 	if (gwin->get_allow_autonotes()) {
 		instance->add_new_with_line_breaks(text, gflag);
 	}
+}
+
+/*
+ *  Test builds: a note for each story flag already set that has one and
+ *  isn't in the journal yet (stamped now), before the new note at the end.
+ *  For previewing how a long journal fills its pages; needs Autonotes on.
+ */
+
+void Notebook_gump::catch_up_notes() {
+	if (!initialized_auto_text) {
+		read_auto_text();
+	}
+	Usecode_machine* usecode = gwin->get_usecode();
+	if (!usecode) {
+		return;
+	}
+	One_note* trailing = nullptr;    // The empty new note: kept last.
+	if (!notes.empty() && notes.back()->is_new && notes.back()->text.empty()) {
+		trailing = notes.back();
+		notes.pop_back();
+	}
+	int added = 0;
+	for (int flag = 0; flag < static_cast<int>(auto_text.size()); ++flag) {
+		if (auto_text[flag].empty() || Is_flag_name(auto_text[flag]) || !usecode->get_global_flag_bool(flag)) {
+			continue;
+		}
+		const bool have = std::any_of(notes.begin(), notes.end(), [flag](const One_note* note) {
+			return note->gflag == flag;
+		});
+		if (!have) {
+			add_new_with_line_breaks(auto_text[flag], flag);
+			notes.back()->is_new = false;
+			++added;
+		}
+	}
+	if (trailing) {
+		notes.push_back(trailing);
+	}
+	page_info.clear();
+	page_info.emplace_back(0, 0);
+	page_slots.clear();
+	curpage = curnote = 0;
+	cursor.offset     = 0;
+	std::cout << "Friend Mode: test catch-up added " << added << " journal notes" << std::endl;
 }
 
 /*
@@ -979,6 +1122,16 @@ void Notebook_gump::read() {
 			}
 		}
 	}
+	// Friend Mode: drop flag names written as notes by earlier versions.
+	notes.erase(std::remove_if(notes.begin(), notes.end(),
+						[](One_note* each) {
+							if (each->gflag < 0 || !Is_flag_name(each->text)) {
+								return false;
+							}
+							delete each;
+							return true;
+						}),
+				notes.end());
 	for (auto* each : notes) {
 		each->committed = each->text;
 	}
@@ -1214,53 +1367,8 @@ void Notebook_gump::jump_to_last_entry() {
 	if (notes.empty()) {
 		return;
 	}
-	const int last_idx = static_cast<int>(notes.size()) - 1;
-
-	// Reset to start so paint() builds page_info forward
-	if (page_info.empty()) {
-		page_info.emplace_back(0, 0);
-	}
-	curpage       = 0;
-	curnote       = page_info[0].notenum;
-	cursor.offset = 0;
-
-	// Build page_info forward by painting subsequent pairs until we reach the
-	// end Safety cap to avoid any accidental infinite loop
-	for (int safety = 0; safety < 10000; ++safety) {
-		paint();    // updates page_info and appends info for next pair (nxt)
-
-		const int nxt = ((curpage & ~1) + 2);
-		if (nxt >= static_cast<int>(page_info.size())) {
-			break;    // reached end of mapped pages
-		}
-		curpage       = nxt;
-		curnote       = page_info[curpage].notenum;
-		cursor.offset = page_info[curpage].offset;
-	}
-
-	// Find the first page where the last note begins (offset == 0)
-	int found = -1;
-	for (int p = 0; p < static_cast<int>(page_info.size()); ++p) {
-		if (page_info[p].notenum == last_idx && page_info[p].offset == 0) {
-			found = p;
-			break;
-		}
-	}
-	// Fallback: any page containing the last note
-	if (found < 0) {
-		for (int p = static_cast<int>(page_info.size()) - 1; p >= 0; --p) {
-			if (page_info[p].notenum == last_idx) {
-				found = p;
-				break;
-			}
-		}
-	}
-	if (found >= 0) {
-		curpage       = found;
-		curnote       = last_idx;
-		cursor.offset = 0;
-		paint();
-	}
+	// Friend Mode: the last note may start part way down a page.
+	show_position(static_cast<int>(notes.size()) - 1, 0);
 }
 
 /*
@@ -1336,7 +1444,7 @@ void Notebook_gump::finish_edit(bool repaint) {
 
 void Notebook_gump::check_edit_focus() {
 	if (edit_note >= 0
-		&& (curpage >= static_cast<int>(page_info.size()) || page_info[curpage].notenum != edit_note)) {
+		&& (curpage >= static_cast<int>(page_info.size()) || curnote != edit_note)) {
 		finish_edit();
 	}
 }
@@ -1356,13 +1464,14 @@ void Notebook_gump::show_position(int notenum, int offset) {
 	for (int safety = 0; safety < 10000 && found < 0; ++safety) {
 		const int topleft = curpage & ~1;
 		paint();    // Fills page_info for this pair and the next.
-		for (int page = topleft; page <= topleft + 1 && page < static_cast<int>(page_info.size()); ++page) {
-			const Notebook_top& here = page_info[page];
-			const bool more = page + 1 < static_cast<int>(page_info.size()) && page_info[page + 1].notenum == notenum
-							  && page_info[page + 1].offset > 0 && page_info[page + 1].offset <= offset;
-			if (here.notenum == notenum && here.offset <= offset && !more) {
-				found = page;
-				break;
+		const int length = static_cast<int>(notes[notenum]->text.length());
+		for (int page = topleft; page <= topleft + 1 && page < static_cast<int>(page_slots.size()) && found < 0; ++page) {
+			for (const Notebook_slot& slot : page_slots[page]) {
+				if (slot.notenum == notenum && slot.offset <= offset
+					&& (offset < slot.end || (offset == slot.end && slot.end == length))) {
+					found = page;
+					break;
+				}
 			}
 		}
 		const int nxt = topleft + 2;
@@ -1374,7 +1483,7 @@ void Notebook_gump::show_position(int notenum, int offset) {
 		cursor.offset = page_info[curpage].offset;
 	}
 	curpage       = found >= 0 ? found : 0;
-	curnote       = page_info[curpage].notenum;
+	curnote       = found >= 0 ? notenum : page_info[0].notenum;
 	cursor.offset = found >= 0 ? offset : page_info[0].offset;
 	paint();
 	updnx = 0;
@@ -1387,7 +1496,7 @@ void Notebook_gump::reflow(int notenum, int offset) {
 		return;
 	}
 	if (notenum < 0) {
-		notenum = instance->curpage < static_cast<int>(page_info.size()) ? page_info[instance->curpage].notenum : 0;
+		notenum = instance->curnote;
 		offset  = instance->cursor.offset;
 	}
 	instance->show_position(notenum, offset);
@@ -1415,7 +1524,7 @@ void Notebook_gump::set_shared_notes(const std::vector<Shared_note>& shared) {
 	int       cur_note      = -1;
 	int       cur_offset    = 0;
 	if (instance && instance->curpage < static_cast<int>(page_info.size())) {
-		cur_note   = page_info[instance->curpage].notenum;
+		cur_note   = instance->curnote;
 		cur_offset = instance->cursor.offset;
 	}
 	// Keep what we are writing in a shared note: the host leaves it alone.
@@ -1456,7 +1565,7 @@ bool Notebook_gump::apply_shared_edit(int index, const Shared_note& shared) {
 	int       cur_note   = -1;
 	int       cur_offset = 0;
 	if (instance && instance->curpage < static_cast<int>(page_info.size())) {
-		cur_note   = page_info[instance->curpage].notenum;
+		cur_note   = instance->curnote;
 		cur_offset = instance->cursor.offset;
 	}
 	if (index >= 0) {

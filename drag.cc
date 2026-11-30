@@ -210,6 +210,18 @@ bool Dragging_info::start(
 			return false;
 		}
 		Game_object* owner = obj->get_outermost();
+		// Friend Mode guests: another's paperdoll or pack may be looked at,
+		// not taken from (2026-11-29: a wand dragged out of a companion's
+		// paperdoll vanished on the guest until the host moved it).
+		if (Friend_mode_is_guest() && owner != obj.get() && owner->as_actor()
+			&& owner != gwin->get_controlled_actor()) {
+			Mouse::mouse()->flash_shape(Mouse::redx);
+			gwin->get_effects()->add_text("Not yours", owner);
+			obj  = nullptr;
+			gump = nullptr;
+			okay = false;
+			return false;
+		}
 		if (owner == obj.get()) {
 			if (!cheat.in_hack_mover() && !Fast_pathfinder_client::is_grabable(gwin->get_controlled_actor(), obj.get())) {
 				Mouse::mouse()->flash_shape(Mouse::redx);
@@ -885,6 +897,12 @@ bool Dragging_info::drop(
 	// Friend Mode guests: ask the host to make the same move.
 	Friend_mode_note_drag_drop(
 			to_drop, quantity, on_gump ? on_gump->get_container() : drop_thing, to_drop == obj.get());
+	// Friend Mode: where things lie in that window, for the other players
+	// (2026-11-29: a sort was shared, but not a thing moved within a pack).
+	// After the move above, so the host has the thing when it arrives.
+	if (on_gump && !drop_thing && on_gump->get_container() && !on_gump->get_container()->as_actor()) {
+		Friend_mode_note_sort(on_gump->get_container());
+	}
 	// Make a 'dropped' sound.
 	Audio::get_ptr()->play_sound_effect(Audio::game_sfx(74));
 	if (!gump) {    // Do eggs where it came from.

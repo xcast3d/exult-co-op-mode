@@ -118,6 +118,16 @@ namespace Relight {
 		unsigned char     gray[num_levels];
 		unsigned char     pal_seen[768];
 		bool              pal_valid = false;
+		// The last few palettes' tables (2026-11-29: a lightning flash and
+		// its end each rebuilt them, a hitch on every flash).
+		struct Shade_tables {
+			unsigned char pal[768];
+			unsigned char shade[num_levels][256];
+			unsigned char gray[num_levels];
+		};
+		constexpr int             table_cache_size = 4;
+		std::vector<Shade_tables> table_cache;
+		int                       table_cache_next = 0;
 		std::vector<unsigned char> shadow;    // Scratch: 1 = in sun shadow.
 		std::vector<float>         light;     // Scratch: RGB light per pixel.
 		std::vector<float>         lamp_loss, lamp_tmp, lamp_floor;    // Scratch: soft lamp shadows.
@@ -190,6 +200,13 @@ namespace Relight {
 			}
 			std::memcpy(pal_seen, cur, sizeof(cur));
 			pal_valid = true;
+			for (const Shade_tables& kept : table_cache) {
+				if (std::memcmp(kept.pal, cur, sizeof(cur)) == 0) {
+					std::memcpy(shade, kept.shade, sizeof(shade));
+					std::memcpy(gray, kept.gray, sizeof(gray));
+					return;
+				}
+			}
 			auto nearest = [&](float r, float g, float b) {
 				int   best      = 0;
 				float best_dist = 1e30f;
@@ -225,6 +242,14 @@ namespace Relight {
 				const float g = std::min<float>(maxc, maxc * float(k) / (num_levels - 1));
 				gray[k]       = nearest(g, g, g);
 			}
+			if (static_cast<int>(table_cache.size()) < table_cache_size) {
+				table_cache.emplace_back();
+			}
+			Shade_tables& keep = table_cache[table_cache_next];
+			table_cache_next   = (table_cache_next + 1) % table_cache_size;
+			std::memcpy(keep.pal, cur, sizeof(cur));
+			std::memcpy(keep.shade, shade, sizeof(shade));
+			std::memcpy(keep.gray, gray, sizeof(gray));
 		}
 
 		// Record heights for a painted shape whose 3D box has its lower
@@ -649,7 +674,10 @@ namespace Relight {
 					c = char(std::tolower(static_cast<unsigned char>(c)));
 				}
 				static const char* const words[]
-						= {"magic", "moongate", "orb of the moons", "crystal", "energy field", "wand", "glimmer"};
+						= {"magic", "moongate", "orb of the moons", "crystal", "energy field", "wand", "glimmer",
+						   // 2026-11-29: magic without the word (the swamp boots
+						   // are the magic boots; the rings; the firedoom staff).
+						   "swamp boots", "ring of ", "ethereal ring", "firedoom"};
 				known[shnum] = 0;
 				for (const char* w : words) {
 					// Not spell names like "dispel magic" or "unlock magic".
@@ -907,8 +935,9 @@ namespace Relight {
 				}
 			});
 		}
-		// Magic things the party wears give a faint blue glow: each about a
-		// fifth of a torch.
+		// Magic things the party wears or holds give a blue glow: one about
+		// half a torch, more with each (2026-11-29: a fifth of a torch each
+		// was barely seen; a wand alone gave nothing to speak of).
 		for (int i = 0; i < cnt; i++) {
 			Actor* act = party[i];
 			if (!act || act->get_lift() >= skip) {
@@ -940,8 +969,8 @@ namespace Relight {
 			}
 			l.z      = 0;
 			l.radial = true;
-			l.radius = 60.0f;
-			l.power  = 0.9f * std::min(1.0f, 0.2f * worn);
+			l.radius = 64.0f + 8.0f * std::min(worn, 4);
+			l.power  = std::min(1.3f, 0.35f + 0.25f * worn);
 			l.magic  = true;
 			l.worn   = true;
 			if (gwin->is_in_dungeon() || (in_buffer(hx, hy) && covered[idx(hx, hy)])) {
@@ -1846,6 +1875,12 @@ namespace Relight {
 	 *  Light the map pixels in the rectangle (game coordinates).
 	 */
 	void apply(Game_window* gwin, int x, int y, int w, int h) {
+		// A lightning flash: the white palette as it is, unlit (it lasts
+		// 25 or 50 ms; lighting it cost a full pass each time, 2026-11-29).
+		if (Lightning_effect::is_flashing()) {
+			ov_pending = false;
+			return;
+		}
 		const double   t0 = bench_wanted() ? now_ms() : 0;
 		Image_buffer8* ib = gwin->get_win()->get_ib8();
 		// The colours on screen: part way through a fade they aren't the
