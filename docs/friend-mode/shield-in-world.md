@@ -560,3 +560,11 @@ are retained as prototype history but are no longer selected for rendering.
 Use `QOTC_TEST_SHIELD=543` or `545` to test the missing shields (and the
 other four equipment IDs as before); `QOTC_TEST_SHIELD=1` uses actual readied
 shields. Party-only and two-handed weapon exclusions remain unchanged.
+
+### Testing in game with real shields
+
+In a test build, **Ctrl+F9** (the test kit) places a bag just south-east of
+the Avatar with one of each of the six shields. Hand them out and ready them
+in each party member's shield hand, then run with `QOTC_TEST_SHIELD=1` so only
+readied shields are drawn. A companion holding a bow or crossbow has to put
+it away first: the game won't ready a shield with a two-handed weapon.
