@@ -17,6 +17,7 @@ MAIN_OBJS:=actions.o \
 	exultmenu.o \
 	friendammo.o \
 	friendbattle.o \
+	friendshield.o \
 	friendclass.o \
 	friendmap.o \
 	friendnet.o \

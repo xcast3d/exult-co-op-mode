@@ -229,6 +229,16 @@ EXULT_BG_MR_FACES_VGA_OBJECTS = \
 
 # Quest of the Companions' own shapes, added to shapes.vga (the keyring).
 EXULT_BG_QOTC_SHAPES_VGA_OBJECTS = \
+	bg/carried_shields.shp \
+	bg/carried_shield_art/README.txt \
+	bg/carried_shield_art/generation-prompts.json \
+	bg/carried_shield_art/543_buckler.png \
+	bg/carried_shield_art/545_curved-heater.png \
+	bg/carried_shield_art/572_wooden.png \
+	bg/carried_shield_art/578_spiked.png \
+	bg/carried_shield_art/609_kite.png \
+	bg/carried_shield_art/663_magic.png \
+	bg/carried_wooden_shield.shp \
 	bg/keyring.shp \
 	bg/qotc_shapes.in
 

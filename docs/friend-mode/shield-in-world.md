@@ -2,8 +2,61 @@
 
 A readied shield shows on the paperdoll, but not on the person walking
 around. This is research for showing it, and the new art it would need.
-Not started; from the co-op feedback of 2026-11-29 (item 8 in
+A prototype with a stand-in picture is below (2026-11-30); from the co-op feedback of 2026-11-29 (item 8 in
 `feedback-2026-11-29.md`). A feature for later, after the fixes.
+
+
+## Current prototype art contract
+
+There are **six** equippable shields, not four: buckler 543, curved heater
+545, wooden 572, spiked 578, kite 609, magic 663. The earlier art budgets
+and four-shield stand-in mappings below are historical research. Current
+approach: **one interior sprite per shield**, shared across all four
+facings, standing, walking, and one-handed combat. Attachment tables
+provide motion; every shield paints behind the actor. Preserve each
+shield's size/material identity; do not draw exterior heraldry or spikes
+on the inside. The magic shield must retain its bright blue-white rim.
+The wooden sprite remains the user's approved hand edit.
+
+## Decisions recorded for this proof of concept
+
+- Use **one art shape containing six frames: one interior frame per shield
+  type**. Each frame is reused unchanged for north, south, east and west;
+  standing, walking and one-handed combat need placement changes only.
+  No separate front, back, raised or direction-specific art is required
+  for the current prototype. This is based on the pose previews reviewed
+  during this session; revisit only if another actor or pose exposes a gap.
+- Always draw the shield **behind the character**, then draw the weapon
+  in its normal order. Use `rhand` for the shield and `lhand` for the weapon;
+  reflected actor art changes apparent handedness, not equipment slots.
+- Drive movement from the actor's current frame, without a separate shield
+  timer or interpolation. Avatar walking alternates two poses; NPC walking
+  can include the resting pose. Combat review includes ready followed by
+  three one-handed strike poses. Two-handed weapons exclude shields.
+- Keep the approved native wooden hand edit unchanged. New shields are
+  draft interiors based on the original game's materials and silhouettes;
+  magic retains a bright blue-white rim. The rim is artwork, not a new
+  light source. Editable native PNGs and the palette-mapped packed shape
+  are the durable assets; generated originals/previews remain scratch work.
+- Convert art to Black Gate palette 0 **before packing**, with opaque
+  indices 0–223 and index 255 transparent. Normal repacking does not resize
+  native art. Hotspots are the canvas centers, with attachment offsets in
+  `friendshield.cc` scaled for the wearer.
+- Keep this opt-in and party-only behind `FRIEND_TEST_KEYS` and
+  `QOTC_TEST_SHIELD`. Hide unsupported poses and invisible/casting actors.
+  Dirty rectangles and lighting include shield pixels. No network protocol
+  change is required: guests already have equipped-item state.
+
+The current runtime set is shape 1102, frames 0–5 in equipment-shape order
+543, 545, 572, 578, 609, 663. Older shape 1101 and the research below are
+retained as prototype history; they are not the current art requirement.
+
+Validation: the test build succeeds, all six packed frames match their
+indexed PNGs and hotspots, frame mappings share each sprite across poses,
+the wooden edit is unchanged, and magic retains blue/white highlight pixels.
+Offline standing, walking and combat previews cover all four facings. The
+original stand-in was seen in game; the final six-shield art set still needs
+in-game review for movement, occlusion, lighting and companion proportions.
 
 ## What the game has
 
@@ -26,10 +79,12 @@ frame:
 
 ### Shields: no art for one being carried
 
-Four shields (`shape_info.txt`, `text.flx`), each 3 frames:
+Six shields (`data/bg/shape_info.txt`, `paperdol_info.txt`, and `docs/bgitems.txt`), each 3 frames. The earlier four-shield list missed the buckler and curved heater:
 
 | Shape | Name |
 |---|---|
+| 543 | buckler |
+| 545 | curved heater |
 | 572 | wooden shield |
 | 578 | spiked shield |
 | 609 | kite shield |
@@ -131,32 +186,377 @@ facing (behind the body facing south, over the back facing north), using
 the wall frames, which already show a shield flat at the two angles. Much
 less art and tuning, but not what a fight looks like.
 
-## Prototype: a square where the shield goes (2026-11-29)
+## Prototype: the shield's own picture as a stand-in (2026-11-30)
 
-Test builds only: `QOTC_TEST_SHIELD_BOX=1` draws a 6x8 square, black-edged,
-where a carried shield would go, on party members (the Avatar and the
-companions; agreed) with a shield readied (armour in the off hand, `rhand`). In `actors.cc` (`Shield_box_pos`,
-`Shield_box_paint`, called from `Actor::paint_weapon`; `Actor::add_dirty`
-repaints a tile around the figure so it leaves no trail).
-- **Where:** option 1 above: the weapon hand from `wihh.dat` (swapped for
-  a mirrored frame, as the weapon is), mirrored across the middle of the
-  figure's picture.
-- **Colour:** red where the shield would be behind the body (frames 0-15:
-  facing north, or west when mirrored), green where in front.
-- Drawn after the figure always, so a red square shows where a hidden
-  shield would be rather than hiding it.
-- Not drawn lying down (no hand on that frame) or invisible.
+Test builds only (`make -j8 CPPFLAGS=-DFRIEND_TEST_KEYS`). It replaces the
+2026-11-29 test square.
 
-Ran unattended (walked, no crash); not looked at yet (a macOS capture is
-black while the Mac is locked, and Exult's own screenshot leaves out the
-world). To look: `QOTC_TEST_SHIELD_BOX=1 ./exult --bg --nocrc --skip-intro`, with a shield readied on
-someone, walking each way and fighting. When the art comes, the square
-becomes the carried frame at the same spot, and a tuned table replaces the
-mirrored guess where it's off.
+```
+QOTC_TEST_SHIELD=1 ./exult --bg --nocrc --skip-intro
+QOTC_TEST_SHIELD=572 ./exult --bg --nocrc --skip-intro
+```
+
+With `1`, party members (the Avatar and the companions) show the shield
+they have readied. With a shield's number (572, 578, 609 or 663), everyone
+in the party with the shield hand free shows that one too, so you can look
+without handing shields round. Not over a two-handed weapon: bows and
+crossbows are two-handed in the game's data, so a shield can't be readied
+with one, and none is drawn (2026-11-30). (`QOTC_TEST_SHIELD_BOX=1` still works and
+acts like `1`.)
+
+### What it does
+
+- **The picture:** the shield's own wall frames, shrunk to 85%, as a
+  stand-in. Frame 1 (hung on a north-south wall, so it lies along the way
+  the figure walks) while standing and walking; frame 2 (on an east-west
+  wall, facing the way the figure faces) for the strikes, as if raised.
+  Tried for the round shields and dropped (the user, 2026-11-30): frame 0,
+  face-on (too round), and frame 0 squashed to lean like the figure; first
+  at 65%, which looked too small.
+- **Where:** a table of hand positions for each pose (frames 0 to 9),
+  facing north and facing south, tuned by eye on the Avatar. Facing north
+  the shield is on the left of the picture, half hidden behind the cloak;
+  facing south, over the right side of the body at hand height (moved 4
+  pixels down on 2026-11-30: it sat on the shoulder). Other figures use the
+  same table scaled to their height (Spark is 18 pixels to the Avatar's 24);
+  a per-figure nudge table is there, empty so far.
+- **East and west:** the figure's frames are north and south mirrored (bit
+  32; the game swaps x and y). The position and the picture are mirrored
+  the same way, as `figure_weapon_pos` does for the weapon. The mirrored
+  guess from the weapon hand (the 2026-11-29 square) was dropped: the
+  weapon hand swings with the walk, so its mirror jumped around.
+- **In front or behind:** facing north (and west) it is painted before the
+  figure, so the body covers it; facing south (and east) after.
+- **Not shown:** sitting, bowing, kneeling, lying down, hands up for a
+  spell (poses 10 to 15), casting, invisible; not for anyone outside the
+  party.
+- **Repaint:** `Actor::add_dirty` repaints the shield's own rectangle, so
+  it leaves no trail.
+- **Lighting:** `Relight::stamp_object` stamps the shield's pixels with the
+  figure's box, so it is lit and shadowed as part of the figure.
+
+Code: `friendshield.cc` (the tables and `Carried_shield_find`), called from
+`Actor::paint` and `Actor::add_dirty` (`actors.cc`) and
+`Relight::stamp_object` (`gamerend.cc`).
+
+### How it looks
+
+Seen in game (2026-11-30, walking at Trinsic with lighting on): Iolo, the
+Avatar and Spark carry it; it moves with them with no trail and is lit
+with them. The strikes were only checked offline.
+
+Offline: `tools/friend-mode/shield_composite.py` draws each party figure
+with its shield as the game does (it reads the tables from
+`friendshield.cc`): rows north, south, west, east; columns poses 0 to 9.
+
+```
+python3 -I tools/friend-mode/shield_composite.py --shield 572
+```
+
+The stand-in reads as "a shield", but it is a wall picture: flat, a bit
+big, and the same from the front and the back.
+
+### The art to draw
+
+One new shape in our own shapes file, 16 frames: 4 for each shield.
+
+| Frames | Shield |
+|---|---|
+| 0-3 | wooden shield (572) |
+| 4-7 | spiked shield (578) |
+| 8-11 | kite shield (609) |
+| 12-15 | magic shield (663) |
+
+For each shield, in this order:
+
+| Frame | Pose | Seen | Size (about) |
+|---|---|---|---|
+| +0 | held, facing north | from behind: the back of the shield, along the way it walks, by the left side | 13-14 wide, 17-19 high |
+| +1 | held, facing south | from the front: its face, along the way it walks, by the left side | 13-14 wide, 17-19 high |
+| +2 | raised, facing north | from behind: the back, turned to face north | 17-19 wide, 13-14 high |
+| +3 | raised, facing south | from the front: its face, turned to face south | 17-19 wide, 13-14 high |
+
+(The sizes are the stand-in's: the wall frames at 85%. The kite shield's
+are a little longer.)
+
+- Only north and south: east and west are these mirrored by the game.
+- Slanted like everything else in the game: a figure's "up" goes up and to
+  the left on screen. The wall frames 1 and 2 of each shield show the two
+  slants (held is like frame 1, raised like frame 2), at about 85% size.
+- **Hot spot:** where the hand grips (the middle of the shield's back).
+  The game puts it on the shield hand.
+- The game's palette (Black Gate palette 0); transparent is index 255.
+  Exult's Aseprite plugin (`tools/aseprite_plugin`) or Exult Studio can
+  make the `.shp`.
+- The north frames are mostly hidden behind the body, so they can be
+  plain; the south ones carry the shield's colours.
+
+Putting it in:
+1. Save it as `data/bg/carried_shields.shp`.
+2. Add `:1101:carried_shields.shp` to `data/bg/qotc_shapes.in` and
+   `bg/carried_shields.shp` to `EXULT_BG_QOTC_SHAPES_VGA_OBJECTS` in
+   `data/Makefile.am` (as the keyring, 1100).
+3. In `friendshield.cc`, the shield table becomes
+   `{572, 1101, 0, 1, 2, 3, 100, 100}`, `{578, 1101, 4, 5, 6, 7, 100, 100}` and so
+   on (100, 100: drawn as is, hot spot on the hand).
+4. `make`, then look with `shield_composite.py` and in game; nudge the
+   place tables if a pose is off.
 
 ## Open questions
 
-- Draw it for everyone with a shield, or only the party?
+- Draw it for everyone with a shield, or only the party? (Party only,
+  agreed 2026-11-29.)
 - Held only in a fight (and slung or hidden otherwise), or always?
 - The art: whoever draws it, in what tool (Exult has an Aseprite plugin in
   `tools/aseprite_plugin`, and Exult Studio can import frames).
+
+## Wooden directional art proof of concept (2026-11-30)
+
+This supersedes the wooden shield's wall-frame stand-in and the proposed
+four-frame wooden layout above. The other shields still use wall art.
+Shape 1101 is now `data/bg/carried_wooden_shield.shp`, eight frames:
+
+| Frames | Pose | Direction order |
+|---|---|---|
+| 0–3 | held | north, south, west, east |
+| 4–7 | raised | north, south, west, east |
+
+North and west show the interior with leather straps. South and east show
+wooden planks. East/west use independent upright art, without transposing
+the shield image; the actor and attachment coordinates still transpose.
+The west attachment is lowered six native pixels (scaled for actor height)
+to account for the upright silhouette. Existing before/after-actor layering
+is retained. Held art is 11x17 north/south, 9x17 west/east; raised art is
+13x17 north/south, 10x17 west/east. All hotspots are image centers for this
+first pass; these approximate the grip between the straps.
+
+The source sheet was made with the built-in imagegen tool, using the
+original wooden shield as a style reference. Generation brief: eight
+isolated low-resolution wooden shields, a 4x2 grid, columns N/S/W/E,
+rows held/raised; brown planks and dark rim, interior straps for N/W,
+narrower independent side views, no metal boss or heraldry, transparent
+background. The source and palette-mapped frames are in the main checkout's
+`.friend-mode-local/shield-assets/wooden-poc-v1/`, along with `frames.json`
+and previews for all seven party figure shapes.
+
+`tools/friend-mode/wooden_shield_art.py SOURCE.png OUTPUT_DIRECTORY`
+requires Pillow. It crops the eight cells, resizes with nearest-neighbor,
+**maps RGB to Black Gate palette 0 before shape encoding**, and writes the
+indexed PNGs and RLE shape. Only indices 0–223 are eligible for opaque
+pixels; 255 is transparent. The shape encoder stores each explicit hotspot.
+The scratch source is local; the packed shape is the distributable asset.
+
+Build and try from this feature checkout:
+
+```
+make -j8 CPPFLAGS=-DFRIEND_TEST_KEYS
+QOTC_TEST_SHIELD=572 ./exult --bg --nocrc --skip-intro
+```
+
+The offline composites verify directional selection and rough attachment;
+walking, combat, lighting, and occlusion still need an in-game visual review
+with this new artwork. This is an art trial: the upright silhouettes,
+first-pass center grips, and fixed shield size on Spark need approval before
+extending the treatment to other shields.
+
+### Walking motion correction
+
+The original pose table gave both steps the same attachment point, making
+the shield appear fixed to the torso. Steps 1 and 2 now use separate
+forward/back shield-hand positions. North/west retain their diagonal arc;
+south now sways only vertically (six pixels between steps at Avatar scale),
+and east inherits a horizontal swing through transposition. Motion follows the actor's walking frame,
+scales for smaller actors, and transposes into east/west with the existing
+attachment coordinates. Standing, ready, and combat positions are unchanged.
+This first pass animates attachment position; shield tilt still uses the
+same held sprite. Review the amplitude in game before adding tilt frames.
+
+### Hand assignment and weapon comparison
+
+Keep Exult's existing assignment: the shield comes from `rhand`; the drawn
+weapon comes from `lhand` (`Actor::get_effective_weapon_shape`). Do not swap
+those slots to match assumptions about the names. Shield attachment tables
+are independent off-hand anchors, not the weapon's grip coordinates.
+
+The composite tool now accepts `--weapon 547` to draw the magic sword using
+`wihh.dat` and Actor::figure_weapon_pos's frame selection, after the actor
+and shield as in Actor::paint. This makes both hands visible together for
+checking all four facings and poses. Generated comparison sheets are named
+`shield_572_<figure>_weapon_547.png`. The shield remains on the opposite
+side in the Avatar walking comparisons; precise contact with the forearm
+still needs per-figure art/attachment tuning, especially on Spark.
+
+### Walk keyframe timing
+
+`actors.cc` defines Avatar walking as poses 1, 2, repeating; pose 0 is
+resting, not an intermediate walking pose (`Frames_sequence::get_next`
+wraps to index 1). South therefore alternates frames 17 and 18, east
+49 and 50. NPC walking normally repeats poses 1, 0, 2, 0; smooth walking
+uses the Avatar sequence. The shield selects its attachment directly from
+the current actor pose, without a separate animation timer or interpolation.
+South/east step offsets are phased opposite the weapon arm: south frame 17
+puts the shield forward/down, frame 18 back/up; transposition gives east
+the matching horizontal swing. Earlier preview GIFs incorrectly used the
+NPC standing intermediates for the Avatar; use the keyframe previews.
+
+### South/east visual off-hand correction
+
+The inventory slots remain fixed, but reflected actor art changes apparent
+handedness. The earlier Avatar comparison did not establish correct visual
+off-hand placement: the south/east anchors were too near the weapon arm.
+South attachment x is now -24 instead of -8 at Avatar scale, preserving
+its vertical step motion. East inherits the opposite-side anchor through
+transposition, with a six-pixel downward correction for its upright art.
+North/west remain unchanged. Wooden south now uses interior frames 0/4;
+east retains its exterior frames 3/7. These are prototype attachment
+positions requiring visual review, not anatomical hand tracking.
+
+Weapon previews now clip each pose to its own cell, preventing long combat
+weapons from bleeding into neighboring walking cells. The corrected
+`walking-keyframes-offhand-v2.gif` uses full-frame GIF disposal as well.
+
+### Shield occlusion correction
+
+South/east shields now paint **before** the actor, matching the corrected
+far-side off-hand attachment. North/west retain their existing behind-actor
+layering. All four prototype facings therefore draw shield, actor, then
+weapon; the offline composite uses the same order. This supersedes the
+earlier north/west-only behind-actor rule.
+
+### Diagonal north/south art and standing review
+
+Held frame 0 is now a 16x16 diagonal interior sprite, top leaning upper-left
+approximately 45 degrees. North/south use it for standing and walking;
+east/west keep their approved independent art. The source was edited with
+built-in imagegen (`interior-diagonal-source.png` in the scratch assets).
+Prompt: isolate the original interior wooden shield, rotate its long axis
+upper-left to lower-right by 45 degrees, retain brown planks, dark rim and
+two straps, chunky pixels, transparent background. The conversion tool's
+optional third argument selects this source for frame 0; palette 0 mapping
+still precedes shape encoding. Other frames remain unchanged.
+
+For unreflected standing/walking poses only, tuck the anchor three pixels
+inward, except north's step extremes use two/four pixels to reduce its
+horizontal swing from six to four pixels. East/west anchors are unchanged.
+`shield_pose_preview.py COMPOSITE.png OUTPUT_DIRECTORY` creates labeled
+standing views and an exact two-frame Avatar walking GIF. Standing uses
+pose 0, not a repeated walking keyframe. Current east still shows exterior
+art; these previews let us assess whether that should also be interior.
+
+### Custom shared interior art
+
+The user's `00_held_north-v2.png` now supplies held frame 0 for both north
+and south. Its source is preserved as
+`data/bg/carried_wooden_shield_interior.png`. Convert with the optional
+`--native-interior` flag: retain the entire 16x16 canvas and center hotspot,
+without cropping or resizing; map colors to palette 0 before packing.
+East/west now both select interior held frame 2 and raised frame 6.
+North/south share raised frame 4. Unused exterior frames remain available
+in shape 1101 for later art experiments. Current previews are in the main
+checkout's `.friend-mode-local/shield-assets/wooden-poc-v1/custom-v2/`.
+
+Standing west only: add two screen pixels to the shield attachment x and
+subtract one from y after reflection, revealing a sliver beyond the actor. Walking poses are unchanged.
+
+Standing north only: shift the shield one screen pixel left and one down.
+Walking and all other facings retain their existing positions.
+
+All four standing wooden-shield facings now use the same custom interior
+frame 0, without reflecting it. Existing directional attachment nudges and
+behind-actor layering are retained. Walking/combat frame selection is unchanged.
+
+### Single-sprite combat placement review
+
+Preview only: `shield_composite.py --shield 572 --weapon 547
+--combat-preview --single-shield-frame 0 --out DIR` renders poses 3–9 in
+larger cells, using the custom interior for every direction/pose, behind
+the actor. Current combat anchors remain unchanged. Then run
+`shield_combat_preview.py COMPOSITE.png DIR` for labels and a ready/raise/
+reach/strike animation. Animation timing is illustrative, not combat logic.
+The last three columns inspect two-handed actor art only; shields are
+still disallowed with actual two-handed weapons. Missing actor frames
+remain blank in these raw art sheets. West's shield is mostly occluded
+with current anchors and needs visual placement review. Runtime combat
+frame selection has not yet been switched to the shared sprite.
+
+### Three-keyframe combat attachment sweep
+
+The wooden prototype now uses custom frame 0 for every visible pose and
+facing. Strike poses 4/5/6 (raise/reach/strike) use three y offsets: north
+-17/-14/-11 and south -15/-12/-9 at Avatar scale, keeping x fixed. Reflection
+turns these into horizontal west/east sweeps. Two-handed poses are excluded from this review because a shield cannot
+be equipped with a two-handed weapon; their placement tables stay unchanged.
+Offsets scale with actor height. No extra shield art, rotation, animation
+timer, or interpolation is introduced; layering remains behind the actor.
+Ready pose 3 retains its original anchor. Combat preview animation shows
+ready followed by those three keyframes, with illustrative timing.
+
+### South ready and three-swing recovery arc
+
+South combat now uses its own ready/swing-1/swing-2/swing-3 attachment
+table (actor poses 3/4/5/6). At Avatar scale y is -16/-13/-10/-16:
+ready is highest, the first two swing poses descend, and the last returns
+to ready height. X stays -24. North/east/west retain their prior offsets;
+in particular east still reads the old south table before reflection.
+The preview shows all four actor poses, with illustrative timing.
+
+### Side combat visibility and cadence
+
+West has its own combat source table: ready/swing-1/swing-2/swing-3 use
+pre-reflection y -17/-14/-11/-17, producing a horizontal sweep and recovery.
+Apply an additional one screen pixel right and two up to all four west
+combat poses. East uses -15/-9/-9/-15: both middle poses hold furthest east,
+then return to the ready anchor, with two screen pixels up throughout.
+Side vertical corrections apply after reflection; existing six-pixel art
+attachment drops still apply. North/south, standing, and walking are unchanged.
+
+East combat refinement: the first swing (pose 4, immediately after ready)
+uses pre-reflection y -11 instead of -9, placing it two Avatar-scale pixels
+west of swing 2. The east sequence is now -15/-11/-9/-15 horizontally
+before other attachment corrections.
+
+## Six-shield single-interior art set (2026-11-30)
+
+The complete recognized set now includes the previously omitted buckler
+and curved heater. All six map to **shape 1102**, `carried_shields.shp`:
+
+| Frame | Equipment shape | Shield | Native canvas |
+|---|---|---|---|
+| 0 | 543 | buckler | 12x12 |
+| 1 | 545 | curved heater | 16x18 |
+| 2 | 572 | wooden | 16x16 (approved user edit) |
+| 3 | 578 | spiked | 16x16 |
+| 4 | 609 | kite | 16x18 |
+| 5 | 663 | magic | 16x18 |
+
+Each is a single interior sprite, reused without reflection in all four
+directions and supported standing/walking/one-handed combat poses. The
+same placement/motion tables and behind-actor drawing apply. The five new
+sprites are first-pass drafts for visual review, not approved final art.
+Buckler retains its smaller dark-metal form and bronze rivets; curved
+heater has a silver interior, kite a darker elongated backing, and spiked
+shows its red-brown backing/bronze rim without front-facing spikes. Magic
+keeps the blue-white luminous border on the interior silhouette. These are
+bright palette pixels, lit with the actor; this does not add a separate
+light source or glow effect to the engine.
+
+Editable native PNGs are `data/bg/carried_shield_art/`. Repack them with
+`tools/friend-mode/carried_shield_art.py OUTPUT_DIRECTORY` (Pillow), then
+`make -j8 CPPFLAGS=-DFRIEND_TEST_KEYS`. The packer maps to Black Gate
+palette 0 before RLE encoding, uses opaque indices 0-223 and transparent
+255, and retains native PNG canvas sizes. Center hotspots are recorded in
+`frames.json` beside previews. Optional `--generated-sources DIRECTORY`
+recreates the initial five drafts by cropping/downsampling generated art;
+normal repacking never resizes native PNGs or the wooden hand edit.
+
+Source references, generated originals, exact generation prompts, palette
+previews and actor pose sheets are in the main checkout's scratch folder
+`.friend-mode-local/shield-assets/all-shields-v1/`. New drafts used the
+built-in imagegen tool, one image per shield, referencing both original
+U7 shield art and the approved wooden interior for pose/style. No exterior
+heraldry is painted on the interior. Shape 1101 and earlier sprite sheets
+are retained as prototype history but are no longer selected for rendering.
+
+Use `QOTC_TEST_SHIELD=543` or `545` to test the missing shields (and the
+other four equipment IDs as before); `QOTC_TEST_SHIELD=1` uses actual readied
+shields. Party-only and two-handed weapon exclusions remain unchanged.

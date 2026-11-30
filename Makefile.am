@@ -68,6 +68,8 @@ EXULTSOURCES =	\
 	friendammo.cc	\
 	friendammo.h	\
 	friendbattle.cc	\
+	friendshield.cc	\
+	friendshield.h	\
 	friendbattle.h	\
 	friendclass.cc	\
 	friendclass.h	\
