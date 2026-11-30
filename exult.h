@@ -192,6 +192,8 @@ void Friend_mode_lead_use_object(Game_object* object, Actor* actor);
 // Y on the host and in single player holds the party: this one is held
 // (waiting where it stands).
 bool Friend_mode_is_held(const Actor* actor);
+// Host: a guest plays this companion now (it isn't following the Avatar).
+bool Friend_mode_guest_plays(const Actor* npc);
 // Guest: ask the host to use a door or other guest-usable object.
 void Friend_mode_request_object_use(Game_object* object);
 // Doors the party opened (WASD, or a member's walk) close once the last

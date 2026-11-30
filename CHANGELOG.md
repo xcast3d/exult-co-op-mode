@@ -26,6 +26,15 @@ both in `--version` and the version files saved with each game.
 
 ## Unreleased (0.8.13)
 
+### Added
+
+- Party members with a bow pick up the arrows they missed with, and
+  those with a crossbow their bolts, when they pass within a few tiles
+  after a fight, showing `*picking up arrows*` or `*picking up bolts*`
+  over them.
+- A crossbow bolt that misses now lands on the ground half the time, as
+  arrows do (in the original, every bolt broke).
+
 ### Changed
 
 - Magic things the party wears or holds glow more: a wand alone gives a

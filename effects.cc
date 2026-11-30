@@ -36,6 +36,7 @@
 #include "dir.h"
 #include "egg.h"
 #include "exult.h"
+#include "friendammo.h"
 #include "friendclass.h"
 #include "game.h"
 #include "gameclk.h"
@@ -910,6 +911,9 @@ void Projectile_effect::handle_event(
 					const int ammo = winf->get_ammo_consumed();
 					const int type = ainf->get_drop_type();
 					drop = (ammo >= 0 || ammo == -3) && (type == Ammo_info::always_drop || (!hit && type != Ammo_info::never_drop));
+					// A missed plain bolt may land too (2026-11-30: the data
+					// says never, unlike arrows; see friendammo.h).
+					drop = drop || ((ammo >= 0 || ammo == -3) && !hit && Friend_ammo_missed_bolt_lands(projectile_shape));
 				}
 				if (drop) {
 					const Tile_coord dpos = Map_chunk::find_spot(pos, 3, sprite.get_shapenum(), 0, 1);
@@ -920,6 +924,8 @@ void Projectile_effect::handle_event(
 						}
 						aobj->set_flag(Obj_flags::okay_to_take);
 						aobj->move(dpos);
+						// The party's archers pick it up after the fight.
+						Friend_ammo_note_spent(aobj.get(), att_obj.get());
 					}
 				}
 			}
