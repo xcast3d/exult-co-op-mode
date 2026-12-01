@@ -118,7 +118,7 @@ and then.
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
 | `standalone/formation` | `58f31e831` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`) |
-| `standalone/keyboard-movement` | | | |
+| `standalone/keyboard-movement` | `58f31e831` | `044ab6c8e` | 2026-12-01 (CI guard `8bb618273`, feature `d02bb2745`) |
 | `standalone/smart-placement` | | | |
 | `standalone/minimap` | | | |
 | `standalone/combat` | | | |
