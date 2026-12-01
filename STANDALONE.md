@@ -6,8 +6,8 @@ experimental lighting layer, and a soft fade between the night palettes.
 Nothing else from QotC is in it.
 
 - **Exult base:** `58f31e831` (exult/exult `master`, 2026-10-11)
-- **QotC source:** `d020f1641` on `feature/friend-mode` (release
-  `qotc-v0.8.12`, plus docs)
+- **QotC source:** `42316488e` on `feature/friend-mode` (after release
+  `qotc-v0.8.12`; lighting last changed in `48c468f33`)
 
 How it works, why, and what it costs: `docs/friend-mode/lighting.md` on
 the QotC branch.
@@ -26,8 +26,11 @@ While the map paints, every pixel gets a height and facing from its shape's
   shadow; daylight through doorways, windows and open shutters; sunbeams;
 - pools of light from lamps, fires, carried torches and the Light spell,
   blocked by walls, with soft shadows; blue glows on moongates and magic
-  items;
+  items, and around party members wearing or holding magic (swamp boots,
+  rings, wands), brighter with each;
 - a gentle darkening of the view's edges at night.
+- lightning flashes are shown unlit, and the shade tables of the last few
+  palettes are kept, so a storm doesn't hitch on each flash.
 
 It sits on top of Exult's palettes: night, candle, light, many lights and
 the spell palette still apply as before.
@@ -54,6 +57,7 @@ Settings are saved under `config/video/lighting/` (`enabled`, `shadows`,
 | --- | --- |
 | `gamerend.cc`, `gamerend.h` | The lighting (`Relight` namespace) and its hooks in the map paint |
 | `imagewin/imagewin.cc`, `imagewin.h` | The light and glow layers drawn over the game area |
+| `effects.h` | `Lightning_effect::is_flashing`: lightning flashes are left unlit |
 | `gameclk.cc`, `gameclk.h` | The night palette fade; `is_foggy`, `is_overcast`, `shown_palette` |
 | `palette.cc`, `palette.h` | `day_palette`; in-between palettes keep the brightness and can skip the repaint |
 | `gamewin.cc` | Menus and scenes stay unlit; save thumbnails unlit and clipped to the game view |
@@ -72,7 +76,7 @@ Settings are saved under `config/video/lighting/` (`enabled`, `shadows`,
 When QotC changes the lighting or the fade, list what this branch lacks:
 
 ```bash
-git log --oneline d020f1641..feature/friend-mode -- gamerend.cc gamerend.h imagewin/imagewin.cc imagewin/imagewin.h gameclk.cc gameclk.h palette.cc palette.h
+git log --oneline 42316488e..feature/friend-mode -- gamerend.cc gamerend.h imagewin/imagewin.cc imagewin/imagewin.h gameclk.cc gameclk.h palette.cc palette.h
 ```
 
 Bring over what applies, then update **QotC source** above and the table in
