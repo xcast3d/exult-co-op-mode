@@ -576,8 +576,12 @@ int get_walking_speed(const int* params) {
 		speed = Mouse::slow_speed_factor;
 	} else if (gwin->in_combat() || (gwin->is_hostile_nearby() && !cheat.in_god_mode())) {
 		speed = Mouse::medium_combat_speed_factor;
+	} else if (parm == 1) {
+		speed = Mouse::medium_speed_factor;
 	} else {
-		speed = parm == 1 ? Mouse::medium_speed_factor : Mouse::fast_speed_factor;
+		// Keyboard movement: R switches the keys between running (Exult's
+		// own speed) and walking.
+		speed = Keyboard_running ? Mouse::fast_speed_factor : Mouse::medium_speed_factor;
 	}
 	return 200 * gwin->get_std_delay() / speed;
 }

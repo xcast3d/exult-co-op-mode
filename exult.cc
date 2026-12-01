@@ -34,6 +34,7 @@
 #include "Face_stats.h"
 #include "Gump_button.h"
 #include "Gump_manager.h"
+#include "Notebook_gump.h"
 #include "Scroll_gump.h"
 #include "ShortcutBar_gump.h"
 #include "U7file.h"
@@ -191,6 +192,23 @@ static int  drag_cnknum = -1;
 static void BuildGameMap(BaseGameInfo* game, int mapnum);
 static void Handle_events();
 static void Handle_event(SDL_Event& event);
+
+// Keyboard movement (Game Input).  W, A, S, D walk (two keys diagonally):
+// the main loop reads the four keys' state every frame and walks that way,
+// as the arrow keys do, so a new direction takes effect at once and a key
+// let go while a menu or another window had the keyboard never sticks.
+// The key bindings don't see the keys alone; with Shift they do what the
+// key alone did (Shift+W the watch, Shift+S Save/Restore).  R switches the
+// keys between running (Exult's own speed) and walking; Shift+R does what
+// R did (the status bars).
+bool       Keyboard_wasd_movement = true;
+bool       Keyboard_running       = true;
+static int wasd_dx                = 0;    // The way walked last frame.
+static int wasd_dy                = 0;
+
+static bool Is_wasd_key(SDL_Scancode code) {
+	return code == SDL_SCANCODE_W || code == SDL_SCANCODE_A || code == SDL_SCANCODE_S || code == SDL_SCANCODE_D;
+}
 
 /*
  *  Statics:
@@ -542,6 +560,8 @@ int exult_main(const char* runpath) {
 
 		config->write_back();
 	}
+	config->value("config/gameplay/wasd_movement", Keyboard_wasd_movement, true);
+	config->value("config/gameplay/running", Keyboard_running, true);
 	if (config->key_exists("config/gameplay/allow_double_right_move")) {
 		string str;
 		config->value("config/gameplay/allow_double_right_move", str, "yes");
@@ -1398,7 +1418,7 @@ static void Handle_events() {
 			int       x  = Mouse::mouse()->get_mousex();
 			int       y  = Mouse::mouse()->get_mousey();
 			const int ms = SDL_GetMouseState(nullptr, nullptr);
-			if ((SDL_BUTTON_RMASK & ms) && !right_on_gump) {
+			if ((SDL_BUTTON_RMASK & ms) && !right_on_gump && !wasd_dx && !wasd_dy) {
 				gwin->start_actor(x, y, Mouse::mouse()->avatar_speed);
 			} else if (ticks > last_rest) {
 				const int resttime = ticks - last_rest;
@@ -1430,6 +1450,27 @@ static void Handle_events() {
 
 			// [re]start moving
 			gwin->start_actor(joy_aim_x, joy_aim_y, speed);
+		}
+
+		// WASD movement: walk toward the held keys, from the keyboard's
+		// state.  Not while typing in the journal, with a modifier held
+		// (Shift+W and the like are key bindings), without focus, or while
+		// dragging.
+		if (Keyboard_wasd_movement) {
+			const bool*      keys   = SDL_GetKeyboardState(nullptr);
+			const SDL_Keymod mod    = SDL_GetModState();
+			const bool       typing = Notebook_gump::get_instance()
+								|| (mod & (SDL_KMOD_SHIFT | SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) || !gwin->have_focus()
+								|| dragging;
+			const int dx = typing ? 0 : (keys[SDL_SCANCODE_D] ? 1 : 0) - (keys[SDL_SCANCODE_A] ? 1 : 0);
+			const int dy = typing ? 0 : (keys[SDL_SCANCODE_S] ? 1 : 0) - (keys[SDL_SCANCODE_W] ? 1 : 0);
+			if ((dx || dy) && gwin->main_actor_can_act_charmed()) {
+				gwin->start_actor(gwin->get_width() / 2 + 50 * dx, gwin->get_height() / 2 + 50 * dy, get_walking_speed(nullptr));
+			} else if (wasd_dx || wasd_dy) {
+				gwin->stop_actor();    // Let go.
+			}
+			wasd_dx = dx;
+			wasd_dy = dy;
 		}
 
 		// Lerping stuff...
@@ -2104,6 +2145,28 @@ static void Handle_event(SDL_Event& event) {
 		break;
 	case SDL_EVENT_KEY_DOWN:    // Keystroke.
 	case SDL_EVENT_KEY_UP:
+		if (Keyboard_wasd_movement && !Notebook_gump::get_instance()) {
+			const bool shift = (event.key.mod & SDL_KMOD_SHIFT) != 0;
+			const bool other = (event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0;
+			if (!dragging && !shift && !other && event.key.scancode == SDL_SCANCODE_R) {
+				// R: the keys run, or walk.
+				if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+					Keyboard_running = !Keyboard_running;
+					config->set("config/gameplay/running", Keyboard_running ? "yes" : "no", true);
+					gwin->get_effects()->center_text(Keyboard_running ? "Running" : "Walking");
+				}
+				break;
+			}
+			if (Is_wasd_key(event.key.scancode) || event.key.scancode == SDL_SCANCODE_R) {
+				if (shift && !other) {
+					// Shift+key: what the key alone did.
+					event.key.mod = static_cast<SDL_Keymod>(event.key.mod & ~SDL_KMOD_SHIFT);
+					event.key.key = SDL_GetKeyFromScancode(event.key.scancode, SDL_KMOD_NONE, false);
+				} else if (!other) {
+					break;    // The keys alone walk (the main loop reads them).
+				}
+			}
+		}
 		if (!dragging &&    // ESC while dragging causes crashes.
 			!gwin->get_gump_man()->handle_kbd_event(&event)) {
 			keybinder->HandleEvent(event);

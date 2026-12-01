@@ -88,6 +88,10 @@ enum quitting_time_enum {
 };
 
 extern KeyBinder*     keybinder;
+// Keyboard movement (Game Input): W, A, S, D walk; R switches the keys
+// between running and walking.  Kept in the config.
+extern bool Keyboard_wasd_movement;
+extern bool Keyboard_running;
 extern Configuration* config;
 extern GameManager*   gamemanager;
 
