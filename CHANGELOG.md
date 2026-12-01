@@ -62,6 +62,12 @@ both in `--version` and the version files saved with each game.
   in the formation.
 - Walking with the controller starts at once, instead of a slow first
   step.
+- A guest readying arrows or bolts while already wearing some no longer
+  crashes: the two stacks are joined and readied together.
+- Leading a companion, the Avatar keeps its place in the formation instead
+  of wandering off after the leader and falling far behind.
+- Guests can use archery targets (a companion says they're for the
+  trainers), instead of "The Avatar must do this".
 
 ## 0.8.12, 2026-11-28 (build 310)
 

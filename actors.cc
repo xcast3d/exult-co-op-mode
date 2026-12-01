@@ -1529,12 +1529,17 @@ void Actor::follow(const Actor* leader) {
 	const Tile_coord leaderpos = leader->get_tile();
 	const Tile_coord pos       = get_tile();
 	Tile_coord       goal;
+	// In the formation: a party member, or the Avatar following a companion
+	// one leads (no party number; 2026-11-30: the checks below left it out,
+	// so after each catch-up path it set off alone for the leader's
+	// destination and fell far behind).
+	const bool in_line = party_id >= 0 || this == gwin->get_main_actor();
 	// Friend Mode (2026-11-25): walking in formation, the leader's steps
 	// move the party (Party_manager), and one that walked back to its spot
 	// steps with them again.  Its schedule was asked what next when that
 	// walk ended, and it set off on its own for the leader's destination,
 	// out of the formation until the leader stopped.
-	if (gwin->walk_in_formation && party_id >= 0 && leader->is_moving() && distance(leader) <= 12) {
+	if (gwin->walk_in_formation && in_line && leader->is_moving() && distance(leader) <= 12) {
 		return;
 	}
 	if (leader->is_moving()) {    // Figure where to aim.
@@ -1559,7 +1564,7 @@ void Actor::follow(const Actor* leader) {
 		// spot in it, not near the leader somewhere at random (it came
 		// back to the wrong place, then stepped across to its own).
 		Tile_coord spot;
-		if (gwin->walk_in_formation && party_id >= 0 && partyman->formation_spot(this, spot)) {
+		if (gwin->walk_in_formation && in_line && partyman->formation_spot(this, spot)) {
 			goal = spot;
 		} else {
 			goal.tx += xoffs[place % 10] + 1 - rand() % 3;
@@ -1626,7 +1631,7 @@ void Actor::follow(const Actor* leader) {
 	// Friend Mode (2026-11-29): a party member following a leader who is
 	// outdoors doesn't cut through a house, opening its doors (unless it is
 	// in one itself: then out by the door).
-	const No_closed_doors outdoors(party_id >= 0 && !Under_roof(leaderpos) && !Under_roof(get_tile()));
+	const No_closed_doors outdoors(in_line && !Under_roof(leaderpos) && !Under_roof(get_tile()));
 	walk_to_tile(goal, speed, delay, 0);
 }
 

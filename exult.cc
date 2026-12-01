@@ -3233,6 +3233,8 @@ bool Friend_mode_guest_local_shape(int shape, int frame) {
 	case 742:    // Stuffed toy: a remark.
 	case 837:    // Easel: a remark (paint on it with brush and pigments).
 	case 644:    // Gold coin: "Call it." heads or tails (closes windows).
+	case 735:    // Archery target (2026-11-30): a companion says they are
+				 // for the trainers (0x2DF, 0x8FF): was "The Avatar must do this".
 		return true;
 	case 675:    // Desk items: the abacus (frame 11) says the party's gold
 				 // (2026-11-01).  The gavel (frame 0) goes to the host.
@@ -4850,9 +4852,10 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 		spot = own->fits_in_spot(obj, rhand) ? rhand : own->fits_in_spot(obj, lhand) ? lhand : -1;
 		if (spot < 0) {
 			const int    hand = own->get_readied(rhand) ? rhand : lhand;
-			Game_object* worn = own->get_readied(hand);
+			Game_object*             worn = own->get_readied(hand);
+			const Game_object_shared keep = worn ? worn->shared_from_this() : nullptr;
 			if (worn && pack != own && gwin->move_object(worn, gwin->get_gump_man()->find_gump(worn), pack)) {
-				swapped.push_back(worn->shared_from_this());
+				swapped.push_back(keep);
 				spot = own->fits_in_spot(obj, rhand) ? rhand : own->fits_in_spot(obj, lhand) ? lhand : -1;
 			} else {
 				Friend_mode_target_notice("No room");
@@ -4884,11 +4887,15 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 			if (!worn) {
 				continue;
 			}
+			// Held first: a stack like the one being readied (arrows onto
+			// arrows) merges into it in the pack and is gone (2026-11-30: a
+			// guest crashed here).  Then the whole stack is readied.
+			const Game_object_shared keep = worn->shared_from_this();
 			if (pack == own || !gwin->move_object(worn, gwin->get_gump_man()->find_gump(worn), pack)) {
 				Friend_mode_target_notice("No room");
 				break;
 			}
-			swapped.push_back(worn->shared_from_this());
+			swapped.push_back(keep);
 		}
 		spot = Friend_free_spot(own, obj);
 	}
@@ -4896,6 +4903,9 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 	if (spot < 0 || !gwin->move_object(obj, from ? from : window, own, spot)) {
 		// Couldn't: what was taken off goes back on.
 		for (const Game_object_shared& worn : swapped) {
+			if (!worn->get_owner() && !worn->get_chunk()) {
+				continue;    // Merged into a stack in the pack.
+			}
 			const int back = Friend_free_spot(own, worn.get());
 			if (back >= 0) {
 				gwin->move_object(worn.get(), gwin->get_gump_man()->find_gump(worn.get()), own, back);
@@ -14867,6 +14877,13 @@ static void Main_loop_pass(bool input) {
 					gwin->stop_actor();
 				}
 			}
+			// QOTC_TEST_LEAD=1 (2026-11-30): lead the first companion, as
+			// Shift+Tab does, for the Avatar following in its place.
+			if (static bool led = false; !led && std::getenv("QOTC_TEST_LEAD") && !Friend_mode_is_guest() && e > 1000) {
+				led = true;
+				Friend_mode_lead_next();
+				cout << "Lead test: leading " << gwin->get_party_leader()->get_name() << endl;
+			}
 			// QOTC_TEST_GOTO=x,y,z: the Avatar there first; QOTC_TEST_E_SHAPE
 			// logs what E makes of a shape there (no walking then).
 			if (const char* go = std::getenv("QOTC_TEST_GOTO"); go && !Friend_mode_is_guest()) {
@@ -14902,10 +14919,82 @@ static void Main_loop_pass(bool input) {
 				}
 			} else if (phase == 1) {
 				gwin->start_actor(gwin->get_width() / 2 + 50, gwin->get_height() / 2, get_walking_speed(nullptr));
+			} else if (phase == 3 && std::getenv("QOTC_TEST_LEAD")) {
+				// Leading: back west with keys, to see the turn.
+				gwin->start_actor(gwin->get_width() / 2 - 50, gwin->get_height() / 2, get_walking_speed(nullptr));
 			} else if (phase == 3) {
 				joy_aim_x        = gwin->get_width() / 2 - 50;
 				joy_aim_y        = gwin->get_height() / 2;
 				joy_speed_factor = Mouse::fast_speed_factor;
+			}
+		}
+		// QOTC_TEST_RELOAD=<slot> (2026-11-30): the host loads that save
+		// (-1: the game as it is) 20 s after a guest joins, as the Load
+		// menu does (a guest crashed loading the world after a host load).
+		if (const char* slot = std::getenv("QOTC_TEST_RELOAD"); slot && !Friend_mode_is_guest()) {
+			static uint32 joined_at = 0;
+			static bool   reloaded  = false;
+			if (!reloaded && friend_session.connected()) {
+				if (!joined_at) {
+					joined_at = ticks;
+				} else if (ticks - joined_at > 20000) {
+					reloaded = true;
+					cout << "Reload test: loading " << slot << endl;
+					if (std::atoi(slot) >= 0) {
+						gwin->restore_gamedat(std::atoi(slot));
+					}
+					gwin->read();
+				}
+			}
+		}
+		// QOTC_TEST_READY=<shape> (2026-11-30): the host puts 5 of it in the
+		// pack of each member already wearing it; a guest then readies that
+		// pack stack as Space does (arrows onto arrows crashed a guest).
+		if (const char* want = std::getenv("QOTC_TEST_READY")) {
+			static uint32 ready_t0   = 0;
+			static bool   ready_done = false;
+			const int     shape      = std::atoi(want);
+			if (!ready_t0) {
+				ready_t0 = ticks;
+			}
+			if (!ready_done && !Friend_mode_is_guest() && ticks - ready_t0 > 3000 && gwin->get_main_actor()) {
+				ready_done = true;
+				std::vector<Actor*> members{gwin->get_main_actor()};
+				for (int i = 0; i < gwin->get_party_man()->get_count(); ++i) {
+					members.push_back(gwin->get_npc(gwin->get_party_man()->get_member(i)));
+				}
+				for (Actor* each : members) {
+					Container_game_object* pack = each ? Friend_pack_of(each) : nullptr;
+					bool                   worn = false;
+					for (int s = 0; each && s < 18; ++s) {
+						Game_object* on = each->get_readied(s);
+						worn            = worn || (on && on->get_shapenum() == shape);
+					}
+					if (worn && pack && pack != each) {
+						const Game_object_shared extra = gwin->get_map()->create_ireg_object(shape, 0);
+						extra->modify_quantity(4);
+						pack->add(extra.get(), true);
+						cout << "Ready test: 5 of " << shape << " into " << each->get_name() << "'s pack" << endl;
+					}
+				}
+			} else if (!ready_done && Friend_mode_is_guest() && gwin->has_network_friend_control()
+					   && gwin->get_controlled_actor() != gwin->get_main_actor() && ticks - ready_t0 > 15000) {
+				ready_done            = true;
+				Actor*                 own  = gwin->get_controlled_actor();
+				Container_game_object* pack = Friend_pack_of(own);
+				Game_object*           obj  = nullptr;
+				if (pack && pack != own) {
+					Game_object_vector found;
+					pack->get_objects(found, shape, c_any_qual, c_any_framenum);
+					for (Game_object* each : found) {
+						obj = each->get_owner() == pack ? each : obj;
+					}
+				}
+				cout << "Ready test (guest " << own->get_name() << "): " << (obj ? "readying" : "none in pack") << endl;
+				if (obj) {
+					Friend_mode_equip(own, obj, nullptr);
+					cout << "Ready test: done" << endl;
+				}
 			}
 		}
 #endif
