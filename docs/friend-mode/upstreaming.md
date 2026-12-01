@@ -19,9 +19,9 @@ Nothing is split yet.
 | --- | --- | --- |
 | **Combat** | Simple Avatar orders, smarter enemy AI, flanking and backstabs for enemies and companions | Ours picks whom to attack with Q (the Target System); on the branch, Exult's own cursor picks instead |
 | **Smooth walking** | Actors glide between tiles; diagonal steps take longer than straight ones | |
-| **Party formation and order** | The original game's formation for each party size; reordering without leaving and rejoining; doors held until the last member is through and single file near them; two columns in swamps and passages; "Hold here!" with a natural stop and idling, "Journey Onward!" to follow | |
+| **Party formation and order** | The original game's formation for each party size; reordering without leaving and rejoining; doors held until the last member is through and single file near them; two columns in swamps and passages; walking into a closed door opens it, even from standing; "Hold here!" (Y) with a natural stop and idling, "Journey Onward!" to follow | Not stacked on smooth walking: QotC's glide touches (followers in step, the hold's walk-on) are left out |
 | **Lighting** | The experimental lighting ([lighting](lighting.md)), and the night palette fade (`gameclk.cc`) | Done apart from bug fixes. The fade works without the lighting too |
-| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding); doors open when you walk into them, from standing as well as mid-walk | The branch's README must list the default keys it overrides. Exult already opens doors when you walk with the mouse. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch |
+| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding) | The branch's README must list the default keys it overrides. Walking into doors went to Party formation (it uses the party's door list), so WASD needs that branch's door code or none. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch |
 | **Smart placement and Sort** | Items go to the first free spot in a container window; Sort lays it out by kind | Made for the controller; on a branch, plain buttons. The kind list names Black Gate shapes |
 | **Enemy health bars** | Optional bars over hurt foes | |
 | **Corner minimap** | A small ground map with dots | Drop the co-op player dots |
@@ -58,10 +58,9 @@ ones:
    another fork has asked about it.
 2. **Enemy health bars.** Small; a second easy one.
 3. **Smooth walking**, with the diagonal step fix.
-4. **Party formation and order.** It moves the same actors as smooth
-   walking: if it turns out to need it, stack it on the Smooth walking
-   branch and say so in its notes.
-5. **Keyboard movement** (WASD, doors when walking into them).
+4. **Party formation and order**, with walking into doors and Hold /
+   Follow. Built on the fork point, not on smooth walking.
+5. **Keyboard movement** (WASD).
 6. **Smart placement and Sort.**
 7. **Corner minimap.** Needs the HUD-scaled layer it draws in.
 8. **Combat.** The most to untangle: Q targeting out, Exult's cursor in.
@@ -118,7 +117,7 @@ and then.
 | `standalone/lighting` | `58f31e831` | `d020f1641` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`) |
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
-| `standalone/formation` | | | |
+| `standalone/formation` | `58f31e831` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`) |
 | `standalone/keyboard-movement` | | | |
 | `standalone/smart-placement` | | | |
 | `standalone/minimap` | | | |
