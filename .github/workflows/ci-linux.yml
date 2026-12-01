@@ -57,6 +57,7 @@ on:
 
 jobs:
   ci-linux:
+    if: ${{ github.repository_owner == 'exult' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
