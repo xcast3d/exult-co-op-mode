@@ -114,7 +114,7 @@ and then.
 
 | Branch | Exult base | QotC source | Made |
 | --- | --- | --- | --- |
-| `standalone/lighting` | `58f31e831` | `d020f1641` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`) |
+| `standalone/lighting` | `58f31e831` | `42316488e` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`); updated 2026-12-01 (`baed5d03c`) |
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
 | `standalone/formation` | `58f31e831` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`) |
