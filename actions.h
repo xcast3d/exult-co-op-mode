@@ -141,6 +141,7 @@ public:
 	static Path_walking_actor_action* create_path(const Tile_coord& src, const Tile_coord& dest, const Pathfinder_client& cost);
 	// Handle time event.
 	int  handle_event(Actor* actor) override;
+	int  handle_event_inner(Actor* actor);    // Test build: handle_event logs it.
 	bool open_door(Actor* actor, Game_object* door);
 	void stop(Actor* actor) override;    // Stop moving.
 	// Set simple path to destination.

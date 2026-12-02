@@ -40,6 +40,8 @@
 #include "paths.h"
 #include "ucmachine.h"
 
+#include <SDL3/SDL_timer.h>
+
 #include <cstdlib>
 #include <cstring>
 
@@ -203,7 +205,42 @@ Path_walking_actor_action* Path_walking_actor_action::create_path(
  *  @return     0 if done with this action, else delay for next frame.
  */
 
+// Test build (2026-12-01, test/0.8.12-walk-log): the walk of the one we
+// control (a guest's companion, or one led), in the glide log, to find
+// why a guest's own walking stalls over the internet.
+static bool Walk_logged(const Actor* actor) {
+	Game_window* gwin = Game_window::get_instance();
+	return Glide_log_on() && actor == gwin->get_controlled_actor() && actor != gwin->get_main_actor();
+}
+
+// QOTC_GUEST_QUICK_RETRY=1: a refused step of the one we control is tried
+// again next frame, not after a wait of 0.1 to 0.6 s.
+static bool Quick_retry(const Actor* actor) {
+	static const bool on = [] {
+		const char* v = std::getenv("QOTC_GUEST_QUICK_RETRY");
+		return v && *v && *v != '0';
+	}();
+	Game_window* gwin = Game_window::get_instance();
+	return on && actor == gwin->get_controlled_actor() && actor != gwin->get_main_actor();
+}
+
 int Path_walking_actor_action::handle_event(Actor* actor) {
+	const int delay = handle_event_inner(actor);
+	if (Walk_logged(actor)) {
+		static uint32 last_at    = 0;
+		static int    last_delay = 0;
+		const uint32  now        = SDL_GetTicks();
+		const int     late       = last_at && last_delay ? int(now - last_at) - last_delay : 0;
+		Glide_log("%u WALK event  %d ms since last (asked %d, late %d)  next in %d  blocked %d  at %d,%d", now,
+				  last_at ? int(now - last_at) : -1, last_delay, late, delay, blocked, actor->get_tile().tx,
+				  actor->get_tile().ty);
+		last_at    = now;
+		last_delay = delay;
+	}
+	return delay;
+}
+
+int Path_walking_actor_action::handle_event_inner(Actor* actor) {
 	if (subseq) {    // Going through a door?
 		const int delay = subseq->handle_event(actor);
 		if (delay) {
@@ -263,6 +300,9 @@ int Path_walking_actor_action::handle_event(Actor* actor) {
 			}
 			return 0;
 		} else {    // Wait up to 1.6 secs.
+			if (Quick_retry(actor)) {
+				return 20;
+			}
 			return 100 + std::rand() % 500;
 		}
 	}
@@ -367,6 +407,9 @@ int Path_walking_actor_action::handle_event(Actor* actor) {
 	blocked       = 1;
 	blocked_tile  = tile;
 	blocked_frame = frame;
+	if (Quick_retry(actor)) {
+		return 20;    // Next frame.
+	}
 	return 100 + std::rand() % 500;    // Wait .1 to .6 seconds.
 }
 

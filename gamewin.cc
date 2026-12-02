@@ -1573,6 +1573,8 @@ static FILE* Glide_log_file() {
 	return f;
 }
 
+const char* Friend_walk_source = "other";    // Test build: what started the walk.
+
 bool Glide_log_on() {
 	return Glide_log_file() != nullptr;
 }
@@ -2595,8 +2597,9 @@ void Game_window::start_actor_alt(
 
 	dir = Get_direction_NoWrap(ay - winy, winx - ax);
 	if (Glide_log_on()) {
-		Glide_log("%u aim dir %d from %d,%d to %d,%d  tile %d,%d", static_cast<unsigned>(SDL_GetTicks()), dir, ax, ay,
-				  winx, winy, start.tx, start.ty);
+		Glide_log("%u aim dir %d from %d,%d to %d,%d  tile %d,%d  by %s  speed %d  moving %d", static_cast<unsigned>(SDL_GetTicks()),
+				  dir, ax, ay, winx, winy, start.tx, start.ty, Friend_walk_source, speed, actor->is_moving() ? 1 : 0);
+		Friend_walk_source = "other";
 	}
 
 	if (blocked[dir] && !cheat.in_map_editor() && Open_door_ahead(this, actor, start.get_neighbor(dir))) {

@@ -1492,6 +1492,10 @@ void Actor::start_std() {
  *  Stop animation.
  */
 void Actor::stop() {
+	// Test build (2026-12-01): the walk of the one we control stopped.
+	if (action && Glide_log_on() && this == gwin->get_controlled_actor() && this != gwin->get_main_actor()) {
+		Glide_log("%u STOP at %d,%d", SDL_GetTicks(), get_tile().tx, get_tile().ty);
+	}
 	/* +++ This might cause jerky walking. Needs to be done above? */
 	if (action) {
 		action->stop(this);
@@ -5429,7 +5433,14 @@ bool Npc_actor::step(
 		Tile_coord t,        // Tile to step onto.
 		int        frame,    // New frame #.
 		bool       force) {
+	// Test build (2026-12-01): why a step of the one we control is refused.
+	const bool walk_logged = Glide_log_on() && this == gwin->get_controlled_actor()
+							 && static_cast<const Actor*>(this) != gwin->get_main_actor();
 	if (get_flag(Obj_flags::paralyzed) || get_map() != gmap) {
+		if (walk_logged) {
+			Glide_log("%u REFUSED step to %d,%d: %s", SDL_GetTicks(), t.tx, t.ty,
+					  get_flag(Obj_flags::paralyzed) ? "paralyzed" : "another map");
+		}
 		return false;
 	}
 	const Tile_coord oldtile = get_tile();
@@ -5438,6 +5449,10 @@ bool Npc_actor::step(
 	// host or a single player leads (Shift+Tab).
 	if (this == gwin->get_controlled_actor() && static_cast<const Actor*>(this) != gwin->get_main_actor()
 		&& !gwin->friend_leash_allows(oldtile, t)) {
+		if (walk_logged) {
+			const Tile_coord av = gwin->get_main_actor()->get_tile();
+			Glide_log("%u REFUSED step to %d,%d: leash (Avatar at %d,%d)", SDL_GetTicks(), t.tx, t.ty, av.tx, av.ty);
+		}
 		gwin->note_friend_leash_blocked();
 		stop();
 		return false;
@@ -5460,6 +5475,22 @@ bool Npc_actor::step(
 	bool poison;    // Get tile info.
 	get_tile_info(this, gwin, nlist, tx, ty, water, poison);
 	if (is_blocked(t, nullptr, force ? MOVE_ALL : 0)) {
+		if (walk_logged) {
+			// What is in the way: a thing or person (shape, NPC number,
+			// where it is), else the ground or the height.
+			Game_object* block = Game_object::find_blocking(t);
+			if (block) {
+				const Actor*     who = block->as_actor();
+				const Tile_coord at  = block->get_tile();
+				Glide_log("%u REFUSED step to %d,%d,%d: blocked by shape %d frame %d%s%s npc %d at %d,%d,%d%s",
+						  SDL_GetTicks(), t.tx, t.ty, t.tz, block->get_shapenum(), block->get_framenum(),
+						  who ? " (person " : "", who ? who->get_name().c_str() : "", who ? who->get_npc_num() : -1,
+						  at.tx, at.ty, at.tz, who ? ")" : "");
+			} else {
+				Glide_log("%u REFUSED step to %d,%d,%d: blocked (no object found: ground or height) from %d,%d,%d",
+						  SDL_GetTicks(), t.tx, t.ty, t.tz, oldtile.tx, oldtile.ty, oldtile.tz);
+			}
+		}
 		if (is_really_blocked(t, force)) {
 			if (schedule) {    // Tell scheduler.
 				schedule->set_blocked(t);

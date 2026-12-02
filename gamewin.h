@@ -47,6 +47,7 @@ class Actor;
 // Smooth walking diagnostics: QOTC_GLIDE_LOG=<file> appends a line per
 // frame and per step (time, offsets, where the camera actor is drawn).
 bool Glide_log_on();
+extern const char* Friend_walk_source;    // Test build: keys, pad, mouse.
 void Glide_log(const char* fmt, ...)
 #ifdef __GNUC__
 		__attribute__((format(printf, 1, 2)))

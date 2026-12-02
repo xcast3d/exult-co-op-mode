@@ -14633,6 +14633,7 @@ static void Main_loop_pass(bool input) {
 			int       y  = Mouse::mouse()->get_mousey();
 			const int ms = SDL_GetMouseState(nullptr, nullptr);
 			if (input && (SDL_BUTTON_RMASK & ms) && !right_on_gump && !friend_wasd_dx && !friend_wasd_dy) {
+				Friend_walk_source = "mouse";
 				gwin->start_actor(x, y, Mouse::mouse()->avatar_speed);
 			} else if (ticks > last_rest) {
 				const int resttime = ticks - last_rest;
@@ -14735,6 +14736,7 @@ static void Main_loop_pass(bool input) {
 				if (!friend_wasd_dx && !friend_wasd_dy) {
 					Friend_mode_walking_stops_attack();
 				}
+				Friend_walk_source = "keys";
 				gwin->start_actor(gwin->get_width() / 2 + 50 * dx, gwin->get_height() / 2 + 50 * dy, get_walking_speed(nullptr));
 			} else if (friend_wasd_dx || friend_wasd_dy) {
 				gwin->stop_actor();    // Let go.
@@ -14771,6 +14773,7 @@ static void Main_loop_pass(bool input) {
 					200 * gwin->get_std_delay() / static_cast<int>(joy_speed_factor), get_walking_speed(nullptr));
 
 			// [re]start moving
+			Friend_walk_source = "pad";
 			gwin->start_actor(joy_aim_x, joy_aim_y, speed);
 		}
 
@@ -15618,6 +15621,7 @@ static void Handle_event(SDL_Event& event) {
 				Friend_mode_walking_stops_attack();
 				// Try removing old queue entry.
 				gwin->get_tqueue()->remove(gwin->get_main_actor());
+				Friend_walk_source = "mouse";
 				gwin->start_actor(x, y, Mouse::mouse()->avatar_speed);
 			}
 		}
@@ -15848,6 +15852,7 @@ static void Handle_event(SDL_Event& event) {
 		// Dragging with right?
 		else if ((event.motion.state & SDL_BUTTON_RMASK) && !right_on_gump) {
 			if (avatar_can_act && gwin->player_can_act_charmed()) {
+				Friend_walk_source = "mouse";
 				gwin->start_actor(mx, my, Mouse::mouse()->avatar_speed);
 			}
 		}
