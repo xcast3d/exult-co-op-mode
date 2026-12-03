@@ -46,6 +46,9 @@ both in `--version` and the version files saved with each game.
 
 ### Fixed
 
+- With a controller connected, walking with WASD or the mouse no longer
+  stalls now and then: a controller's stick at rest (seen with an 8BitDo
+  SN30 Pro) stopped the walk.
 - "Steal all" (and "Take all" on things that aren't yours) now asks once
   and takes everything on the second press.
 - A guest switching companions no longer fills the screen with "switches
@@ -66,6 +69,18 @@ both in `--version` and the version files saved with each game.
   crashes: the two stacks are joined and readied together.
 - Leading a companion, the Avatar keeps its place in the formation instead
   of wandering off after the leader and falling far behind.
+- On a guest following the party over the internet, the view keeps up
+  with a long straight walk instead of slowly letting the party drift off
+  the screen.
+- Magic things inside a building (worn or lying there) no longer glow on
+  its roof when you are outside. Magic glows are softer: a full set of
+  magic armour, and magic things lying in the world.
+- A rainstorm or snowstorm left behind stops with its clouds, rain and
+  lightning: before, the rain went on while the game counted the weather
+  as clear, so a companion praised the beautiful weather in the rain and
+  co-op guests saw clear skies. A guest whose weather has wandered from
+  the host's goes back to the host's.
+- Companions no longer remark on the weather indoors or in dungeons.
 - Guests can use archery targets (a companion says they're for the
   trainers), instead of "The Avatar must do this".
 

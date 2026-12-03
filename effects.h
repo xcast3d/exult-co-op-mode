@@ -303,6 +303,14 @@ public:
 	Weather_effect(int duration, int delay, int n, Game_object* egg = nullptr);
 	// Avatar out of range?
 	bool out_of_range(Tile_coord& avpos, int dist);
+	// Friend Mode (2026-12-01): a storm's clouds, rain and lightning go
+	// with the storm when its egg is left behind (gamewin.cc,
+	// remove_weather_effects(120)): only the storm knew its egg, so the
+	// rain went on, the weather said "clear", a companion called it
+	// beautiful weather and co-op guests got clear skies.
+	void set_egg_tile(const Tile_coord& t) {
+		eggloc = t;
+	}
 
 	bool is_weather() const override {
 		return true;

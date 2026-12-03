@@ -1446,18 +1446,31 @@ bool Game_window::scroll_if_needed(Tile_coord t) {
 	// 1 lift = 1/2 tile.
 	const int tx = DECR_TILE(t.tx, t.tz / 2);
 	const int ty = DECR_TILE(t.ty, t.tz / 2);
-	if (Tile_coord::gte(DECR_TILE(scroll_bounds.x), tx)) {
-		view_left();
-		scrolled = true;
-	} else if (Tile_coord::gte(tx, (scroll_bounds.x + scroll_bounds.w) % c_num_tiles)) {
-		view_right();
-		scrolled = true;
-	}
-	if (Tile_coord::gte(DECR_TILE(scroll_bounds.y), ty)) {
-		view_up();
-		scrolled = true;
-	} else if (Tile_coord::gte(ty, (scroll_bounds.y + scroll_bounds.h) % c_num_tiles)) {
-		view_down();
+	// Friend Mode (2026-12-01): until it is inside the bounds again, not one
+	// tile only.  Over the internet a guest gets the host's moves of its
+	// companion two tiles at a time now and then; scrolling one tile for
+	// each left the view a tile behind every time, and on a long straight
+	// walk the party drifted off the screen.  (A step is one tile, so this
+	// is one scroll as before.)
+	for (int i = 0; i < 4; ++i) {
+		bool moved = false;
+		if (Tile_coord::gte(DECR_TILE(scroll_bounds.x), tx)) {
+			view_left();
+			moved = true;
+		} else if (Tile_coord::gte(tx, (scroll_bounds.x + scroll_bounds.w) % c_num_tiles)) {
+			view_right();
+			moved = true;
+		}
+		if (Tile_coord::gte(DECR_TILE(scroll_bounds.y), ty)) {
+			view_up();
+			moved = true;
+		} else if (Tile_coord::gte(ty, (scroll_bounds.y + scroll_bounds.h) % c_num_tiles)) {
+			view_down();
+			moved = true;
+		}
+		if (!moved) {
+			break;
+		}
 		scrolled = true;
 	}
 	return scrolled;

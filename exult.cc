@@ -8082,6 +8082,12 @@ static void Friend_mode_weather_remark_frame() {
 		|| !gwin->main_actor_can_act()) {
 		return;    // Later, if it's soon enough.
 	}
+	// Not about the weather indoors or underground (2026-12-01: "It's nice
+	// out!" in a dungeon).  Waits, in case they step out soon.
+	const Actor* leader = gwin->get_party_leader();
+	if (gwin->is_in_dungeon() || (leader && Under_roof(leader->get_tile()))) {
+		return;
+	}
 	Actor*           members[9];
 	const int        count  = gwin->get_party(members, 0);
 	const Actor*     avatar = gwin->get_main_actor();
@@ -8656,7 +8662,20 @@ static void Friend_mode_apply_clock(const std::vector<unsigned char>& data) {
 	clock->set_network_follower(true);
 	clock->apply_network_time(day, data[4], data[5], data[6]);
 	const int weather = data[7];
-	if (weather != friend_guest_weather) {
+	// Also when ours has turned into something else since (2026-12-01: the
+	// host had rain, the guest clear skies, until the host's next change):
+	// at most every 10 s, so a weather that doesn't report itself back
+	// the same can't flicker.
+	static uint32 last_reapply = 0;
+	const uint32  now          = SDL_GetTicks();
+	const bool    drifted      = weather == friend_guest_weather && gwin->get_effects()->get_weather() != weather
+							 && now - last_reapply > 10000;
+	if (weather != friend_guest_weather || drifted) {
+		if (drifted) {
+			cout << "Friend Mode: weather " << gwin->get_effects()->get_weather() << " here, host's " << weather
+				 << "; back to the host's" << endl;
+		}
+		last_reapply         = now;
 		friend_guest_weather = weather;
 		// Only the host's one weather: fog after rain doesn't keep the rain.
 		gwin->get_effects()->remove_weather_effects();
@@ -15797,8 +15816,18 @@ static void Handle_event(SDL_Event& event) {
 			// restarting moving (which looks the same as starting, to us),
 			// or stopping.
 			if (axis_x == 0 && axis_y == 0) {
-				// Both axes are zero, so we'll stop.
-				gwin->stop_actor();
+				// Both axes are zero, so we'll stop: only a walk the stick
+				// started.  A stick at rest can send small readings all the
+				// time; each stopped walking by WASD or the mouse.
+				bool stick_walked = joy_aim_x != 0 || joy_aim_y != 0;
+#ifdef FRIEND_TEST_KEYS
+				if (std::getenv("QOTC_TEST_OLD_STICK")) {    // The old way, to compare.
+					stick_walked = true;
+				}
+#endif
+				if (stick_walked) {
+					gwin->stop_actor();
+				}
 				joy_aim_x = 0;
 				joy_aim_y = 0;
 			} else {

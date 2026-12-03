@@ -741,6 +741,19 @@ namespace Relight {
 		}
 	}    // namespace
 
+	// A magic glow under a roof that is drawn (the viewer outside) stays
+	// inside: its blue light skips the cover test other lights have, and
+	// showed on the roof (2026-12-01, 2026-12-02).
+	bool under_drawn_roof(Game_window* gwin, const Game_object* obj, int skip) {
+		const Tile_coord t     = obj->get_tile();
+		Map_chunk*       chunk = gwin->get_map()->get_chunk_safely(t.tx / c_tiles_per_chunk, t.ty / c_tiles_per_chunk);
+		if (!chunk) {
+			return false;
+		}
+		const int roof = chunk->is_roof(t.tx % c_tiles_per_chunk, t.ty % c_tiles_per_chunk, t.tz);
+		return roof != 255 && roof < skip;
+	}
+
 	/*
 	 *  Record heights for what stands just out of view (not painted), so
 	 *  its shadows reach onto the screen; indoors, the hidden roof; and
@@ -824,6 +837,9 @@ namespace Relight {
 					l.indoor = true;
 				}
 				l.magic = is_magic(obj->get_shapenum());
+				if (l.magic && under_drawn_roof(gwin, obj, skip)) {
+					continue;
+				}
 				if (l.magic) {
 					// A round blue glow on the picture, like magic items,
 					// bigger and brighter for a moongate.
@@ -850,6 +866,9 @@ namespace Relight {
 				if (info.get_object_light(fr) > 0) {
 					continue;    // Already in the list above.
 				}
+				if (under_drawn_roof(gwin, obj, skip)) {
+					continue;
+				}
 				int hx, hy;
 				gwin->get_shape_location(obj, hx, hy);
 				const int lift = obj->get_lift();
@@ -863,7 +882,7 @@ namespace Relight {
 				l.magic  = true;
 				const bool gate = is_moongate(obj->get_shapenum());
 				l.radius = gate ? 72.0f : 36.0f;
-				l.power  = gate ? 2.2f : 2.4f;    // Small but bright.
+				l.power  = gate ? 2.2f : 1.5f;    // Small (2.4 was too hot with several together, 2026-12-02).
 				// A plain round glow around the middle of the picture, like
 				// a little blue torch.
 				centre_on_picture(l, obj, hx, hy);
@@ -953,6 +972,9 @@ namespace Relight {
 			if (!worn) {
 				continue;
 			}
+			if (under_drawn_roof(gwin, act, skip)) {
+				continue;
+			}
 			int hx, hy;
 			gwin->get_shape_location(act, hx, hy);
 			const int lift = act->get_lift();
@@ -970,7 +992,7 @@ namespace Relight {
 			l.z      = 0;
 			l.radial = true;
 			l.radius = 64.0f + 8.0f * std::min(worn, 4);
-			l.power  = std::min(1.3f, 0.35f + 0.25f * worn);
+			l.power  = std::min(1.0f, 0.35f + 0.25f * worn);    // 1.3 was too hot (2026-12-02).
 			l.magic  = true;
 			l.worn   = true;
 			if (gwin->is_in_dungeon() || (in_buffer(hx, hy) && covered[idx(hx, hy)])) {

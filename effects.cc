@@ -1716,12 +1716,19 @@ Storm_effect::Storm_effect(
 		Game_object* egg          // Egg that caused it, or null.
 		)
 		: Weather_effect(duration, delay, 2, egg), start(true) {
-	// Start raining soon.
-	eman->add_effect(std::make_unique<Clouds_effect>(duration + 1, delay));
+	// Start raining soon.  (Friend Mode: each with the storm's egg, so
+	// they end with it when the egg is left behind.)
+	auto clouds = std::make_unique<Clouds_effect>(duration + 1, delay);
+	clouds->set_egg_tile(eggloc);
+	eman->add_effect(std::move(clouds));
 	const int rain_delay = 20 + rand() % 1000;
-	eman->add_effect(std::make_unique<Rain_effect<Raindrop>>(duration + 2, rain_delay, 0));
+	auto      rain       = std::make_unique<Rain_effect<Raindrop>>(duration + 2, rain_delay, 0);
+	rain->set_egg_tile(eggloc);
+	eman->add_effect(std::move(rain));
 	const int lightning_delay = rain_delay + rand() % 500;
-	eman->add_effect(std::make_unique<Lightning_effect>(duration - 2, lightning_delay));
+	auto      lightning       = std::make_unique<Lightning_effect>(duration - 2, lightning_delay);
+	lightning->set_egg_tile(eggloc);
+	eman->add_effect(std::move(lightning));
 }
 
 /**
@@ -1751,9 +1758,13 @@ Snowstorm_effect::Snowstorm_effect(
 		Game_object* egg          // Egg that caused it, or null.
 		)
 		: Weather_effect(duration, delay, 1, egg), start(true) {
-	// Start snowing soon.
-	eman->add_effect(std::make_unique<Clouds_effect>(duration + 1, delay));
-	eman->add_effect(std::make_unique<Rain_effect<Snowflake>>(duration + 2, 20 + rand() % 1000, 0));
+	// Start snowing soon (Friend Mode: with the storm's egg, as above).
+	auto clouds = std::make_unique<Clouds_effect>(duration + 1, delay);
+	clouds->set_egg_tile(eggloc);
+	eman->add_effect(std::move(clouds));
+	auto snow = std::make_unique<Rain_effect<Snowflake>>(duration + 2, 20 + rand() % 1000, 0);
+	snow->set_egg_tile(eggloc);
+	eman->add_effect(std::move(snow));
 }
 
 /**
