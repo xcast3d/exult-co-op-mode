@@ -24,7 +24,7 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
-## Unreleased (0.8.13)
+## 0.8.13, 2026-12-02 (build 330)
 
 ### Added
 
@@ -42,7 +42,7 @@ both in `--version` and the version files saved with each game.
   hurt, instead of curing the first poisoning and recharging while
   everyone is poisoned again.
 - Magic things the party wears or holds glow more: a wand alone gives a
-  soft light, a full set of magic armour about a torch's worth. Swamp
+  soft light, a full set of magic armour a little more. Swamp
   boots, the magic rings and the firedoom staff glow too.
 - The journal's automatic notes (with Autonotes on) tell the story: about
   250 notes for steps of the quests and 85 for the people who matter, in
@@ -86,8 +86,8 @@ both in `--version` and the version files saved with each game.
   with a long straight walk instead of slowly letting the party drift off
   the screen.
 - Magic things inside a building (worn or lying there) no longer glow on
-  its roof when you are outside. Magic glows are softer: a full set of
-  magic armour, and magic things lying in the world.
+  its roof when you are outside, and magic things lying about glow more
+  softly.
 - A rainstorm or snowstorm left behind stops with its clouds, rain and
   lightning: before, the rain went on while the game counted the weather
   as clear, so a companion praised the beautiful weather in the rain and
