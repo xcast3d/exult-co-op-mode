@@ -8,12 +8,20 @@ Take an item off this list once it's on the site.
 ### 0.8.13 (released 2026-12-02, build 330)
 
 On the site so far (site e7fc9a8): the version note and the changelog page.
-Still to write by hand:
-- **Arrow pickup**, a card or a line in the fighting chapter: archers pick
-  up the arrows (crossbows the bolts) they missed with after a fight,
-  "*picking up arrows*" over them; a missed bolt now lands half the time.
-- The guide still says "Written for version 0.8.12": Jaana's Mass Cure
-  waiting in a fight, if the guide describes it.
+Still to write by hand (most worth it first):
+1. **The journal tells the story**: about 250 quest steps and 85 people as
+   real notes instead of code names (IOLO_BARKED), short notes sharing a
+   page. A card, or a journal page screenshot in the guide's journal part.
+2. **Arrow pickup**: a short card or a line in the fighting chapter;
+   archers collect their missed arrows (crossbows their bolts) after a
+   fight. Screenshot with "*picking up arrows*" over a companion.
+3. **Magic glow**: worn magic things glow softly, a full armour set a soft
+   light. In Lamps and torches, by the night light, with a night shot.
+4. **Minimap**: mountains solid, their ways in marked. One line where the
+   guide describes the minimap.
+- The guide still says "Written for version 0.8.12".
+Left out on purpose: Mass Cure's timing, combat AI and the fixes (the
+changelog has them).
 
 ### 0.8.12 (released 2026-11-28, build 310)
 
