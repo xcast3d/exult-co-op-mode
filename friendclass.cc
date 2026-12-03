@@ -2061,8 +2061,30 @@ bool Ai_wants(Actor* user, const Class_skill& skill) {
 		}
 		return hurt >= std::max(1, skill.count);
 	}
-	case Skill_type::cure:
-		return !Worth_it(skill, Targets(user, skill)).empty();
+	case Skill_type::cure: {
+		const std::vector<Actor*> party = Targets(user, skill);
+		const std::vector<Actor*> worth = Worth_it(skill, party);
+		if (worth.empty()) {
+			return false;
+		}
+		// A cure for the whole party waits in a fight (2026-12-02: against
+		// poison slimes Mass Cure went at the first poisoning, everyone was
+		// poisoned again, and it was recharging): until three are poisoned
+		// (or the whole party, if smaller), the fight is over, or one can't
+		// wait (paralyzed, or poisoned below a quarter).
+		if (!fighting || skill.target != Skill_target::party_area) {
+			return true;
+		}
+		if (static_cast<int>(worth.size()) >= std::min(3, static_cast<int>(party.size()))) {
+			return true;
+		}
+		for (Actor* each : worth) {
+			if (each->get_flag(Obj_flags::paralyzed) || Health(each) * 4 < Max_health(each)) {
+				return true;
+			}
+		}
+		return false;
+	}
 	case Skill_type::support: {
 		if (!fighting) {
 			return false;

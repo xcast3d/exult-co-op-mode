@@ -37,6 +37,10 @@ both in `--version` and the version files saved with each game.
 
 ### Changed
 
+- Jaana's Mass Cure waits in a fight until three in the party are
+  poisoned (or the fight is over), unless someone is paralyzed or badly
+  hurt, instead of curing the first poisoning and recharging while
+  everyone is poisoned again.
 - Magic things the party wears or holds glow more: a wand alone gives a
   soft light, a full set of magic armour about a torch's worth. Swamp
   boots, the magic rings and the firedoom staff glow too.
@@ -90,6 +94,9 @@ both in `--version` and the version files saved with each game.
   co-op guests saw clear skies. A guest whose weather has wandered from
   the host's goes back to the host's.
 - Companions no longer remark on the weather indoors or in dungeons.
+- Companions, and a guest's companion, finish a knocked-out foe instead
+  of standing by it: a guest no longer has to attack it again. (The
+  Avatar still doesn't strike the helpless unless you pick the foe.)
 - Guests can use archery targets (a companion says they're for the
   trainers), instead of "The Avatar must do this".
 

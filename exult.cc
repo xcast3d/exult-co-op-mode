@@ -6655,10 +6655,15 @@ static void Friend_mode_check_guest_attack(Friend_guest& guest) {
 	const Actor*             enemy = foe ? foe->as_actor() : nullptr;
 	if (!enemy || enemy->is_dead()) {
 		Friend_mode_end_guest_attack(guest, "foe defeated");
-	} else if (actor->get_schedule_type() == Schedule::combat && !actor->get_target()
-			   && enemy->get_flag(Obj_flags::asleep)) {
-		// Knocked out: Exult stops everyone attacking it, but the guest
-		// picked it, so keep at it until it is dead.
+	} else if (enemy->get_flag(Obj_flags::asleep)
+			   && (actor->get_schedule_type() != Schedule::combat || actor->get_target() != enemy)) {
+		// Knocked out: Exult stops everyone attacking it (and the companion
+		// may give up the fight or turn to another), but the guest picked
+		// it, so keep at it until it is dead (2026-12-02: the guest had to
+		// attack it again).
+		if (actor->get_schedule_type() != Schedule::combat) {
+			actor->set_schedule_type(Schedule::combat);
+		}
 		actor->set_target(foe.get());
 	} else if (actor->get_schedule_type() != Schedule::combat || actor->get_target() != enemy) {
 		Friend_mode_end_guest_attack(guest, "foe lost");

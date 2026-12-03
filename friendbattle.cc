@@ -326,6 +326,47 @@ Actor* Nearest_hostile(const Actor* npc, const Tile_coord& spot, int radius) {
 	return best;
 }
 
+// Knocked out: Exult stops everyone attacking it, and a companion goes back
+// to it only once nothing awake is left, which didn't always happen
+// (2026-12-02: auto-combat stood by a downed foe until it was picked
+// again).  A companion (a guest's following one too) fighting with no
+// foe, and only knocked-out hostiles near: the nearest.  The Avatar
+// doesn't strike the helpless (U7's own rule), unless picked.
+void Finish_knocked_out() {
+	Actor*    party[9];
+	const int count = Gwin()->get_party(party, 1);
+	for (int i = 0; i < count; ++i) {
+		Actor* npc = party[i];
+		if (!Is_free_companion(npc) || npc->get_schedule_type() != Schedule::combat || npc->get_target()
+			|| npc->get_flag(Obj_flags::asleep) || npc->get_flag(Obj_flags::paralyzed)) {
+			continue;
+		}
+		Actor_vector near;
+		Game_object::find_nearby_actors(near, npc->get_tile(), c_any_shapenum, recall_look_tiles);
+		Actor* best      = nullptr;
+		int    best_dist = INT_MAX;
+		bool   awake     = false;
+		for (Actor* each : near) {
+			if (each == npc || !Friend_mode_is_hostile(npc, each)) {
+				continue;
+			}
+			if (!each->get_flag(Obj_flags::asleep)) {
+				awake = true;    // Exult's own choice: the awake first.
+				break;
+			}
+			const int dist = npc->distance(each);
+			if (dist < best_dist) {
+				best_dist = dist;
+				best      = each;
+			}
+		}
+		if (!awake && best) {
+			std::cout << "Friend Mode: " << npc->get_npc_name() << " finishes " << best->get_npc_name() << std::endl;
+			npc->set_target(best);
+		}
+	}
+}
+
 // Combat is still on, and a companion that gave up (Recall_companions) has a
 // hostile near and in the open: back to the fight.  Otherwise it only comes back
 // when someone is hit, and a foe that isn't fighting leaves everyone standing.
@@ -343,6 +384,7 @@ void Recall_for_near_foes() {
 			npc->set_schedule_type(Schedule::combat);
 		}
 	}
+	Finish_knocked_out();
 }
 
 // How far its readied weapon reaches.
