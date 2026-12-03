@@ -67,6 +67,7 @@
 #include "gumps/Spellbook_gump.h"
 #include "shapeinf/gumpinf.h"
 #include "font_map.h"
+#include "friendammo.h"
 #include "friendbattle.h"
 #include "friendclass.h"
 #include "friendmap.h"
@@ -1509,6 +1510,19 @@ static void Friend_mode_spawn_test_kit() {
 		Friend_test_kit_fill(magic, 835, 0, 1);    // Magic gauntlets.
 		Friend_test_kit_fill(magic, 663, 0, 1);    // Magic shield.
 		Friend_test_kit_fill(magic, 547, 0, 1);    // Magic sword.
+	}
+	// Bows, crossbows and their ammunition, for the ammo pickup (2026-11-30).
+	Game_object_shared archery;
+	if (Friend_test_kit_place(802, 0, -8, 8, &archery)) {
+		Friend_test_kit_fill(archery, 597, 0, 1);      // Bow.
+		Friend_test_kit_fill(archery, 597, 0, 1);      // A second bow.
+		Friend_test_kit_fill(archery, 598, 0, 1);      // Crossbow.
+		Friend_test_kit_fill(archery, 647, 0, 1);      // Triple crossbow.
+		Friend_test_kit_fill(archery, 722, 0, 60);     // Arrows.
+		Friend_test_kit_fill(archery, 722, 0, 60);     // More arrows.
+		Friend_test_kit_fill(archery, 556, 0, 20);     // Magic arrows.
+		Friend_test_kit_fill(archery, 723, 0, 60);     // Bolts.
+		Friend_test_kit_fill(archery, 723, 0, 60);     // More bolts.
 	}
 	// Teleporter pads west and east of the Avatar.
 	Friend_test_kit_teleporters(-11, 1, 14, 1);
@@ -7692,7 +7706,10 @@ bool Friend_mode_is_held(const Actor* actor) {
 }
 
 // A guest plays this companion now (not following): it isn't the party's to hold.
-static bool Friend_mode_guest_plays(const Actor* npc) {
+bool Friend_mode_guest_plays(const Actor* npc) {
+	if (!npc) {
+		return false;
+	}
 	for (const auto& [player, guest] : friend_guests) {
 		if (guest.actor == npc->get_npc_num()) {
 			return !guest.following;
@@ -15188,6 +15205,7 @@ static void Main_loop_pass(bool input) {
 		if (!Friend_mode_is_guest()) {
 			Friend_mode_hold_frame();
 			Friend_mode_weather_remark_frame();
+			Friend_ammo_frame();    // Archers pick up spent arrows and bolts.
 			Friend_mode_lead_watch_frame();
 			// Leading a companion: the guests' leash (none while the Avatar is played).
 			Actor* led = Friend_mode_led_companion();

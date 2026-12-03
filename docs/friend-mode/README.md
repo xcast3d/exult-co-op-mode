@@ -69,7 +69,8 @@ support](controller-plan.md); the Phase 8 [lobby](lobby.md); what is
 protected and what is still open in [security](security.md); how the work splits into layers for forks in [branching](branching.md); class skills for companions in [companion skills](companion-skills.md);
 the host leading a companion in [leading a
 companion](leading-companions.md); how the experimental lighting works
-in [lighting](lighting.md); what could go to
+in [lighting](lighting.md); archers picking up their spent arrows and bolts
+in [ammo pickup](ammo-pickup.md); what could go to
 upstream Exult in
 [upstreaming notes](upstreaming.md).
 

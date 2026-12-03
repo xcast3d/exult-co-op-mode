@@ -212,6 +212,9 @@
     <ClCompile Include="..\..\controller.cc">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\friendammo.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\friendbattle.cc">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -851,6 +854,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\controller.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\friendammo.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\friendbattle.h">
