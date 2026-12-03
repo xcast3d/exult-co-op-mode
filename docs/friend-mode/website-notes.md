@@ -5,6 +5,16 @@ Take an item off this list once it's on the site.
 
 ## To add
 
+### 0.8.13 (released 2026-12-02, build 330)
+
+On the site so far (site e7fc9a8): the version note and the changelog page.
+Still to write by hand:
+- **Arrow pickup**, a card or a line in the fighting chapter: archers pick
+  up the arrows (crossbows the bolts) they missed with after a fight,
+  "*picking up arrows*" over them; a missed bolt now lands half the time.
+- The guide still says "Written for version 0.8.12": Jaana's Mass Cure
+  waiting in a fight, if the guide describes it.
+
 ### 0.8.12 (released 2026-11-28, build 310)
 
 Written on the site 2026-11-28 (site 2d3234d): a "A keyring, at last" card
