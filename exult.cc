@@ -15506,8 +15506,16 @@ static void Handle_event(SDL_Event& event) {
 			// restarting moving (which looks the same as starting, to us),
 			// or stopping.
 			if (axis_x == 0 && axis_y == 0) {
-				// Both axes are zero, so we'll stop.
-				gwin->stop_actor();
+				// Both axes are zero, so we'll stop: only a walk the stick
+				// started.  A stick at rest can send small readings all the
+				// time; each stopped walking by WASD or the mouse.
+				bool stick_walked = joy_aim_x != 0 || joy_aim_y != 0;
+				if (const char* v = std::getenv("QOTC_TEST_OLD_STICK"); v && *v && *v != '0') {
+					stick_walked = true;    // The old way, to compare.
+				}
+				if (stick_walked) {
+					gwin->stop_actor();
+				}
 				joy_aim_x = 0;
 				joy_aim_y = 0;
 			} else {
