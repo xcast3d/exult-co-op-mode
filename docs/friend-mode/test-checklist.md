@@ -48,6 +48,7 @@ Mode, and tick off what you tried. Black Gate only for now.
 | Locked chest with 50 gold (key quality 77) | 522 | far west, south |
 | Locked chest with food, no key (for lockpicks) | 522 | far west, further south |
 | Supplies bag: both keys, 5 lockpicks, potions (frames 0-7), 3 food | 802 | east, south |
+| Shield bag: buckler, curved heater, wooden, spiked, kite and magic shields | 802 543 545 572 578 609 663 | south-east, further south |
 | Teleporter pads (4x4 carpet, linked) | 190 + eggs 275 | far west and far east |
 
 Each teleporter pad drops you just south of the other one. The eggs under

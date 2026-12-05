@@ -28,6 +28,7 @@
 #include "Gump.h"
 #include "Gump_manager.h"
 #include "actors.h"
+#include "friendshield.h"
 #include "cheat.h"
 #include "chunks.h"
 #include "combat_opts.h"
@@ -268,7 +269,7 @@ namespace Relight {
 
 
 		void stamp(Shape_frame* frame, int hotx, int hoty, int lift, int zt, int cx, int cy, int cw, int ch,
-				   Stamp_mode mode = stamp_paint, int floor = 0) {
+				   Stamp_mode mode = stamp_paint, int floor = 0, int frame_dx = 0, int frame_dy = 0) {
 			if (!frame || !frame->get_data()) {
 				return;
 			}
@@ -336,8 +337,8 @@ namespace Relight {
 			while ((scanlen = little_endian::Read2(in)) != 0) {
 				const int encoded = scanlen & 1;
 				scanlen >>= 1;
-				int       scanx = hotx + static_cast<sint16>(little_endian::Read2(in));
-				const int scany = hoty + static_cast<sint16>(little_endian::Read2(in));
+				int       scanx = hotx + frame_dx + static_cast<sint16>(little_endian::Read2(in));
+				const int scany = hoty + frame_dy + static_cast<sint16>(little_endian::Read2(in));
 				if (!encoded) {
 					run(scanx, scany, scanlen);
 					in += scanlen;
@@ -1032,7 +1033,18 @@ namespace Relight {
 		int               cx, cy, cw, ch;
 		gwin->get_win()->get_ib8()->get_clip(cx, cy, cw, ch);
 		stamping_figure = obj->as_actor() != nullptr;
+		// A carried shield (friendshield.h; 2026-11-30) is lit as part of
+		// the figure: its pixels get the figure's box.  Before the figure
+		// when behind it, so the figure's own pixels win where they overlap.
+		Carried_shield shield;
+		const bool     has_shield = stamping_figure && Carried_shield_find(obj->as_actor(), shield);
+		if (has_shield && shield.behind) {
+			stamp(shield.frame, hx, hy, obj->get_lift(), info.get_3d_height(), cx, cy, cw, ch, stamp_paint, 0, shield.dx, shield.dy);
+		}
 		stamp(obj->get_shape(), hx, hy, obj->get_lift(), info.get_3d_height(), cx, cy, cw, ch);
+		if (has_shield && !shield.behind) {
+			stamp(shield.frame, hx, hy, obj->get_lift(), info.get_3d_height(), cx, cy, cw, ch, stamp_paint, 0, shield.dx, shield.dy);
+		}
 		stamping_figure = false;
 	}
 

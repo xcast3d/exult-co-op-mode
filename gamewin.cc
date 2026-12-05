@@ -31,6 +31,7 @@
 #include "gamewin.h"
 
 #include "friendmap.h"
+#include "friendshield.h"
 
 #include "Astar.h"
 #include "Audio.h"
@@ -373,6 +374,9 @@ Game_window::Game_window(
 	config->value("config/gameplay/combat/health_bars", str, "no");
 	Combat::health_bars = (str == "yes");
 	config->set("config/gameplay/combat/health_bars", str, false);
+	config->value("config/gameplay/show_shields", str, "yes");    // Friend Mode carried shields.
+	Friend_show_shields = (str == "yes");
+	config->set("config/gameplay/show_shields", str, false);
 	config->value("config/gameplay/minimap", str, "yes");    // Friend Mode corner minimap.
 	Friend_minimap_enabled = (str == "yes");
 	config->set("config/gameplay/minimap", str, false);

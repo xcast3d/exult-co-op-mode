@@ -45,6 +45,7 @@
 #include "Gump_button.h"
 #include "combat_opts.h"
 #include "friendmap.h"
+#include "friendshield.h"
 #include "Gump_manager.h"
 #include "ShortcutBar_gump.h"
 #include "Text_button.h"
@@ -238,6 +239,10 @@ public:
 		return "Enemy health bars:";
 	}
 
+	static auto ShowShields_() {
+		return "Show shields:";
+	}
+
 	static auto CornerMinimap_() {
 		return "Corner minimap:";
 	}
@@ -374,6 +379,9 @@ void GameDisplayOptions_gump::build_buttons() {
 	buttons[id_health_bars] = std::make_unique<GameDisplayTextToggle>(
 			this, &GameDisplayOptions_gump::toggle_health_bars, yesNo, health_bars,
 			get_button_pos_for_label(Strings::EnemyHealthBars_()), yForRow(++y_index), small_size);
+	buttons[id_shields] = std::make_unique<GameDisplayTextToggle>(
+			this, &GameDisplayOptions_gump::toggle_shields, yesNo, shields,
+			get_button_pos_for_label(Strings::ShowShields_()), yForRow(++y_index), small_size);
 	buttons[id_minimap] = std::make_unique<GameDisplayTextToggle>(
 			this, &GameDisplayOptions_gump::toggle_minimap, yesNo, minimap,
 			get_button_pos_for_label(Strings::CornerMinimap_()), yForRow(++y_index), small_size);
@@ -449,12 +457,13 @@ void GameDisplayOptions_gump::load_settings() {
 		fonts = 0;    // original
 	}
 	health_bars   = Combat::health_bars ? 1 : 0;
+	shields       = Friend_show_shields ? 1 : 0;
 	minimap       = Friend_minimap_enabled ? 1 : 0;
 	minimap_large = Friend_minimap_large ? 1 : 0;
 }
 
 GameDisplayOptions_gump::GameDisplayOptions_gump() : Modal_gump(nullptr, -1) {
-	SetProceduralBackground(TileRect(0, 0, 100, yForRow(16)), -1);
+	SetProceduralBackground(TileRect(0, 0, 100, yForRow(17)), -1);
 
 	for (auto& btn : buttons) {
 		btn.reset();
@@ -462,13 +471,13 @@ GameDisplayOptions_gump::GameDisplayOptions_gump() : Modal_gump(nullptr, -1) {
 
 	// Ok
 	buttons[id_ok] = std::make_unique<GameDisplayOptions_button>(
-			this, &GameDisplayOptions_gump::close, Strings::OK(), 15, yForRow(15), 50);
+			this, &GameDisplayOptions_gump::close, Strings::OK(), 15, yForRow(16), 50);
 	// Help
 	buttons[id_help] = std::make_unique<GameDisplayOptions_button>(
-			this, &GameDisplayOptions_gump::help, Strings::HELP(), 50, yForRow(15), 50);
+			this, &GameDisplayOptions_gump::help, Strings::HELP(), 50, yForRow(16), 50);
 	// Cancel
 	buttons[id_cancel] = std::make_unique<GameDisplayOptions_button>(
-			this, &GameDisplayOptions_gump::cancel, Strings::CANCEL(), 75, yForRow(15), 50);
+			this, &GameDisplayOptions_gump::cancel, Strings::CANCEL(), 75, yForRow(16), 50);
 
 	load_settings();
 	build_buttons();
@@ -540,6 +549,8 @@ void GameDisplayOptions_gump::save_settings() {
 
 	Combat::health_bars = (health_bars != 0);
 	config->set("config/gameplay/combat/health_bars", health_bars ? "yes" : "no", false);
+	Friend_show_shields = (shields != 0);
+	config->set("config/gameplay/show_shields", shields ? "yes" : "no", false);
 	Friend_minimap_enabled = (minimap != 0);
 	config->set("config/gameplay/minimap", minimap ? "yes" : "no", false);
 	Friend_minimap_large = (minimap_large != 0);
@@ -585,6 +596,7 @@ void GameDisplayOptions_gump::paint() {
 		font->paint_text(iwin->get_ib8(), Strings::Fonts_(), x + label_margin, y + yForRow(++y_index) + 1);
 	}
 	font->paint_text(iwin->get_ib8(), Strings::EnemyHealthBars_(), x + label_margin, y + yForRow(++y_index) + 1);
+	font->paint_text(iwin->get_ib8(), Strings::ShowShields_(), x + label_margin, y + yForRow(++y_index) + 1);
 	font->paint_text(iwin->get_ib8(), Strings::CornerMinimap_(), x + label_margin, y + yForRow(++y_index) + 1);
 	if (buttons[id_minimap_size]) {
 		font->paint_text(iwin->get_ib8(), Strings::MinimapSize_(), x + label_margin, y + yForRow(++y_index) + 1);

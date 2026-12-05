@@ -24,6 +24,30 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
+## Unreleased (heading for 0.9.0)
+
+### Added
+
+- Shields show in the world: a party member's readied shield is drawn on
+  their arm, standing, walking and fighting, in all four directions. Each
+  of the six shields has its own picture. Game Display's "Show shields"
+  turns them off.
+- Shield blocking: a readied shield can block a weapon or arrow from the
+  front or side, cutting the hit to a quarter and showing `*block*` over
+  the blocker. The better the shield and the more skilled the fighter, the
+  more often it blocks; enemies with shields block too. A shield no longer
+  adds to armor while blocking is on. The host can turn it off in the
+  Combat System menu ("Shield blocking"), and shields are plain armor
+  again, as in the original.
+
+### Changed
+
+- Weapons ready only in the weapon hand and shields only in the off hand.
+  A weapon in the off hand was never drawn and did nothing in a fight, and
+  a shield in the weapon hand left you fighting bare-handed. Dropped on the
+  wrong hand, the item goes to the right one if it is free. Torches and
+  other held things still go in either hand.
+
 ## 0.8.13, 2026-12-02 (build 330)
 
 ### Added

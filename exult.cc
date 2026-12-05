@@ -1524,6 +1524,13 @@ static void Friend_mode_spawn_test_kit() {
 		Friend_test_kit_fill(archery, 723, 0, 60);     // Bolts.
 		Friend_test_kit_fill(archery, 723, 0, 60);     // More bolts.
 	}
+	// Every shield, to see each one carried (shield-in-world.md, 2026-11-30).
+	Game_object_shared shields;
+	if (Friend_test_kit_place(802, 0, 2, 8, &shields)) {
+		for (const int shape : {543, 545, 572, 578, 609, 663}) {
+			Friend_test_kit_fill(shields, shape, 0, 1);
+		}
+	}
 	// Teleporter pads west and east of the Avatar.
 	Friend_test_kit_teleporters(-11, 1, 14, 1);
 	gwin->set_all_dirty();

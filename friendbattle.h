@@ -30,11 +30,28 @@ class Tile_coord;
 // The Combat System page (game menu; 2026-11-09), all on by default.  The
 // host's rules: battle orders, enemy tactics (enemies fight by role and can
 // lose their nerve), positional damage (Combat::positional_damage) and
-// friendly fire (Combat::friendly_fire, off: party blasts spare the party).
+// friendly fire (Combat::friendly_fire, off: party blasts spare the party)
+// and shield blocking (below).
 // Each machine's own: walking pace in combat.
 extern bool Friend_battle_orders;
 extern bool Friend_enemy_tactics;
 extern bool Friend_combat_walk_pace;
+// Shield blocking (2026-12-05; host's rule, on by default): a readied shield
+// blocks some blows instead of counting as armor.  Off: plain armor, as in U7.
+extern bool Friend_shield_blocking;
+
+// Shield blocking: 'obj', readied by 'wearer', is a shield that blocks
+// instead of adding its armor.
+bool Friend_shield_blocks_instead(const Actor* wearer, const Game_object* obj);
+// Shield blocking: roll for 'defender' to block a blow of damage 'type' from
+// 'attacker'.  True: blocked ("*block*" over the defender, a metal clang).
+bool Friend_shield_block(Actor* defender, Game_object* attacker, int type);
+
+// The hand rule (2026-12-05): the only hand 'obj' may be readied in, lhand
+// (the weapon hand) for weapons, rhand (the off hand) for shields; -1 for
+// either (torches, spellbooks, the rest).  An off-hand weapon or a weapon-
+// hand shield was never drawn and did nothing.
+int Friend_hand_only(const Game_object* obj);
 
 void Friend_battle_load_settings();
 void Friend_battle_save_settings();

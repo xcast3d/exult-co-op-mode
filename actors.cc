@@ -30,6 +30,7 @@
 #include "Face_stats.h"
 #include "friendbattle.h"
 #include "friendclass.h"
+#include "friendshield.h"
 #include "Gump_manager.h"
 #include "Paperdoll_gump.h"
 #include "Zombie.h"
@@ -785,6 +786,16 @@ bool Actor::add_dirty(bool figure_rect    // Recompute weapon rectangle.
 		} else {
 			weapon_rect.w = 0;
 		}
+	}
+	// A carried shield (friendshield.h; 2026-11-30): repaint where it is.
+	if (Carried_shield shield; Carried_shield_find(this, shield)) {
+		TileRect r = gwin->get_shape_rect(shield.frame, shield.dx, shield.dy);
+		int      xoff;
+		int      yoff;
+		gwin->get_shape_location(this, xoff, yoff);
+		r.shift(xoff, yoff);
+		r.enlarge(c_tilesize / 2);
+		gwin->add_dirty(gwin->clip_to_win(r));
 	}
 	if (weapon_rect.w > 0) {    // Repaint weapon area too.
 		TileRect r = weapon_rect;
@@ -1799,7 +1810,10 @@ bool Actor::fits_in_spot(Game_object* obj, int spot) {
 	}
 	// If in left or right hand allow it
 	else if (spot == lhand || spot == rhand) {
-		return true;
+		// Friend Mode's hand rule: weapons in the weapon hand, shields in
+		// the off hand; readying finds the other hand (find_best_spot).
+		const int only = Friend_hand_only(obj);
+		return only < 0 || only == spot;
 	}
 	// Special Checks for Belt
 	else if (spot == belt) {
@@ -2233,10 +2247,21 @@ void Actor::paint() {
 		const bool invis = flags & (1L << Obj_flags::invisible);
 		if (invis && party_id < 0 && npc_num != 0) {
 			return;    // Don't render invisible NPCs not in party.
-		} else if (invis) {
+		}
+		// A carried shield (friendshield.h; 2026-11-30): behind the figure
+		// in all four facings. Never when invisible.
+		Carried_shield shield;
+		const bool     has_shield = Carried_shield_find(this, shield);
+		if (has_shield && shield.behind) {
+			shield.frame->paint_rle(xoff + shield.dx, yoff + shield.dy);
+		}
+		if (invis) {
 			paint_invisible(xoff, yoff);
 		} else {
 			paint_shape(xoff, yoff, true);
+		}
+		if (has_shield && !shield.behind) {
+			shield.frame->paint_rle(xoff + shield.dx, yoff + shield.dy);
 		}
 
 		paint_weapon();
@@ -2260,6 +2285,7 @@ void Actor::paint() {
 		}
 	}
 }
+
 
 /*
  *  Draw the weapon in the actor's hand (if any).
@@ -2971,7 +2997,10 @@ int Actor::apply_damage(
 	for (Game_object* obj : spots) {
 		if (obj) {
 			const Shape_info& info = obj->get_info();
-			armor += info.get_armor();
+			// Friend Mode's shield blocking: the shield blocks instead.
+			if (!Friend_shield_blocks_instead(this, obj)) {
+				armor += info.get_armor();
+			}
 			if ((info.get_armor_immunity() & (1 << type)) != 0) {
 				// Armor gives immunity.
 				// Metal clang.
@@ -2986,6 +3015,8 @@ int Actor::apply_damage(
 	// Friend Mode's skills: armour boosts, armour piercing, marked foes.
 	Friend_class_adjust_damage(this, attacker, damage, armor);
 	damage += Friend_battle_strike_damage();    // Friend Mode: Positional damage.
+	// Friend Mode's shield blocking: a block lets a quarter through.
+	const bool blocked = wpoints < 127 && Friend_shield_block(this, attacker, type);
 
 	// Some attacks ignore armor (unless the armor gives immunity).
 	if (wpoints == 127 || type == Weapon_data::lightning_damage || type == Weapon_data::ethereal_damage
@@ -2995,6 +3026,12 @@ int Actor::apply_damage(
 
 	if (armor) {
 		damage -= (1 + rand() % armor);
+	}
+	if (blocked && damage > 0) {
+		damage /= 4;
+		if (damage > 0) {    // At 0, the clang comes below.
+			Object_sfx::Play(this, Audio::game_sfx(5));
+		}
 	}
 
 	// Paralyzed/defenseless foes may take damage even if

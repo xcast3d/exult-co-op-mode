@@ -411,6 +411,7 @@ for /f "tokens=* delims=" %%u in ('git ls-remote --get-url') do echo #define GIT
     <ClCompile Include="..\..\controller.cc" />
     <ClCompile Include="..\..\friendammo.cc" />
     <ClCompile Include="..\..\friendbattle.cc" />
+    <ClCompile Include="..\..\friendshield.cc" />
     <ClCompile Include="..\..\friendclass.cc" />
     <ClCompile Include="..\..\friendmap.cc" />
     <ClCompile Include="..\..\friendnet.cc" />
@@ -648,6 +649,7 @@ for /f "tokens=* delims=" %%u in ('git ls-remote --get-url') do echo #define GIT
     <ClInclude Include="..\..\controller.h" />
     <ClInclude Include="..\..\friendammo.h" />
     <ClInclude Include="..\..\friendbattle.h" />
+    <ClInclude Include="..\..\friendshield.h" />
     <ClInclude Include="..\..\friendclass.h" />
     <ClInclude Include="..\..\friendconn.h" />
     <ClInclude Include="..\..\friendmap.h" />

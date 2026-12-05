@@ -44,6 +44,7 @@ private:
 	int                      language;
 	int                      fonts;
 	int                      health_bars;     // Friend Mode: enemy health bars,
+	int                      shields;         //   carried shields,
 	int                      minimap;         //   the corner minimap,
 	int                      minimap_large;   //   and its size (moved from Game Engine).
 	int                      minimap_row = 0;    // Its row on the page.
@@ -69,6 +70,7 @@ private:
 		id_language,
 		id_fonts,
 		id_health_bars,
+		id_shields,
 		id_minimap,
 		id_minimap_size,
 
@@ -148,6 +150,10 @@ public:
 
 	void toggle_health_bars(int state) {
 		health_bars = state;
+	}
+
+	void toggle_shields(int state) {
+		shields = state;
 	}
 
 	void toggle_minimap(int state) {

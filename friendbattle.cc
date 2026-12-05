@@ -42,6 +42,8 @@
 #include "controller.h"
 #include "effects.h"
 #include "exult.h"
+#include "game.h"
+#include "armorinf.h"
 #include "friendclass.h"
 #include "gamewin.h"
 #include "monsters.h"
@@ -73,6 +75,7 @@ using std::vector;
 bool Friend_battle_orders    = true;
 bool Friend_enemy_tactics    = true;
 bool Friend_combat_walk_pace = true;
+bool Friend_shield_blocking  = true;
 
 // From exult.cc, where the party's Hold and the notices live.
 bool         Friend_mode_party_holding();
@@ -810,6 +813,91 @@ void Friend_battle_set_strike(Friend_strike_position position) {
 	strike_position = position;
 }
 
+/*
+ *  Shield blocking (docs/friend-mode/shield-in-world.md, "Blocking";
+ *  2026-12-05).  Anyone with a shield readied, enemies too.
+ */
+
+namespace {
+
+// Chance to block, in percent, before skill.  Shields only: anything else
+// in the off hand with armor (none in BG) stays plain armor.
+int Shield_block_base(int shape) {
+	switch (shape) {
+	case 543:    // Buckler.
+		return 15;
+	case 572:    // Wooden.
+		return 20;
+	case 545:    // Curved heater.
+	case 578:    // Spiked.
+		return 25;
+	case 609:    // Kite.
+		return 30;
+	case 663:    // Magic.
+		return 35;
+	default:
+		return 0;
+	}
+}
+
+const Game_object* Readied_shield(const Actor* wearer) {
+	const Game_object* obj = wearer ? wearer->get_readied(rhand) : nullptr;
+	return obj && Shield_block_base(obj->get_shapenum()) > 0 ? obj : nullptr;
+}
+
+}    // namespace
+
+int Friend_hand_only(const Game_object* obj) {
+	if (!obj) {
+		return -1;
+	}
+	const Shape_info&  info  = obj->get_info();
+	const Armor_info*  armor = info.get_armor_info();
+	const bool         weapon = info.get_weapon_info() != nullptr;
+	// Shields: ours by shape (the spiked one is a weapon too), or armor in
+	// a hand that is no weapon.  The main gauche (a weapon with 1 armor)
+	// stays a weapon.
+	if (Shield_block_base(obj->get_shapenum()) > 0 || (!weapon && armor && armor->get_prot() > 0)) {
+		return rhand;
+	}
+	// Lights work in either hand (torches are weapons in BG's data).
+	if (info.is_light_source() || (GAME_BG && (obj->get_shapenum() == 595 || obj->get_shapenum() == 701))) {
+		return -1;
+	}
+	return weapon ? lhand : -1;
+}
+
+bool Friend_shield_blocks_instead(const Actor* wearer, const Game_object* obj) {
+	return Friend_shield_blocking && obj && obj == Readied_shield(wearer);
+}
+
+bool Friend_shield_block(Actor* defender, Game_object* attacker, int type) {
+	const Game_object* shield = Readied_shield(defender);
+	const Actor*       foe    = attacker ? attacker->as_actor() : nullptr;
+	// Weapons and arrows only: not spells, fire, traps or explosions.
+	if (!Friend_shield_blocking || !shield || !foe || foe == defender || type != Weapon_data::normal_damage
+		|| !defender->can_act()) {
+		return false;
+	}
+	// Not from behind: the front and the sides (as positional damage counts them).
+	const int turn = (defender->get_direction(attacker) - defender->get_dir_facing() + 8) % 8;
+	if (std::min(turn, 8 - turn) > 2) {
+		return false;
+	}
+	// Skill: the defender's combat against the attacker's, and a little Dexterity.
+	int chance = Shield_block_base(shield->get_shapenum())
+				 + defender->get_effective_prop(Actor::combat) - foe->get_effective_prop(Actor::combat)
+				 + (defender->get_effective_prop(Actor::dexterity) - 15) / 2;
+	chance = std::clamp(chance, 5, 50);
+	if (rand() % 100 >= chance) {
+		return false;
+	}
+	Gwin()->get_effects()->remove_text_effect(defender);
+	Gwin()->get_effects()->add_text("*block*", defender);
+	Friend_mode_note_speech(defender, "*block*");    // Guests see it too.
+	return true;
+}
+
 int Friend_battle_strike_damage() {
 	return strike_position == friend_strike_back ? back_extra_damage : 0;
 }
@@ -850,6 +938,7 @@ void Friend_battle_load_settings() {
 	config->value("config/friend/combat/positional_damage", Combat::positional_damage, true);
 	config->value("config/friend/combat/friendly_fire", Combat::friendly_fire, false);
 	config->value("config/friend/combat/walk_pace", Friend_combat_walk_pace, true);
+	config->value("config/friend/combat/shield_blocking", Friend_shield_blocking, true);
 }
 
 void Friend_battle_save_settings() {
@@ -861,6 +950,7 @@ void Friend_battle_save_settings() {
 		put("config/friend/combat/enemy_tactics", Friend_enemy_tactics);
 		put("config/friend/combat/positional_damage", Combat::positional_damage);
 		put("config/friend/combat/friendly_fire", Combat::friendly_fire);
+		put("config/friend/combat/shield_blocking", Friend_shield_blocking);
 	}
 	put("config/friend/combat/walk_pace", Friend_combat_walk_pace);
 	config->write_back();
@@ -982,7 +1072,7 @@ void Friend_battle_flee_spot(const Actor* npc, Tile_coord& pos) {
 namespace {
 
 class Combat_options_gump : public Modal_gump {
-	enum setting_ids { set_orders, set_tactics, set_positional, set_friendly_fire, set_pace, set_count };
+	enum setting_ids { set_orders, set_tactics, set_positional, set_friendly_fire, set_blocking, set_pace, set_count };
 
 	enum button_ids { id_ok, id_cancel, id_first_setting, id_count = id_first_setting + set_count };
 
@@ -991,7 +1081,7 @@ class Combat_options_gump : public Modal_gump {
 
 	static const char* label(int setting) {
 		static const char* const labels[set_count] = {"Battle orders:", "Enemy tactics:", "Positional damage:",
-													  "Friendly fire:", "Walking pace:"};
+													  "Friendly fire:", "Shield blocking:", "Walking pace:"};
 		return labels[setting];
 	}
 
@@ -1012,7 +1102,7 @@ public:
 	Combat_options_gump() : Modal_gump(nullptr, -1) {
 		SetProceduralBackground(TileRect(0, 0, 100, yForRow(set_count + 2)), -1);
 		settings = {Friend_battle_orders ? 1 : 0, Friend_enemy_tactics ? 1 : 0, Combat::positional_damage ? 1 : 0,
-					Combat::friendly_fire ? 1 : 0, Friend_combat_walk_pace ? 1 : 0};
+					Combat::friendly_fire ? 1 : 0, Friend_shield_blocking ? 1 : 0, Friend_combat_walk_pace ? 1 : 0};
 		buttons[id_ok]     = std::make_unique<Button>(this, &Combat_options_gump::close, GumpStrings::OK(), 25,
 													  yForRow(set_count + 1), 50);
 		buttons[id_cancel] = std::make_unique<Button>(this, &Combat_options_gump::cancel, GumpStrings::CANCEL(), 75,
@@ -1020,7 +1110,8 @@ public:
 		const std::vector<std::string> yesNo = {GumpStrings::No(), GumpStrings::Yes()};
 		using Callback                       = void (Combat_options_gump::*)(int);
 		Callback toggles[set_count] = {&Combat_options_gump::toggle<0>, &Combat_options_gump::toggle<1>,
-				&Combat_options_gump::toggle<2>, &Combat_options_gump::toggle<3>, &Combat_options_gump::toggle<4>};
+				&Combat_options_gump::toggle<2>, &Combat_options_gump::toggle<3>, &Combat_options_gump::toggle<4>,
+				&Combat_options_gump::toggle<5>};
 		for (int i = 0; i < set_count; ++i) {
 			buttons[id_first_setting + i] = std::make_unique<Toggle>(this, std::move(toggles[i]), yesNo, settings[i],
 					get_button_pos_for_label(label(i)), yForRow(i), 44);
@@ -1036,6 +1127,7 @@ public:
 			Friend_enemy_tactics      = settings[set_tactics] != 0;
 			Combat::positional_damage = settings[set_positional] != 0;
 			Combat::friendly_fire     = settings[set_friendly_fire] != 0;
+			Friend_shield_blocking    = settings[set_blocking] != 0;
 		}
 		Friend_combat_walk_pace = settings[set_pace] != 0;
 		Friend_battle_save_settings();
