@@ -2994,7 +2994,10 @@ int Actor::apply_damage(
 	for (Game_object* obj : spots) {
 		if (obj) {
 			const Shape_info& info = obj->get_info();
-			armor += info.get_armor();
+			// Friend Mode's shield blocking: the shield blocks instead.
+			if (!Friend_shield_blocks_instead(this, obj)) {
+				armor += info.get_armor();
+			}
 			if ((info.get_armor_immunity() & (1 << type)) != 0) {
 				// Armor gives immunity.
 				// Metal clang.
@@ -3009,6 +3012,8 @@ int Actor::apply_damage(
 	// Friend Mode's skills: armour boosts, armour piercing, marked foes.
 	Friend_class_adjust_damage(this, attacker, damage, armor);
 	damage += Friend_battle_strike_damage();    // Friend Mode: Positional damage.
+	// Friend Mode's shield blocking: a block lets a quarter through.
+	const bool blocked = wpoints < 127 && Friend_shield_block(this, attacker, type);
 
 	// Some attacks ignore armor (unless the armor gives immunity).
 	if (wpoints == 127 || type == Weapon_data::lightning_damage || type == Weapon_data::ethereal_damage
@@ -3018,6 +3023,12 @@ int Actor::apply_damage(
 
 	if (armor) {
 		damage -= (1 + rand() % armor);
+	}
+	if (blocked && damage > 0) {
+		damage /= 4;
+		if (damage > 0) {    // At 0, the clang comes below.
+			Object_sfx::Play(this, Audio::game_sfx(5));
+		}
 	}
 
 	// Paralyzed/defenseless foes may take damage even if

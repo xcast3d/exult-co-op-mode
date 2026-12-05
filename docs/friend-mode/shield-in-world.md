@@ -568,3 +568,73 @@ the Avatar with one of each of the six shields. Hand them out and ready them
 in each party member's shield hand, then run with `QOTC_TEST_SHIELD=1` so only
 readied shields are drawn. A companion holding a bow or crossbow has to put
 it away first: the game won't ready a shield with a two-handed weapon.
+
+## Blocking (design, 2026-12-05)
+
+Built 2026-12-05 (`Friend_shield_block` in friendbattle.cc, the hook in
+`Actor::apply_damage`), in testing. Values below are starting points.
+
+### What a shield does in the game now
+
+- **Hit or miss** (`Actor::try_to_hit`, actors.cc): the attacker's combat
+  plus a 30-sided roll against the defender's combat skill, +3 with
+  Protection. Armor and shields play no part.
+- **Damage** (`Actor::apply_damage`): 1..Strength/3 plus 1..weapon damage,
+  plus the difficulty bias. Armor is the total of everything worn, the
+  shield included, adjusted by Friend Mode class bonuses and piercing.
+  Damage then drops by a random 1..armor, so armor removes about half its
+  total on average. Lightning, ethereal and sonic damage ignore armor.
+- **Shield armor** (static `armor.dat`): buckler 543 = 1, wooden 572 = 2,
+  curved heater 545 = 3, kite 609 = 3, spiked 578 = 3, magic 663 = 4. A kite
+  shield's 3 points save about 1.5 damage a hit on average.
+- Other uses: Shield Ally needs one readied; the carried art above.
+
+### The idea
+
+- After a hit lands, before armor: a defender with a shield readied, able to
+  act, facing the attacker (front and shield side) rolls to block.
+- Chance: a base per shield (buckler lowest, kite and magic highest) plus a
+  little from Dexterity or combat, against the attacker's combat. About
+  15-35%.
+- A block cuts the damage hard (to about 25%, or 0-2): "*block*" over the figure, a metal clang, the
+  shield raised in a combat pose (decided against, below), and the emote
+  in co-op too.
+- Not blockable: spells, lightning, ethereal, sonic. Arrows and bolts:
+  probably blockable.
+- Balance: 25% to block taking 75% off a 10-damage hit saves about 1.9 a
+  hit on average, close to the kite shield's armor now, but as occasional
+  big saves.
+- Co-op: the host works out damage already, so it rolls the block; guests
+  only see the effect. No protocol change for the damage itself.
+- Where: a hook in `Actor::apply_damage`, beside the Shield Ally check.
+
+### Decided
+
+- **Block only** (the user, 2026-12-05): a shield's armor no longer counts
+  toward the armor total. When the block fails, the hit takes the normal
+  armor reduction from everything else worn.
+- **A toggle in the Combat System menu** (the user, 2026-12-05): "Shield
+  blocking:" beside Battle orders, Enemy tactics, Positional damage and
+  Friendly fire in `Friend_combat_options` (friendbattle.cc), saved as
+  `config/friend/combat/shield_blocking`. The host sets it, like the
+  others. Off: shields are plain armor again, as in the original game,
+  for anyone who doesn't want to play with it.
+- **"*block*" over the blocker** (the user, 2026-12-05), like the other
+  combat emotes ("*stunned*", "*asleep*", "*flanked*"): drawn over the
+  figure and passed to guests (`Friend_mode_note_speech`), as
+  `Friend_battle_announce_strike` does. Plus the metal clang.
+- **Enemies block too** (the user, 2026-12-05): anyone with a shield
+  readied.
+- As built: buckler 15%, wooden 20%, curved heater and spiked 25%, kite
+  30%, magic 35%, plus combat minus the attacker's combat, plus
+  (Dexterity - 15) / 2; kept to 5-50%. Front and sides only; normal damage
+  only (weapons, arrows, bolts). A block lets a quarter through, after the
+  rest of the armor.
+- **No raised shield on a block** (the user, 2026-12-05): a timed pose on
+  the shield art is more than it needs. Decided against for now; the idea
+  stays here in case it comes back.
+
+### Still open
+
+- Tuning the block chances and the quarter let through, from play.
+- The stats display still adds the shield to the armor shown.
