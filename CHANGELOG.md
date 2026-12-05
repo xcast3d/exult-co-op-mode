@@ -47,6 +47,19 @@ both in `--version` and the version files saved with each game.
   a shield in the weapon hand left you fighting bare-handed. Dropped on the
   wrong hand, the item goes to the right one if it is free. Torches and
   other held things still go in either hand.
+- Readying with the Target System swaps out what is held: a torch or
+  shield replaces what the off hand holds, a weapon replaces the one in
+  hand (two-handed too), and a two-handed weapon puts away both. Things
+  for the hands no longer end up on the belt or back.
+- Wands not in hand offer Ready first, and firing once readied. The fire
+  and lightning wands and the firedoom staff show their charges in the
+  Target System ("lightning wand (12 charges)", "no charges"); with none
+  left, combat switches to another weapon, as before.
+
+### Fixed
+
+- A window (such as a paperdoll's backpack) lying over the minimap's
+  Follow/Hold button now gets the click, instead of the button.
 
 ## 0.8.13, 2026-12-02 (build 330)
 

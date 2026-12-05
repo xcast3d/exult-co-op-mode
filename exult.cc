@@ -1501,8 +1501,8 @@ static void Friend_mode_spawn_test_kit() {
 	// Magic gear, for the light it gives (2026-11-29).
 	Game_object_shared magic;
 	if (Friend_test_kit_place(802, 0, 8, 8, &magic)) {
-		Friend_test_kit_fill(magic, 630, 0, 1);    // Fire wand.
-		Friend_test_kit_fill(magic, 629, 0, 1);    // Lightning wand.
+		Friend_test_kit_fill(magic, 630, 0, 1, 20);    // Fire wand, 20 charges.
+		Friend_test_kit_fill(magic, 629, 0, 1, 20);    // Lightning wand, 20 charges.
 		Friend_test_kit_fill(magic, 588, 0, 1);    // Swamp boots.
 		Friend_test_kit_fill(magic, 686, 0, 1);    // Magic leggings.
 		Friend_test_kit_fill(magic, 666, 0, 1);    // Magic armor.
@@ -4547,12 +4547,36 @@ static bool Friend_thing_group_on(Friend_thing_group group) {
 
 // "10 gold coins", "sword": a thing's name for the notices (Exult's names
 // already carry the quantity).
+// A wand's charges (2026-12-05): the fire and lightning wands and the
+// firedoom staff spend one a shot, kept in the quality; at none, combat
+// swaps in another weapon.  -1 for anything without charges.
+static int Friend_charges(const Game_object* obj) {
+	const Shape_info&  info = obj->get_info();
+	const Weapon_info* winf = info.get_weapon_info();
+	return winf && winf->uses_charges() && info.has_quality() ? obj->get_quality() : -1;
+}
+
+// A charged thing not in hand: Ready comes before its use (2026-12-05: a
+// wand's first action was to fire it, and Ready was second).
+static bool Friend_ready_first(Actor* own, const Game_object* obj) {
+	return own && Friend_charges(obj) >= 0 && own->find_readied(const_cast<Game_object*>(obj)) < 0;
+}
+
 static std::string Friend_thing_name(Game_object* obj) {
 	if (GAME_BG && obj->get_shapenum() == 932 && obj->get_framenum() >= 2) {
 		return "stone";    // Black Gate calls every frame of 932 a tree.
 	}
-	const std::string name = obj->get_name();
-	return name.empty() ? std::string("something") : name;
+	std::string name = obj->get_name();
+	if (name.empty()) {
+		name = "something";
+	}
+	const int charges = Friend_charges(obj);
+	if (charges == 0) {
+		name += " (no charges)";
+	} else if (charges > 0) {
+		name += " (" + std::to_string(charges) + (charges == 1 ? " charge)" : " charges)");
+	}
+	return name;
 }
 
 // Space asks twice for a theft or a drop: the second Space must be on the
@@ -5796,6 +5820,10 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	// gives it to someone in the party.
 	Actor* member = Friend_window_member(own, obj, window != nullptr);
 	if (member) {
+		if (plain && Friend_ready_first(member, obj)) {
+			Friend_mode_equip(member, obj, window);
+			return true;
+		}
 		if (plain && Friend_window_use(member, obj)) {
 			gwin->double_clicked_object(obj, true);    // The abacus, food, the wand's crosshair...
 			return true;
@@ -5827,7 +5855,9 @@ static bool Friend_mode_space(bool shift, bool alt) {
 		if (plain && Friend_tool_for(obj) && Friend_mode_use_tool_on(obj)) {
 			return true;    // Cloth: cut with the shears (2026-11-08).
 		}
-		if (plain && (obj->as_container() || obj->usecode_exists())) {
+		if (plain && Friend_ready_first(own, obj)) {
+			Friend_mode_equip(own, obj, window);
+		} else if (plain && (obj->as_container() || obj->usecode_exists())) {
 			gwin->double_clicked_object(obj, true);
 		} else if (plain && Friend_is_wearable(own, obj)) {
 			Friend_mode_equip(own, obj, window);
@@ -6039,6 +6069,9 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 		if (Friend_is_readable(obj)) {
 			return two(Friend_read_word(obj), give, away);
 		}
+		if (Friend_ready_first(member, obj)) {
+			return two("Ready", give, away);
+		}
 		if (Friend_window_use(member, obj)) {
 			return two(Friend_use_word(obj), give, away);
 		}
@@ -6060,6 +6093,9 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 		}
 		if (GAME_BG && obj->get_shapenum() == 863 && obj->get_framenum() == 0) {
 			return two("Pour Flour", "Drop", drop);
+		}
+		if (Friend_ready_first(own, obj)) {
+			return two("Ready", "Drop", drop);
 		}
 		if (obj->as_container() || obj->usecode_exists()) {
 			return two(obj->as_container() ? "Open" : Friend_use_word(obj), "Drop", drop);
@@ -12141,11 +12177,17 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 	} else if (mine ? obj->usecode_exists() : Friend_window_use(member, obj)) {
 		acts.push_back({Friend_use_word(obj), use});
 		// Something worn with a use of its own (a torch: Light) is readied
-		// too (2026-11-25: torches had no Ready).
+		// too (2026-11-25: torches had no Ready); a wand not in hand, first.
 		if (Friend_is_wearable(wearer, obj) || Friend_is_hand_light(obj)) {
-			acts.push_back({wearer->find_readied(obj) >= 0 ? "Put away" : "Ready", [thing, wearer, window]() {
-								Friend_mode_equip(wearer, thing.get(), window());
-							}});
+			const Friend_menu_choice ready{wearer->find_readied(obj) >= 0 ? "Put away" : "Ready",
+					[thing, wearer, window]() {
+						Friend_mode_equip(wearer, thing.get(), window());
+					}};
+			if (Friend_ready_first(wearer, obj)) {
+				acts.insert(acts.begin() + static_cast<long>(acts.size()) - 1, ready);
+			} else {
+				acts.push_back(ready);
+			}
 		}
 	} else if (Friend_is_wearable(wearer, obj)) {
 		acts.push_back({wearer->find_readied(obj) >= 0 ? "Put away" : "Ready", [thing, wearer, window]() {
