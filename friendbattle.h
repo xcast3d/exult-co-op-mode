@@ -47,6 +47,12 @@ bool Friend_shield_blocks_instead(const Actor* wearer, const Game_object* obj);
 // 'attacker'.  True: blocked ("*block*" over the defender, a metal clang).
 bool Friend_shield_block(Actor* defender, Game_object* attacker, int type);
 
+// The hand rule (2026-12-05): the only hand 'obj' may be readied in, lhand
+// (the weapon hand) for weapons, rhand (the off hand) for shields; -1 for
+// either (torches, spellbooks, the rest).  An off-hand weapon or a weapon-
+// hand shield was never drawn and did nothing.
+int Friend_hand_only(const Game_object* obj);
+
 void Friend_battle_load_settings();
 void Friend_battle_save_settings();
 void Friend_combat_options();    // Show the options page.

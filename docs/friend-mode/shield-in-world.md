@@ -638,3 +638,23 @@ Built 2026-12-05 (`Friend_shield_block` in friendbattle.cc, the hook in
 
 - Tuning the block chances and the quarter let through, from play.
 - The stats display still adds the shield to the armor shown.
+
+## The hand rule (2026-12-05)
+
+Exult, like U7, lets either hand take anything. But only the weapon hand
+(`lhand`) is a weapon in a fight (`Actor::get_weapon`) and drawn
+(`figure_weapon_pos`), and only the off hand (`rhand`) shows a carried
+shield or blocks. A sword in the off hand was invisible and useless; a
+shield in the weapon hand was invisible, meant fighting bare-handed, and
+still added its armor while blocking was on.
+
+The rule (`Friend_hand_only` in friendbattle.cc, checked in
+`Actor::fits_in_spot`): weapons only in the weapon hand, shields only in
+the off hand. Dropped on the wrong hand, the item goes where readying puts
+it (`find_best_spot`): the right hand if free, else another slot that fits
+or the pack. Lights (torches, lit or not, though BG's data calls them
+weapons) and anything else held go in either hand. Shields: the six by
+shape (the spiked one is a weapon too), or armor in a hand that is no
+weapon; the main gauche (a weapon with 1 armor) stays a weapon. Usecode
+that forces a spot is not affected. Items already in the wrong hand stay
+until moved. Not behind a menu toggle.

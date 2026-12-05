@@ -42,6 +42,8 @@
 #include "controller.h"
 #include "effects.h"
 #include "exult.h"
+#include "game.h"
+#include "armorinf.h"
 #include "friendclass.h"
 #include "gamewin.h"
 #include "monsters.h"
@@ -844,6 +846,26 @@ const Game_object* Readied_shield(const Actor* wearer) {
 }
 
 }    // namespace
+
+int Friend_hand_only(const Game_object* obj) {
+	if (!obj) {
+		return -1;
+	}
+	const Shape_info&  info  = obj->get_info();
+	const Armor_info*  armor = info.get_armor_info();
+	const bool         weapon = info.get_weapon_info() != nullptr;
+	// Shields: ours by shape (the spiked one is a weapon too), or armor in
+	// a hand that is no weapon.  The main gauche (a weapon with 1 armor)
+	// stays a weapon.
+	if (Shield_block_base(obj->get_shapenum()) > 0 || (!weapon && armor && armor->get_prot() > 0)) {
+		return rhand;
+	}
+	// Lights work in either hand (torches are weapons in BG's data).
+	if (info.is_light_source() || (GAME_BG && (obj->get_shapenum() == 595 || obj->get_shapenum() == 701))) {
+		return -1;
+	}
+	return weapon ? lhand : -1;
+}
 
 bool Friend_shield_blocks_instead(const Actor* wearer, const Game_object* obj) {
 	return Friend_shield_blocking && obj && obj == Readied_shield(wearer);

@@ -1810,7 +1810,10 @@ bool Actor::fits_in_spot(Game_object* obj, int spot) {
 	}
 	// If in left or right hand allow it
 	else if (spot == lhand || spot == rhand) {
-		return true;
+		// Friend Mode's hand rule: weapons in the weapon hand, shields in
+		// the off hand; readying finds the other hand (find_best_spot).
+		const int only = Friend_hand_only(obj);
+		return only < 0 || only == spot;
 	}
 	// Special Checks for Belt
 	else if (spot == belt) {
