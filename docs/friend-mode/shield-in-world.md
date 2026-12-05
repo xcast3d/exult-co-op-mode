@@ -2,6 +2,12 @@
 
 A readied shield shows on the paperdoll, but not on the person walking
 around. This is research for showing it, and the new art it would need.
+
+**2026-12-05: in all builds.** Party members' readied shields are drawn
+unless Game Display's "Show shields:" is off (`config/gameplay/show_shields`,
+each player's own). `QOTC_TEST_SHIELD=<shield shape>` (test builds) still
+shows a shield on anyone with the off hand free. The notes below about the
+test-build switch are history.
 A prototype with a stand-in picture is below (2026-11-30); from the co-op feedback of 2026-11-29 (item 8 in
 `feedback-2026-11-29.md`). A feature for later, after the fixes.
 

@@ -19,8 +19,12 @@
 #ifndef FRIENDSHIELD_H
 #define FRIENDSHIELD_H
 
-// See docs/friend-mode/shield-in-world.md.  A prototype (2026-11-30): test
-// builds only, with QOTC_TEST_SHIELD=1; otherwise nothing is drawn.
+// See docs/friend-mode/shield-in-world.md.  Party members' readied shields
+// (2026-11-30); in all builds since 2026-12-05.  Test builds: QOTC_TEST_SHIELD=
+// <shield shape> shows that shield on anyone with the off hand free.
+
+// Game Display's "Show shields" (config/gameplay/show_shields, on by default).
+extern bool Friend_show_shields;
 
 class Actor;
 class Shape_frame;

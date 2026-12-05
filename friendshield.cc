@@ -30,23 +30,22 @@
 
 #include "friendshield.h"
 
-#ifdef FRIEND_TEST_KEYS
-#	include "actors.h"
-#	include "gamewin.h"
-#	include "ibuf8.h"
-#	include "ready.h"
-#	include "shapeid.h"
-#	include "shapeinf.h"
-#	include "vgafile.h"
+#include "actors.h"
+#include "gamewin.h"
+#include "ibuf8.h"
+#include "ready.h"
+#include "shapeid.h"
+#include "shapeinf.h"
+#include "vgafile.h"
 
-#	include <cmath>
-#	include <cstdlib>
-#	include <map>
-#	include <memory>
-#	include <tuple>
-#endif
+#include <cmath>
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <tuple>
 
-#ifdef FRIEND_TEST_KEYS
+bool Friend_show_shields = true;
+
 namespace {
 	// What to draw for each shield (2026-11-30).  Frames are of 'art'; a
 	// figure facing east or west uses optional independent side frames,
@@ -179,19 +178,22 @@ namespace {
 	constexpr int avatar_height = 24;
 
 	bool wanted() {
-		static const bool on = std::getenv("QOTC_TEST_SHIELD") != nullptr || std::getenv("QOTC_TEST_SHIELD_BOX") != nullptr;
-		return on;
+		return Friend_show_shields;
 	}
 
 	// QOTC_TEST_SHIELD=<shield shape> (543, 545, 572, 578, 609, 663): everyone in the
 	// party with the shield hand free shows that one, to look at it without
 	// handing shields round.  Any other value: only readied shields.
 	int forced_shield() {
+#ifdef FRIEND_TEST_KEYS
 		static const int shape = [] {
 			const char* v = std::getenv("QOTC_TEST_SHIELD");
 			return v ? std::atoi(v) : 0;
 		}();
 		return shape;
+#else
+		return 0;
+#endif
 	}
 
 	// A frame resized by 'along' percent along the slant (top left to
@@ -249,10 +251,8 @@ namespace {
 		return slot.get();
 	}
 }    // namespace
-#endif
 
 bool Carried_shield_find(Actor* actor, Carried_shield& out) {
-#ifdef FRIEND_TEST_KEYS
 	if (!wanted() || !actor) {
 		return false;
 	}
@@ -359,9 +359,4 @@ bool Carried_shield_find(Actor* actor, Carried_shield& out) {
 	// All four prototype off-hand anchors are on the far side of the body.
 	out.behind = true;
 	return true;
-#else
-	(void)actor;
-	(void)out;
-	return false;
-#endif
 }
