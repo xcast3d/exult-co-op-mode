@@ -5,6 +5,52 @@ Take an item off this list once it's on the site.
 
 ## To add
 
+### 0.9.0 (not released yet; pushed 2026-12-05, e63e610fe)
+
+The release candidate stage on the way to 1.0 (CHANGELOG.md, "Versions").
+At release: 0.9.0 on the home page and the guide's "Written for version",
+and changelog.html (`node scripts/changelog.mjs`).
+
+Written on the site 2026-12-05, not committed there yet: in the Combat
+chapter "Shields that block" and "Shields you can see" with both
+screenshots (`qotc-shield-block.avif`, `qotc-party-shields.avif`); in the
+guide a Shield blocking row and section under Combat System, and Show
+shields, the hand rule, readying swaps and wands under Everyday changes.
+Still to do at release: the version lines and changelog.html.
+
+The plan it was written from:
+1. **Shields you can see**: the party's readied shields are drawn on their
+   arms, standing, walking and fighting, each of the six shields with its
+   own picture. Game Display's "Show shields" turns them off. A card, and
+   the screenshot of the party with shields.
+2. **Shield blocking**: a shield blocks a weapon or arrow from the front
+   or side, taking the hit down to a quarter, with `*block*` over the
+   blocker. Better shields and better fighters block more often; enemies
+   with shields block too. The shield's armor stops counting while it's
+   on. The host's "Shield blocking" in the Combat System menu turns it
+   off (shields are plain armor again, as in U7). In the Combat chapter
+   and the guide's Combat System section, with the `*block*` screenshot.
+3. **The hand rule**: weapons only in the weapon hand, shields only in
+   the off hand (an off-hand sword was invisible and did nothing). One
+   line where the guide talks about equipment.
+4. **Readying with the Target System swaps**: a torch or shield replaces
+   what the off hand holds, a two-handed weapon puts away both. One line
+   in the Target System part.
+5. **Wands**: Ready comes first until it's in hand; their charges show in
+   the Target System ("lightning wand (12 charges)", "no charges"). One
+   line, or leave it to the changelog.
+Left to the changelog: the Follow/Hold button under a window.
+
+**Screenshots** (Ctrl+Alt+S in the game saves `exultNNN.png` with the
+saves, in `~/Library/Application Support/Exult/saves/blackgate`; on the
+site as AVIF in `public/images/`):
+- `qotc-shield-block.avif`: a fight, `*block*` over a party member with a
+  shield, the foe beside them. The emote shows for a couple of seconds,
+  and about one blow in four is blocked.
+- `qotc-party-shields.avif`: the party standing or walking together, with
+  different shields readied (Ctrl+F9's test kit bag has all six), in
+  daylight with Show shields on.
+
 ### 0.8.13 (released 2026-12-02, build 330)
 
 On the site so far (site e7fc9a8): the version note and the changelog page.
