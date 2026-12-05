@@ -3310,6 +3310,15 @@ static bool Friend_is_wand(const Game_object* obj) {
 
 static bool Friend_is_wearable(Actor* own, Game_object* obj);
 static bool Friend_is_hand_light(const Game_object* obj);
+
+// An open window (a paperdoll, a pack) covers this point, in render
+// coordinates: the minimap's button under it takes no clicks (2026-12-05).
+static bool Friend_gump_over_screen(float sx, float sy) {
+	int x;
+	int y;
+	gwin->get_win()->screen_to_game(sx, sy, gwin->get_fastmouse(), x, y);
+	return gwin->get_gump_man()->find_gump(x, y, false) != nullptr;
+}
 static void Friend_mode_give(Game_object* obj);
 
 // An action on the pick: the item menu's entries, and in the party's packs
@@ -4865,23 +4874,35 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 	}
 	int spot = Friend_free_spot(own, obj);
 	std::vector<Game_object_shared> swapped;    // Taken off to make room.
-	if (Friend_is_hand_light(obj)) {
-		// A light gives light only in a hand (2026-11-25: with a weapon
-		// held, a torch went on the belt and the world stayed dark).  The
-		// free hand, the off hand first; with both full, what the off hand
-		// holds goes to the pack (the weapon's hand, if it is two-handed).
-		spot = own->fits_in_spot(obj, rhand) ? rhand : own->fits_in_spot(obj, lhand) ? lhand : -1;
-		if (spot < 0) {
-			const int    hand = own->get_readied(rhand) ? rhand : lhand;
-			Game_object*             worn = own->get_readied(hand);
-			const Game_object_shared keep = worn ? worn->shared_from_this() : nullptr;
-			if (worn && pack != own && gwin->move_object(worn, gwin->get_gump_man()->find_gump(worn), pack)) {
-				swapped.push_back(keep);
-				spot = own->fits_in_spot(obj, rhand) ? rhand : own->fits_in_spot(obj, lhand) ? lhand : -1;
-			} else {
-				Friend_mode_target_notice("No room");
-			}
+	// Things for the hands go in their hand, swapping out what is there
+	// (2026-12-05), never on the belt or back: a light (2026-11-25: it gives
+	// light only in a hand) or a shield in the off hand, a weapon in the
+	// weapon hand, a two-handed weapon in both.  A two-handed weapon held
+	// goes too when the off hand is wanted.
+	const bool two_handed = obj->get_info().get_ready_type() == both_hands;
+	const int  hand       = Friend_is_hand_light(obj) ? rhand : two_handed ? lhand : Friend_hand_only(obj);
+	if (hand >= 0) {
+		std::vector<int> clear{hand};
+		if (two_handed) {
+			clear.push_back(rhand);
+		} else if (hand == rhand && own->is_two_handed()) {
+			clear.push_back(lhand);
 		}
+		bool room = true;
+		for (const int each : clear) {
+			Game_object* worn = own->get_readied(each);
+			if (!worn || worn == obj) {
+				continue;
+			}
+			const Game_object_shared keep = worn->shared_from_this();
+			if (pack == own || !gwin->move_object(worn, gwin->get_gump_man()->find_gump(worn), pack)) {
+				Friend_mode_target_notice("No room");
+				room = false;
+				break;
+			}
+			swapped.push_back(keep);
+		}
+		spot = room && own->fits_in_spot(obj, hand) ? hand : -1;
 	} else if (spot < 0) {
 		int prefered;
 		int alt1;
@@ -15894,7 +15915,8 @@ static void Handle_event(SDL_Event& event) {
 		if (g_shortcutBar && g_shortcutBar->handle_event(&event)) {
 			break;
 		}
-		if (event.button.button == 1 && Friend_map_button_at(event.button.x, event.button.y)) {
+		if (event.button.button == 1 && Friend_map_button_at(event.button.x, event.button.y)
+			&& !Friend_gump_over_screen(event.button.x, event.button.y)) {
 			friend_button_pressed = true;    // Its button-up does nothing else.
 			if (Friend_orders_available()) {
 				friend_orders_clicked = true;    // Opens on the button-up.
@@ -16162,7 +16184,8 @@ static void Handle_event(SDL_Event& event) {
 		gwin->get_win()->screen_to_game(event.motion.x, event.motion.y, gwin->get_fastmouse(), mx, my);
 		{    // Over the hold button: say what it does, once each time.
 			static bool over = false;
-			const bool  now  = Friend_map_button_at(event.motion.x, event.motion.y);
+			const bool  now  = Friend_map_button_at(event.motion.x, event.motion.y)
+							 && !Friend_gump_over_screen(event.motion.x, event.motion.y);
 			if (now && !over) {
 				Friend_mode_hold_button_hint();
 			}
