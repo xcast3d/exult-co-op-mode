@@ -1,6 +1,6 @@
 # Localization
 
-Status (2026-12-06): **planned, not started**. A Polish fan translator
+Status (2026-12-06): **started** on `feature/localization`; step 1 (the English-name matches) built and tested. A Polish fan translator
 asked on Reddit whether QotC's own text can be translated. We said we'll
 move it into Exult's `exultmsg.txt` system. They're on Linux and will test
 once there's a build there (see [Linux support](linux-support.md)).
@@ -45,6 +45,24 @@ few more.
   `original`) instead of typing `{`. Their call. Only 2-byte UTF-8 is
   mapped, which covers all the Polish letters. The map is one for all
   fonts, which is why they'd want the same slot in every font.
+- **The Language setting** (Game Display; `config/gameplay/language`,
+  `Game::get_game_message_language`): English, French, German or Spanish.
+  - It picks Exult's message file. It doesn't translate the game: dialogue,
+    books and item names come from the game files, so only Origin's
+    French, German or Spanish editions are in those languages.
+  - Exult detects those editions by their game code and picks the
+    language by itself; the setting overrides that.
+  - The copies are partial, and missing lines fall back to English.
+    German has about 730 lines, including menu labels. Spanish has about
+    140, only NPC lines like "Thief!!" and the intro and ending text, so
+    switching to Spanish shows almost no change (seen 2026-12-06).
+  - Once QotC's text is in exultmsg.txt it follows this setting too: our
+    block in `exultmsg_de.txt` would give German players German menus.
+- **The title menu:** the game's own entries (View Introduction, Start
+  New Game, Journey Onward, View Credits, Return to Menu) are pictures in
+  MAINSHP.FLX, which a translation replaces. Exult's game picker (Black
+  Gate or Serpent Isle) is exultmsg.txt text. Our co-op entries are
+  English in the code (below).
 - **autonotes.txt:** `<PATCH>/autonotes.txt` replaces the journal notes
   (`gumps/Notebook_gump.cc`). Ours is the one to translate
   (`data/bg/autonotes.txt`): QotC rewrote about 250 quest steps and 85
@@ -93,6 +111,25 @@ area:
 - **Class skills:** "Needs a lute", "… is out of range (N tiles)",
   "Can't use … on …", built by gluing pieces together.
 - **Chat** commands and their help ("Try /w name text, /wave…").
+- **Co-op:**
+  - the title menu's entries (`game.cc`): CO-OP MODE (and "CO-OP MODE:
+    HOSTING"), HOST GAME, JOIN GAME, "HOST: DESKTOP APP ONLY", TYPE: LOBBY
+    CODE / IP ADDRESS, PASSWORD: SET / NONE, JOURNEY ONWARD, BACK, and
+    "Connect to Host";
+  - the Join and Host screens: Your Name, Code/IP (Code in the browser),
+    Password, Co-Op Password;
+  - the notices: Open to Code …, Open on port …, Joined …, Removed …,
+    Closed to new players, Co-Op Mode is off, Watching, That companion is
+    taken, No other companion is free, Could not take control; spectating,
+    The host loaded a saved game, The party follows / holds;
+  - the guest's "Following the Avatar" bar, the Follow/Hold button, the
+    player list, and the "Co-Op Autosave" save name;
+  - refusals a guest sees: "The Avatar must do this", "Not yours".
+
+  The title menu's entries are drawn in Exult's own menu fonts
+  (CREDITS_FONT and HOT_FONT from fonts_original.vga), not the game's.
+  Polish letters there need that font patched as well
+  (`<PATCH>/fonts_original.vga`).
 - **Names QotC sets itself:** the keyring (`Set_item_name(1100,
   "keyring")` in `game.cc` and "Keyring"/"keyring" in the shops), and
   "stone" for shape 932's rock frames (`Friend_thing_name`).
@@ -172,6 +209,18 @@ worktree (`./configure --with-optimization=normal`).
 1. **The English matches** (above): keyring shops by shape, lighting by
    shape lists, chat and name fields taking UTF-8 through the font map.
    Testable with today's English.
+
+   Built 2026-12-06. Tested with a "renamed" setup in
+   `.friend-mode-local/`:
+   - `loc-renamed.cfg` points at a copy of static (`loc-static/`) whose
+     USECODE has "lockpick" changed to "wytrycha" (same length, so
+     nothing moves), and a patch folder (`loc-renamed-patch/textmsg.txt`;
+     the name has no s) that renames about fifteen items, the keyring
+     (1100) among them.
+   - Result: the shops listed "wytrycha" and the keyring under its new
+     name, wands and the magic shield showed their new names, and windows,
+     moongates and magic items still lit as before.
+   - `loc-plain.cfg` is the same build with the normal files.
 2. **The header and the first group:** `qotcmsg.h` and the Game Display /
    Combat System labels. This works the method out on something small.
    Check the patch folder override with a test `exultmsg.txt`.

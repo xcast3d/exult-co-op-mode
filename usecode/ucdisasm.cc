@@ -25,6 +25,7 @@
 
 #include "game.h"
 #include "ignore_unused_variable_warning.h"
+#include "items.h"
 #include "span.h"
 #include "stackframe.h"
 #include "ucfunction.h"
@@ -398,32 +399,34 @@ void Usecode_internal::friend_shops_sell_keyrings() {
 				lists.push_back(std::move(list));
 			}
 		}
-		// Each shop's lists: from the names (with a lockpick in them) on,
-		// while the lists are as long.
-		std::vector<std::vector<List>> shops;
-		auto sells_lockpicks = [&](const List& list) {
-			if (!list.text) {
+		// Each shop's lists: from its names on, while the lists are as long.
+		// The names are the list just before the shapes (numbers with the
+		// lockpick, 627, ending in 0): matched by shape, not by name, so a
+		// translated game sells keyrings too (2026-12-06).
+		auto is_shapes = [&](size_t m) {
+			const List& list = lists[m];
+			if (list.text || Friend_read2(code + ins[list.items.back()].pc + 1) != 0) {
 				return false;
 			}
 			for (const int item : list.items) {
-				std::string name = string_at(Friend_read2(code + ins[item].pc + 1));
-				for (char& c : name) {
-					c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-				}
-				if (name.rfind("lockpick", 0) == 0) {
+				if (Friend_read2(code + ins[item].pc + 1) == 627) {
 					return true;
 				}
 			}
 			return false;
 		};
+		auto is_names = [&](size_t m) {
+			return lists[m].text && m + 1 < lists.size() && lists[m + 1].items.size() == lists[m].items.size()
+				   && is_shapes(m + 1);
+		};
+		std::vector<std::vector<List>> shops;
 		for (size_t l = 0; l < lists.size(); ++l) {
-			if (!sells_lockpicks(lists[l])) {
+			if (!is_names(l)) {
 				continue;
 			}
 			// Up to the next shop's names (Budo has two price lists).
 			std::vector<List> shop{lists[l]};
-			for (size_t m = l + 1; m < lists.size() && lists[m].items.size() == lists[l].items.size()
-								   && !sells_lockpicks(lists[m]);
+			for (size_t m = l + 1; m < lists.size() && lists[m].items.size() == lists[l].items.size() && !is_names(m);
 				 ++m) {
 				shop.push_back(lists[m]);
 			}
@@ -482,11 +485,16 @@ void Usecode_internal::friend_shops_sell_keyrings() {
 				ok = false;
 				break;
 			}
-			// "Lockpick" or "lockpick": the keyring's name likewise.
+			// The keyring's name from the game's text (item 1100, so a
+			// translation can name it), capitalized like the entry copied.
 			const std::string model_name = string_at(Friend_read2(code + ins[shop[0].items[model]].pc + 1));
-			const char*       keyring    = !model_name.empty() && std::isupper(static_cast<unsigned char>(model_name[0]))
-												   ? "Keyring"
+			std::string       keyring    = friend_keyring_shape < get_num_item_names() && get_item_name(friend_keyring_shape)
+												   && *get_item_name(friend_keyring_shape)
+												   ? get_item_name(friend_keyring_shape)
 												   : "keyring";
+			if (!model_name.empty() && std::isupper(static_cast<unsigned char>(model_name[0]))) {
+				keyring[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(keyring[0])));
+			}
 			const int name_offset = data_len + static_cast<int>(names.size());
 			names += keyring;
 			names += '\0';

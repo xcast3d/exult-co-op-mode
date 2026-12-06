@@ -583,6 +583,24 @@ static std::vector<Friend_emote_pose> friend_emote_poses;    // Quick gestures t
 
 static void Friend_mode_show_chat(Actor* speaker, const std::string& sender, const std::string& text);
 
+// Typed text for chat and the player name: letters a keyboard sends as UTF-8
+// (ł, é) go through the font map (font_map.txt, a translation's patch copy
+// too) to what the font draws them as, so a translation that keeps its
+// letters in ASCII slots gets them typed.  What's left must be printable
+// ASCII, as the network takes no other (2026-12-06).
+static void Friend_typed_text(std::string& into, const char* typed, std::size_t limit) {
+	std::string text = typed;
+	translate_usecode_text(text);
+	for (const char ch : text) {
+		if (into.size() >= limit) {
+			break;
+		}
+		if (static_cast<unsigned char>(ch) >= 32 && static_cast<unsigned char>(ch) < 127) {
+			into.push_back(ch);
+		}
+	}
+}
+
 // Pose 'actor' for an emote; a quick gesture ends by itself.
 static void Friend_mode_pose(Actor* actor, const Friend_emote& emote) {
 	const int frame = actor->get_dir_framenum(emote.frame);
@@ -10717,9 +10735,13 @@ bool Friend_mode_collect_connection_details() {
 			Controller_screen_event(event, true);    // Controller support: the pad as keys.
 			if (event.type == SDL_EVENT_TEXT_INPUT) {
 				const std::size_t limit = active == 0 ? 20 : (active == 1 ? 128 : 32);
-				for (const char* ch = event.text.text; *ch && values[active].size() < limit; ++ch) {
-					if (static_cast<unsigned char>(*ch) >= 32 && static_cast<unsigned char>(*ch) < 127) {
-						values[active].push_back(*ch);
+				if (active == 0) {    // The name; the code and password stay as typed.
+					Friend_typed_text(values[active], event.text.text, limit);
+				} else {
+					for (const char* ch = event.text.text; *ch && values[active].size() < limit; ++ch) {
+						if (static_cast<unsigned char>(*ch) >= 32 && static_cast<unsigned char>(*ch) < 127) {
+							values[active].push_back(*ch);
+						}
 					}
 				}
 			} else if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -15553,11 +15575,7 @@ static bool Friend_mode_chat_event(SDL_Event& event) {
 				if (repeat_slash) {
 					return true;
 				}
-				for (const char* ch = event.text.text; *ch && friend_chat_text.size() < 80; ++ch) {
-					if (static_cast<unsigned char>(*ch) >= 32 && static_cast<unsigned char>(*ch) < 127) {
-						friend_chat_text.push_back(*ch);
-					}
-				}
+				Friend_typed_text(friend_chat_text, event.text.text, 80);
 				gwin->set_all_dirty();
 				return true;
 			}

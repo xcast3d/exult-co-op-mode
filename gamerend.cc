@@ -36,6 +36,7 @@
 #include "effects.h"
 #include "font.h"
 #include "gameclk.h"
+#include "game.h"
 #include "gamemap.h"
 #include "gamewin.h"
 #include "items.h"
@@ -620,9 +621,18 @@ namespace Relight {
 
 		std::vector<Lamp> lamps;
 
-		// Moongates are light, not solid: no shadow, no occlusion.
-		bool is_moongate(int shnum) {
-			static std::vector<signed char> known;
+		// Which shapes are moongates, magic or windows: fixed lists for Black
+		// Gate and Serpent Isle, worked out once from the English item names
+		// (2026-12-06), so a translated TEXT.FLX finds the same ones.  Other
+		// games (mods) still go by English name, the old way.
+		struct Shape_kind {
+			std::vector<int>         bg;
+			std::vector<int>         si;
+			std::vector<const char*> words;        // The fallback: any of these.
+			std::vector<const char*> not_words;    // ...and none of these.
+		};
+
+		static bool shape_is(const Shape_kind& kind, std::vector<signed char>& known, int shnum) {
 			if (shnum < 0) {
 				return false;
 			}
@@ -630,16 +640,38 @@ namespace Relight {
 				known.resize(shnum + 1, -1);
 			}
 			if (known[shnum] < 0) {
-				std::string name;
-				if (shnum < get_num_item_names() && get_item_name(shnum)) {
-					name = get_item_name(shnum);
+				if (GAME_BG || GAME_SI) {
+					const std::vector<int>& list = GAME_BG ? kind.bg : kind.si;
+					known[shnum] = std::binary_search(list.begin(), list.end(), shnum);
+				} else {
+					std::string name;
+					if (shnum < get_num_item_names() && get_item_name(shnum)) {
+						name = get_item_name(shnum);
+					}
+					for (auto& c : name) {
+						c = char(std::tolower(static_cast<unsigned char>(c)));
+					}
+					known[shnum] = 0;
+					for (const char* w : kind.words) {
+						if (name.find(w) != std::string::npos) {
+							known[shnum] = 1;
+						}
+					}
+					for (const char* w : kind.not_words) {
+						if (name.find(w) != std::string::npos) {
+							known[shnum] = 0;
+						}
+					}
 				}
-				for (auto& c : name) {
-					c = char(std::tolower(static_cast<unsigned char>(c)));
-				}
-				known[shnum] = name.find("moongate") != std::string::npos;
 			}
 			return known[shnum] > 0;
+		}
+
+		// Moongates are light, not solid: no shadow, no occlusion.
+		bool is_moongate(int shnum) {
+			static const Shape_kind kind{{157, 776, 777, 779}, {864}, {"moongate"}, {}};
+			static std::vector<signed char> known;
+			return shape_is(kind, known, shnum);
 		}
 
 		// A round glow centred on an object's picture, like a small torch.
@@ -657,62 +689,28 @@ namespace Relight {
 			l.radial = true;
 		}
 
-		// Moongates and magic things glow blue; found by name like windows.
+		// Moongates and magic things glow blue: the magic items, rings,
+		// wands, crystals, glimmer, energy fields, the firedoom staff and the
+		// swamp boots (the magic boots); not spells like "dispel magic".
 		bool is_magic(int shnum) {
+			static const Shape_kind kind{
+					{157, 296, 297, 298, 383, 417, 547, 550, 552, 553, 556, 566, 588, 606, 629, 630,
+					 663, 666, 686, 729, 746, 759, 768, 771, 776, 777, 779, 785, 792, 835, 843},
+					{363, 383, 417, 452, 467, 474, 476, 505, 506, 547, 552, 553, 556, 566, 606, 614,
+					 629, 630, 663, 666, 686, 715, 727, 768, 771, 779, 792, 835, 864, 934, 968, 988},
+					{"magic", "moongate", "orb of the moons", "crystal", "energy field", "wand", "glimmer",
+					 "swamp boots", "ring of ", "ethereal ring", "firedoom"},
+					{"dispel", "unlock"}};
 			static std::vector<signed char> known;
-			if (shnum < 0) {
-				return false;
-			}
-			if (size_t(shnum) >= known.size()) {
-				known.resize(shnum + 1, -1);
-			}
-			if (known[shnum] < 0) {
-				std::string name;
-				if (shnum < get_num_item_names() && get_item_name(shnum)) {
-					name = get_item_name(shnum);
-				}
-				for (auto& c : name) {
-					c = char(std::tolower(static_cast<unsigned char>(c)));
-				}
-				static const char* const words[]
-						= {"magic", "moongate", "orb of the moons", "crystal", "energy field", "wand", "glimmer",
-						   // 2026-11-29: magic without the word (the swamp boots
-						   // are the magic boots; the rings; the firedoom staff).
-						   "swamp boots", "ring of ", "ethereal ring", "firedoom"};
-				known[shnum] = 0;
-				for (const char* w : words) {
-					// Not spell names like "dispel magic" or "unlock magic".
-					if (name.find(w) != std::string::npos && name.find("dispel") == std::string::npos
-						&& name.find("unlock") == std::string::npos) {
-						known[shnum] = 1;
-					}
-				}
-			}
-			return known[shnum] > 0;
+			return shape_is(kind, known, shnum);
 		}
 
-		// Windows and open shutters let daylight in; found by name so it
-		// works for either game.
+		// Windows and open shutters let daylight in.
 		bool is_window(int shnum) {
+			static const Shape_kind kind{
+					{322, 372, 438, 508, 512, 732}, {290, 291, 438, 732}, {"window", "shutters"}, {"closed"}};
 			static std::vector<signed char> known;
-			if (shnum < 0) {
-				return false;
-			}
-			if (size_t(shnum) >= known.size()) {
-				known.resize(shnum + 1, -1);
-			}
-			if (known[shnum] < 0) {
-				std::string name;
-				if (shnum < get_num_item_names() && get_item_name(shnum)) {
-					name = get_item_name(shnum);
-				}
-				for (auto& c : name) {
-					c = char(std::tolower(static_cast<unsigned char>(c)));
-				}
-				known[shnum] = name.find("closed") == std::string::npos
-							   && (name.find("window") != std::string::npos || name.find("shutters") != std::string::npos);
-			}
-			return known[shnum] > 0;
+			return shape_is(kind, known, shnum);
 		}
 		std::vector<float>    glow;       // Lamp light to add on top (full colour).
 		std::vector<uint32>   glow_px;    // The same, coloured, for the window.
