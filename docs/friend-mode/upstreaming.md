@@ -25,6 +25,7 @@ Nothing is split yet.
 | **Smart placement and Sort** | Items go to the first free spot in a container window; Sort lays it out by kind | Made for the controller; on a branch, plain buttons. The kind list names Black Gate shapes |
 | **Enemy health bars** | Optional bars over hurt foes | |
 | **Corner minimap** | A small ground map with dots | Drop the co-op player dots |
+| **Journal notes** (decided 2026-12-06) | QotC's rewritten `data/bg/autonotes.txt`: about 250 quest steps and 85 people as real notes instead of flag names | Made after [localization](localization.md). Mostly a data file. Check whether short notes sharing a page (`gumps/Notebook_gump.cc`, `48c468f33`) belongs with it. Leave out the shared co-op journal (`c571794b0`) |
 
 Not to be split out:
 - **Space closes signs and books:** Space is the Target System's use key;
@@ -122,6 +123,7 @@ and then.
 | `standalone/smart-placement` | | | |
 | `standalone/minimap` | | | |
 | `standalone/combat` | | | |
+| `standalone/autonotes` | | | After localization |
 
 ### Old branches on GitHub
 

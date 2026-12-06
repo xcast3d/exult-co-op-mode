@@ -41,7 +41,8 @@ for Windows, the [Windows build plan](windows-build.md); for Linux and the
 Steam Deck, [Linux support](linux-support.md); for Android,
 [Android support](android-support.md); for the browser
 version, [playing in a web browser](web-browser.md); how builds update
-themselves, [updates](updates.md); putting out a release, [releasing](releasing.md).
+themselves, [updates](updates.md); putting out a release, [releasing](releasing.md);
+translations and QotC's own text, [localization](localization.md).
 For a repeatable two-player pass, use the [test checklist](test-checklist.md);
 In a test build (made with `CPPFLAGS=-DFRIEND_TEST_KEYS`; release builds
 have none of this since 2026-10-26), on the host, **Ctrl+F9** places a test
