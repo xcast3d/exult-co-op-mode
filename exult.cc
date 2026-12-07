@@ -483,11 +483,15 @@ static void Friend_mode_show_chat(Actor* speaker, const std::string& sender, con
 	if (text.empty()) {
 		return;
 	}
-	const std::string who  = sender.empty() ? std::string("Spectator") : sender;
-	std::string       line = who + ": " + text;
+	const std::string who   = sender.empty() ? std::string(Qotc_msg(qm::spectator)) : sender;
+	std::string       line  = Qotc_msg(qm::chat_says, {who, text});
+	std::string       shown = text;
+	// An emote comes as its command ("/wave"), never translated: each player
+	// shows it in their own language ("*waves*", "Marc waves.").
 	for (const Friend_emote& emote : friend_emotes) {
-		if (text == Qotc_msg(emote.text)) {    // An emote comes as its "*waves*".
-			line = Qotc_msg(emote.log, who);
+		if (text == emote.command) {
+			line  = Qotc_msg(emote.log, who);
+			shown = Qotc_msg(emote.text);
 		}
 	}
 	Friend_mode_log(line);
@@ -495,7 +499,7 @@ static void Friend_mode_show_chat(Actor* speaker, const std::string& sender, con
 	// sit on top of the conversation.  The log has it.
 	const bool in_dialogue = friend_host_dialogue_active || gwin->is_network_dialogue_paused();
 	if (speaker && !in_dialogue) {
-		gwin->get_effects()->add_chat_text(text.c_str(), speaker);
+		gwin->get_effects()->add_chat_text(shown.c_str(), speaker);
 	} else if (friend_chat_log_hidden) {
 		// Spectators have no body: with the log hidden, near the top.
 		Friend_mode_top_line(line);
@@ -615,9 +619,9 @@ static void Friend_mode_pose(Actor* actor, const Friend_emote& emote) {
 // Host: pose 'actor' for 'player' and tell everyone.
 static void Friend_mode_emote(Actor* actor, int player, const Friend_emote& emote) {
 	Friend_mode_pose(actor, emote);
-	Friend_mode_show_chat(actor, friend_session.player_name(player), Qotc_msg(emote.text));
+	Friend_mode_show_chat(actor, friend_session.player_name(player), emote.command);
 	if (friend_session.connected()) {
-		friend_session.send_chat(static_cast<uint32>(actor->get_npc_num()), player, Qotc_msg(emote.text));
+		friend_session.send_chat(static_cast<uint32>(actor->get_npc_num()), player, emote.command);
 	}
 }
 
@@ -681,10 +685,10 @@ static void Friend_mode_send_chat_line(const std::string& line) {
 		std::string message;
 		const int   target = Friend_mode_find_player(rest, message);
 		if (target < 0 || message.empty()) {
-			Friend_mode_show_whisper("Whisper to whom? /w name text");
+			Friend_mode_show_whisper(Qotc_msg(qm::whisper_to_whom));
 			return;
 		}
-		Friend_mode_show_whisper("[to " + Friend_mode_player_name(target) + "] " + message);
+		Friend_mode_show_whisper(Qotc_msg(qm::whisper_to, {Friend_mode_player_name(target), message}));
 		if (host) {
 			friend_session.send_whisper(target, npc, Friend_mode_session::host_player, message, target);
 		} else {
@@ -694,9 +698,9 @@ static void Friend_mode_send_chat_line(const std::string& line) {
 	}
 	const Friend_emote* emote = Friend_find_emote(command);
 	if (!emote) {
-		Friend_mode_show_whisper("Try /w name text, /wave, /bow, /point, /cheer, /kneel or /sit");
+		Friend_mode_show_whisper(Qotc_msg(qm::chat_help));
 	} else if (!speaker) {
-		Friend_mode_show_whisper("Spectators have no one to move");
+		Friend_mode_show_whisper(Qotc_msg(qm::spectators_cant_emote));
 	} else if (host) {
 		Friend_mode_emote(speaker, Friend_mode_session::host_player, *emote);
 	} else {
@@ -9819,9 +9823,12 @@ static void Friend_mode_paint_chat_input() {
 	const int   h     = font->get_text_height() + 8;
 	const int   y     = Friend_mode_chat_line_top();
 	const int   w     = std::max(120, gwin->get_width() - 16);
-	std::string shown = "Say: " + friend_chat_text + "_";
-	while (shown.size() > 6 && font->get_text_width(shown.c_str()) > w - 10) {
-		shown.erase(5, 1);
+	// "Say: text_", the start of a long line cut off to fit.
+	std::string typed = friend_chat_text;
+	std::string shown = Qotc_msg(qm::chat_line, typed + "_");
+	while (!typed.empty() && font->get_text_width(shown.c_str()) > w - 10) {
+		typed.erase(0, 1);
+		shown = Qotc_msg(qm::chat_line, typed + "_");
 	}
 	if (layer < 0 || shown != painted || w != painted_w) {
 		if (layer >= 0) {
@@ -10358,8 +10365,7 @@ static bool Friend_mode_take_chats() {
 		const bool hosting = friend_session.mode() == Friend_mode_session::Mode::host;
 		if (chat_target >= 0) {    // A whisper.
 			if (!hosting || chat_target == Friend_mode_session::host_player) {
-				Friend_mode_show_whisper(
-						"[" + Friend_mode_player_name(incoming_player) + " whispers] " + incoming_chat);
+				Friend_mode_show_whisper(Qotc_msg(qm::whispers, {Friend_mode_player_name(incoming_player), incoming_chat}));
 			} else if (Friend_guest_of(chat_target)) {
 				friend_session.send_whisper(chat_target,
 						speaker ? static_cast<uint32>(speaker->get_npc_num()) : Friend_mode_session::chat_spectator,
@@ -10378,7 +10384,7 @@ static bool Friend_mode_take_chats() {
 			// An emote: pose it here too.  The host's frame for a guest's own
 			// companion comes with the step it echoes, which the guest ignores.
 			for (const Friend_emote& emote : friend_emotes) {
-				if (incoming_chat == Qotc_msg(emote.text)) {
+				if (incoming_chat == emote.command) {
 					Friend_mode_pose(speaker, emote);
 				}
 			}
@@ -10419,7 +10425,7 @@ static void Friend_mode_take_suggestions() {
 		if (hosting) {
 			friend_session.send_suggestion(player, choice);
 		}
-		Friend_mode_session_notice(Friend_mode_player_name(player) + " suggests: " + choice);
+		Friend_mode_session_notice(Qotc_msg(qm::suggests, {Friend_mode_player_name(player), choice}));
 		any = true;
 	}
 	if (any) {
@@ -13209,7 +13215,7 @@ static void Controller_run(const Controller_binding& binding, bool down) {
 		}
 		break;
 	case Controller_action::chat_phrases:
-		Friend_mode_notice("Chat phrases: not built yet");
+		Friend_mode_notice(Qotc_msg(qm::chat_phrases_soon));
 		break;
 	case Controller_action::hold_follow:
 		// Y: the party holds or follows; a guest follows the Avatar or
@@ -15787,7 +15793,7 @@ static void Handle_event(SDL_Event& event) {
 		&& event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_L && !event.key.repeat
 		&& !(event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) && !Notebook_gump::get_instance()) {
 		friend_chat_log_hidden = !friend_chat_log_hidden;    // L: hide or show the chat log.
-		Friend_mode_notice(friend_chat_log_hidden ? "Chat Log Disabled" : "Chat Log Enabled");
+		Friend_mode_notice(Qotc_msg(friend_chat_log_hidden ? qm::chat_log_off : qm::chat_log_on));
 		return;
 	}
 	if (Friend_mode_is_guest() && friend_session.connected() && !friend_chat_active && event.type == SDL_EVENT_KEY_DOWN

@@ -269,6 +269,20 @@ constexpr unsigned pad_cast             = 0x17B0;    // Cast (%1)  Put on a slot
 constexpr unsigned pad_choose_spell     = 0x17B1;    // Choose a spell (D-pad)
 constexpr unsigned pad_slot             = 0x17B2;    // %1: %2
 constexpr unsigned pad_put_in           = 0x17B3;    // Put %s in...
+
+// Chat (0x1900-0x193F).
+constexpr unsigned chat_says             = 0x1900;    // %1: %2
+constexpr unsigned spectator             = 0x1901;    // Spectator
+constexpr unsigned chat_line             = 0x1902;    // Say: %s
+constexpr unsigned whisper_to_whom       = 0x1903;    // Whisper to whom? /w name text
+constexpr unsigned whisper_to            = 0x1904;    // [to %1] %2
+constexpr unsigned whispers              = 0x1905;    // [%1 whispers] %2
+constexpr unsigned chat_help             = 0x1906;    // Try /w name text, /wave, ...
+constexpr unsigned spectators_cant_emote = 0x1907;    // Spectators have no one to move
+constexpr unsigned suggests              = 0x1908;    // %1 suggests: %2
+constexpr unsigned chat_phrases_soon     = 0x1909;    // Chat phrases: not built yet
+constexpr unsigned chat_log_off          = 0x190A;    // Chat Log Disabled
+constexpr unsigned chat_log_on           = 0x190B;    // Chat Log Enabled
 constexpr unsigned class_enable         = 0x17C0;    // Enable:
 constexpr unsigned class_bar            = 0x17C1;    // Skill bar:
 constexpr unsigned class_icons          = 0x17C2;    // Skill icons:

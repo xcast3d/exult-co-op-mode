@@ -1675,3 +1675,20 @@
 0x1845:Summon
 0x1846:Swordstrike
 0x1847:Time Stop
+
+# Chat (exult.cc), 0x1900-0x193F.  %1 is a player's name, %2 what they
+# wrote or chose (in 0x1908, one of the Avatar's answers).  Commands (/w,
+# /wave) stay English.
+0x1900:%1: %2
+0x1901:Spectator
+# The chat line while typing: %s is the text so far
+0x1902:Say: %s
+0x1903:Whisper to whom? /w name text
+0x1904:[to %1] %2
+0x1905:[%1 whispers] %2
+0x1906:Try /w name text, /wave, /bow, /point, /cheer, /kneel or /sit
+0x1907:Spectators have no one to move
+0x1908:%1 suggests: %2
+0x1909:Chat phrases: not built yet
+0x190A:Chat Log Disabled
+0x190B:Chat Log Enabled
