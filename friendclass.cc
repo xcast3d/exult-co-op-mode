@@ -2873,6 +2873,41 @@ std::vector<std::string> Wrap(const std::shared_ptr<Font>& font, const std::stri
 	return lines;
 }
 
+// 'text' in the middle of a slot (its top left on screen at px, py): in
+// lines, in 'font', or in the tiny letters when a word is too wide for it
+// (a translation's); never past the slot's edge (2026-12-07: a longer
+// "Empty" ran over its neighbours).
+void Paint_in_slot(Image_buffer8* buf, const std::shared_ptr<Font>& small, const std::string& text, int px, int py,
+		int slot_w, int slot_h) {
+	const int width = slot_w - 6;
+	auto      fits  = [width](const std::shared_ptr<Font>& font, const std::vector<std::string>& lines) {
+        for (const std::string& line : lines) {
+            if (font->get_text_width(line.c_str()) > width) {
+                return false;
+            }
+        }
+        return true;
+	};
+	std::shared_ptr<Font>    font  = small;
+	std::vector<std::string> lines = Wrap(font, text, width);
+	if (!fits(font, lines)) {
+		if (auto tiny = fontManager.get_font("TINY_BLACK_FONT")) {
+			font  = tiny;
+			lines = Wrap(font, text, width);
+		}
+	}
+	int clip[4];
+	buf->get_clip(clip[0], clip[1], clip[2], clip[3]);
+	buf->set_clip(px + 2, py + 1, slot_w - 4, slot_h - 2);
+	const int lh = font->get_text_height();
+	int       ty = py + (slot_h - static_cast<int>(lines.size()) * lh) / 2;
+	for (const std::string& line : lines) {
+		font->paint_text(buf, line.c_str(), px + (slot_w - font->get_text_width(line.c_str())) / 2, ty);
+		ty += lh;
+	}
+	buf->set_clip(clip[0], clip[1], clip[2], clip[3]);
+}
+
 // A slot: Exult's own procedural button (as on the options pages), with the
 // skill's name, the seconds left while it recharges, and darker while it
 // can't be used.
@@ -3187,9 +3222,7 @@ void Skill_button::paint() {
 		// name slots, on the button's usual colour (2026-10-23: Exult's
 		// small fonts are black, so the dark button didn't show them).
 		if (!spell && font) {
-			const char* empty = Qotc_msg(qm::slot_empty);
-			font->paint_text(buf, empty, px + (slot_w - font->get_text_width(empty)) / 2,
-							 py + (slot_h - font->get_text_height()) / 2);
+			Paint_in_slot(buf, font, Qotc_msg(qm::slot_empty), px, py, slot_w, slot_h);
 		}
 		if (spell) {
 			const int fx = px + 1 + spell->get_xleft();
@@ -3213,12 +3246,8 @@ void Skill_button::paint() {
 		Recolor(!each->usable ? 143 : (hovered ? 138 : 140));
 		Basic_button::paint();
 		// No picture (the Avatar's spells, or names chosen): the name.
-		const auto lines = Wrap(font, each->name, slot_w - 6);
-		const int  lh    = font->get_text_height();
-		int        ty    = py + (slot_h - static_cast<int>(lines.size()) * lh) / 2;
-		for (const std::string& line : lines) {
-			font->paint_text(buf, line.c_str(), px + (slot_w - font->get_text_width(line.c_str())) / 2, ty);
-			ty += lh;
+		if (font) {
+			Paint_in_slot(buf, font, each->name, px, py, slot_w, slot_h);
 		}
 	}
 	// Seconds left, in the corner (a locked one is only dimmed).
