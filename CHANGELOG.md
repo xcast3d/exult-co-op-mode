@@ -24,6 +24,34 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
+## 0.9.1, 2026-12-07 (build 360)
+
+Players on 0.9.0 can't join a 0.9.1 game, or the other way round: everyone
+needs to update.
+
+### Added
+
+- Translations: all of Quest of the Companions' own text (the co-op menus
+  and notices, the Target System, class skills, battle orders, the options
+  pages, the Keys and Controller pages, emotes and weather comments) can
+  now be translated. A translation puts its own `exultmsg.txt` in the
+  game's patch folder; each player sees co-op notices in their own
+  language, while names and chat stay as typed. TRANSLATING.md explains
+  how, for translators.
+- The browser version copies a translation's PATCH folder too, when it sits
+  next to the STATIC folder you choose.
+- Translated games work better: keyring shops, the glow of magic items and
+  moongates, and light through windows no longer depend on the items'
+  English names, and the chat and name fields take letters beyond plain
+  English.
+
+### Fixed
+
+- The last letter of a notice, a chat line or the Target System's hint was
+  sometimes cut off.
+- The Lighting page, the Follow/Hold button and the skill bar's empty
+  slots make room for longer words.
+
 ## 0.9.0, 2026-12-05 (build 345)
 
 ### Added
