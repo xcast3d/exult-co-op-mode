@@ -21,6 +21,16 @@
 #include <thread>
 #include <vector>
 
+// friendnet.cc and friendrtc.cc take their messages from exultmsg.txt
+// (qotcmsg.h); this check runs without the game's text: none.
+const char* get_text_msg(unsigned /*msg*/) {
+	return "";
+}
+
+int get_num_text_msgs() {
+	return 0;
+}
+
 // friendrtc.cc looks for a shipped certificate list in <DATA>; this program
 // has no game data, so that path names nothing and the system's list is used.
 std::string get_system_path(const std::string& path) {

@@ -73,6 +73,7 @@
 #include "ucsymtbl.h"
 #include "useval.h"
 #include "virstone.h"
+#include "qotcmsg.h"
 
 #include <array>
 #include <cmath>
@@ -1992,7 +1993,7 @@ USECODE_INTRINSIC(add_spell) {
 	if (friend_shopper) {
 		// Friend Mode guest: only the Avatar casts, so spells are the
 		// Avatar's to buy.  Shop scripts take no gold when this fails.
-		gwin->get_effects()->add_text("The Avatar must do this", friend_shopper);
+		gwin->get_effects()->add_text(Qotc_msg(qm::avatar_must), friend_shopper);
 		return Usecode_value(0);
 	}
 	Game_object* obj  = get_item(parms[2]);

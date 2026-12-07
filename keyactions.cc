@@ -55,6 +55,7 @@
 #include "perf.h"
 #include "ucmachine.h"
 #include "version.h"
+#include "qotcmsg.h"
 
 #include <SDL3/SDL.h>
 
@@ -111,7 +112,7 @@ static bool Friend_mode_guest_cannot_save() {
 	if (!Friend_mode_is_guest()) {
 		return false;
 	}
-	Game_window::get_instance()->get_effects()->center_text("The host saves the game");
+	Game_window::get_instance()->get_effects()->center_text(Qotc_msg(qm::host_saves));
 	return true;
 }
 

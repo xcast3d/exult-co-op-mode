@@ -49,6 +49,7 @@
 #include "game.h"
 #include "gamewin.h"
 #include "items.h"
+#include "qotcmsg.h"
 
 #include <array>
 #include <cstring>
@@ -196,7 +197,7 @@ void GameEngineOptions_gump::build_buttons() {
 
 	buttons[id_gumps_pause] = std::make_unique<GameEngineTextToggle>(
 			this, &GameEngineOptions_gump::toggle_gumps_pause, yesNo, gumps_pause,
-			get_button_pos_for_label(Friend_mode_in_session() ? "Gumps pause game (not in co-op):"
+			get_button_pos_for_label(Friend_mode_in_session() ? Qotc_msg(qm::gumps_pause_coop)
 																: Strings::Gumpspausegame_()),
 			yForRow(++y_index), small_size);
 
@@ -360,7 +361,7 @@ void GameEngineOptions_gump::paint() {
 	font->paint_text(iwin->get_ib8(), Strings::Takeautomaticnotes_(), x + label_margin, y + yForRow(y_index) + 1);
 	// Friend Mode: windows never pause the world in co-op.
 	font->paint_text(iwin->get_ib8(),
-					 Friend_mode_in_session() ? "Gumps pause game (not in co-op):" : Strings::Gumpspausegame_(),
+					 Friend_mode_in_session() ? Qotc_msg(qm::gumps_pause_coop) : Strings::Gumpspausegame_(),
 					 x + label_margin, y + yForRow(++y_index) + 1);
 	font->paint_text(iwin->get_ib8(), Strings::Alternativedraganddrop_(), x + label_margin, y + yForRow(++y_index) + 1);
 	font->paint_text(iwin->get_ib8(), Strings::Speed_(), x + label_margin, y + yForRow(++y_index) + 1);

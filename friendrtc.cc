@@ -19,6 +19,7 @@
 #endif
 
 #include "friendconn.h"
+#include "qotcmsg.h"
 
 #include <cctype>
 #include <string>
@@ -392,7 +393,7 @@ bool Friend_public_ip_done() {
 }
 
 std::unique_ptr<Friend_lobby_host> Friend_rtc_host(const std::string& /*lobby_url*/, std::string& problem) {
-	problem = "Hosting needs the Mac or Windows app";
+	problem = Qotc_msg(qm::lobby_host_app_only);
 	return nullptr;
 }
 
@@ -404,7 +405,7 @@ std::unique_ptr<Friend_connection> Friend_rtc_connect(
 	}
 	const std::string path = join_path(code);
 	if (path.empty()) {
-		problem = "That code is too long";
+		problem = Qotc_msg(qm::lobby_code_too_long);
 		return nullptr;
 	}
 	return std::make_unique<Web_connection>(qotc_rtc_open((url + "/join/" + path).c_str(), timeout_ms));
@@ -423,13 +424,13 @@ bool Friend_public_ip_done() {
 }
 
 std::unique_ptr<Friend_lobby_host> Friend_rtc_host(const std::string& /*lobby_url*/, std::string& problem) {
-	problem = "This build has no lobby codes";
+	problem = Qotc_msg(qm::lobby_no_codes);
 	return nullptr;
 }
 
 std::unique_ptr<Friend_connection> Friend_rtc_connect(
 		const std::string& /*lobby_url*/, const std::string& /*code*/, int /*timeout_ms*/, std::string& problem) {
-	problem = "This build has no lobby codes; join by address";
+	problem = Qotc_msg(qm::lobby_no_codes_join);
 	return nullptr;
 }
 
@@ -708,12 +709,12 @@ void watch_channel(const std::shared_ptr<rtc::DataChannel>& dc, const std::weak_
 	});
 	dc->onClosed([weak]() {
 		if (auto state = weak.lock()) {
-			state->fail("The connection closed");
+			state->fail(Qotc_msg(qm::lobby_connection_closed));
 		}
 	});
 	dc->onError([weak](std::string error) {
 		if (auto state = weak.lock()) {
-			state->fail("Connection error: " + error);
+			state->fail(Qotc_msg(qm::lobby_connection_error, error));
 		}
 	});
 	dc->onMessage([weak](std::variant<rtc::binary, rtc::string> message) {
@@ -766,7 +767,7 @@ public:
 			dc->send(reinterpret_cast<const std::byte*>(data), count);
 			return static_cast<int>(count);
 		} catch (const std::exception& error) {
-			state->fail(std::string("Send failed: ") + error.what());
+			state->fail(Qotc_msg(qm::lobby_send_failed, std::string(error.what())));
 			return -1;
 		}
 	}
@@ -783,7 +784,7 @@ public:
 			return -1;
 		}
 		if (!state->open && Clock::now() > deadline) {
-			state->problem = "Could not connect through the lobby (timed out)";
+			state->problem = Qotc_msg(qm::lobby_timed_out);
 			state->closed  = true;
 			return -1;
 		}
@@ -834,7 +835,7 @@ private:
 			return -1;
 		}
 		if (!state->open && Clock::now() > deadline) {
-			state->problem = "Could not connect through the lobby (timed out)";
+			state->problem = Qotc_msg(qm::lobby_timed_out);
 			state->closed  = true;
 			return -1;
 		}
@@ -871,14 +872,14 @@ public:
 		lobby->onError([weak](std::string error) {
 			if (auto host = weak.lock()) {
 				const std::lock_guard<std::mutex> lock(host->mutex);
-				host->problem = "Lobby error: " + error;
+				host->problem = Qotc_msg(qm::lobby_error_says, error);
 			}
 		});
 		lobby->onClosed([weak]() {
 			if (auto host = weak.lock()) {
 				const std::lock_guard<std::mutex> lock(host->mutex);
 				if (host->problem.empty()) {
-					host->problem = host->code.empty() ? "Could not reach the lobby" : "The lobby closed the code";
+					host->problem = Qotc_msg(host->code.empty() ? qm::lobby_unreachable : qm::lobby_closed_code);
 				}
 				host->code.clear();
 			}
@@ -1015,7 +1016,7 @@ private:
 			}
 		} else if (type == "error") {
 			const std::lock_guard<std::mutex> lock(host->mutex);
-			host->problem = lobby_text(m, "Lobby error");
+			host->problem = lobby_text(m, Qotc_msg(qm::lobby_error));
 		}
 	}
 };
@@ -1032,7 +1033,7 @@ void take_guest(const std::shared_ptr<Channel_state>& state, const std::weak_ptr
 		pc->onStateChange([weak](rtc::PeerConnection::State change) {
 			if (change == rtc::PeerConnection::State::Failed) {
 				if (auto channel = weak.lock()) {
-					channel->fail("No direct connection could be made to the host");
+					channel->fail(Qotc_msg(qm::lobby_no_direct));
 				}
 			}
 		});
@@ -1056,9 +1057,9 @@ void take_guest(const std::shared_ptr<Channel_state>& state, const std::weak_ptr
 			take_signal(pc, m["data"]);
 		}
 	} else if (type == "error") {
-		state->fail(lobby_text(m, "Lobby error"));
+		state->fail(lobby_text(m, Qotc_msg(qm::lobby_error)));
 	} else if (type == "closed") {
-		state->fail("The host stopped hosting");
+		state->fail(Qotc_msg(qm::lobby_host_stopped));
 	}
 }
 }    // namespace
@@ -1242,7 +1243,7 @@ std::unique_ptr<Friend_lobby_host> Friend_rtc_host(const std::string& lobby_url,
 		}
 		return std::make_unique<Rtc_host>(url);
 	} catch (const std::exception& error) {
-		problem = std::string("Could not open the lobby (") + error.what() + ")";
+		problem = Qotc_msg(qm::lobby_cant_open, std::string(error.what()));
 		std::cerr << "Friend Mode: " << problem << std::endl;
 		return nullptr;
 	}
@@ -1272,23 +1273,23 @@ std::unique_ptr<Friend_connection> Friend_rtc_connect(
 		});
 		ws->onError([weak](std::string error) {
 			if (auto channel = weak.lock()) {
-				channel->lobby_lost("Could not reach the lobby (" + error + ")");
+				channel->lobby_lost(Qotc_msg(qm::lobby_unreachable_why, error));
 			}
 		});
 		ws->onClosed([weak]() {
 			if (auto channel = weak.lock()) {
-				channel->lobby_lost("The lobby closed the connection");
+				channel->lobby_lost(Qotc_msg(qm::lobby_closed_connection));
 			}
 		});
 		const std::string path = join_path(code);
 		if (path.empty()) {
-			problem = "That code is too long";
+			problem = Qotc_msg(qm::lobby_code_too_long);
 			return nullptr;
 		}
 		ws->open(url + "/join/" + path);
 		return std::make_unique<Rtc_connection>(state, Clock::now() + std::chrono::milliseconds(timeout_ms));
 	} catch (const std::exception& error) {
-		problem = std::string("Could not open the lobby (") + error.what() + ")";
+		problem = Qotc_msg(qm::lobby_cant_open, std::string(error.what()));
 		return nullptr;
 	}
 }

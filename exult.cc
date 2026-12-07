@@ -419,8 +419,22 @@ struct Friend_log_line {
 	std::string text;
 	uint32      time;
 	bool        whisper;            // Shown in purple.
-	bool        target = false;     // The pick's notice ("Targeting Deer"), replaced by the next.
+	// What a line is, for the next of its kind to replace it ("target", the
+	// pick's notice; "lead"; "mode"; "switch" plus the player's name):
+	// never by its words, which a translation changes.
+	std::string kind = {};
 };
+
+// Takes the lines of 'kind' out of 'lines'; true if any were.
+static bool Friend_drop_kind(std::deque<Friend_log_line>& lines, const std::string& kind) {
+	const size_t before = lines.size();
+	lines.erase(std::remove_if(lines.begin(), lines.end(),
+						[&kind](const Friend_log_line& line) {
+							return line.kind == kind;
+						}),
+			lines.end());
+	return lines.size() != before;
+}
 static std::deque<Friend_log_line> friend_chat_log;
 static bool                        friend_chat_log_hidden  = false;
 static bool                        friend_chat_log_changed = false;    // Its layer needs repainting.
@@ -434,16 +448,22 @@ static bool                        friend_notices_changed = false;
 static constexpr std::size_t       friend_notice_lines    = 3;
 static constexpr uint32            friend_notice_ms       = 4000;
 
-static void Friend_mode_top_line(const std::string& text, bool whisper = false) {
-	friend_notices.push_back({text, static_cast<uint32>(SDL_GetTicks()), whisper});
+static void Friend_mode_top_line(const std::string& text, bool whisper = false, const std::string& kind = {}) {
+	if (!kind.empty()) {
+		Friend_drop_kind(friend_notices, kind);
+	}
+	friend_notices.push_back({text, static_cast<uint32>(SDL_GetTicks()), whisper, kind});
 	while (friend_notices.size() > friend_notice_lines) {
 		friend_notices.pop_front();
 	}
 	friend_notices_changed = true;
 }
 
-static void Friend_mode_log(const std::string& text, bool whisper = false) {
-	friend_chat_log.push_back({text, static_cast<uint32>(SDL_GetTicks()), whisper});
+static void Friend_mode_log(const std::string& text, bool whisper = false, const std::string& kind = {}) {
+	if (!kind.empty()) {
+		Friend_drop_kind(friend_chat_log, kind);
+	}
+	friend_chat_log.push_back({text, static_cast<uint32>(SDL_GetTicks()), whisper, kind});
 	while (friend_chat_log.size() > friend_chat_log_lines) {
 		friend_chat_log.pop_front();
 	}
@@ -516,51 +536,41 @@ static void Friend_mode_show_whisper(const std::string& line) {
 }
 
 // Session status shown near the top of the view, like spectator chat.
-static void Friend_mode_notice(const std::string& text) {
+static void Friend_mode_notice(const std::string& text, const std::string& kind = {}) {
 	cout << "Friend Mode: " << text << endl;
-	Friend_mode_top_line(text);
+	Friend_mode_top_line(text, false, kind);
 }
 
 // Who one leads: replaces the last such notice, so switching through the
 // party shows only where it ended (2026-11-25: each switch added a line).
 static void Friend_mode_lead_notice(const std::string& text) {
-	const size_t before = friend_notices.size();
-	friend_notices.erase(std::remove_if(friend_notices.begin(), friend_notices.end(),
-								 [](const Friend_log_line& line) {
-									 return line.text.rfind("Leading ", 0) == 0;
-								 }),
-						 friend_notices.end());
-	if (friend_notices.size() != before) {
-		friend_notices_changed = true;
-	}
-	Friend_mode_notice(text);
+	Friend_mode_notice(text, "lead");
 }
 
 // A session notice (joins, leaves, companion changes): in the chat log, or
-// near the top while the log is hidden; not both.
-static void Friend_mode_session_notice(const std::string& text) {
+// near the top while the log is hidden; not both.  "Marc switches to Iolo"
+// replaces Marc's last switch or entry (2026-11-29: each switch added a
+// line, filling the log), by the note's number, not its words.
+static void Friend_mode_session_notice(const Qotc_note& note) {
+	const std::string text = note.text();
+	if (text.empty()) {
+		return;
+	}
 	cout << "Friend Mode: " << text << endl;
-	// "Marc switches to Iolo" replaces Marc's last switch (2026-11-29: each
-	// switch added a line, filling the log).
-	if (const size_t at = text.find(" switches to "); at != std::string::npos) {
-		const std::string who = text.substr(0, at);
-		const auto        same = [&who](const Friend_log_line& line) {
-            return line.text.rfind(who + " switches to ", 0) == 0
-                   || line.text.rfind(who + " enters the world as ", 0) == 0;
-		};
-		for (auto* lines : {&friend_chat_log, &friend_notices}) {
-			const size_t before = lines->size();
-			lines->erase(std::remove_if(lines->begin(), lines->end(), same), lines->end());
-			if (lines->size() != before) {
-				friend_chat_log_changed = true;
-				friend_notices_changed  = true;
-			}
+	std::string kind;
+	if ((note.msg == qm::switches_to || note.msg == qm::enters_as) && !note.names.empty()) {
+		kind = "switch " + note.names[0];
+		const bool in_log     = Friend_drop_kind(friend_chat_log, kind);
+		const bool in_notices = Friend_drop_kind(friend_notices, kind);
+		if (in_log || in_notices) {
+			friend_chat_log_changed = true;
+			friend_notices_changed  = true;
 		}
 	}
 	if (friend_chat_log_hidden) {
-		Friend_mode_top_line(text);
+		Friend_mode_top_line(text, false, kind);
 	} else {
-		Friend_mode_log(text);
+		Friend_mode_log(text, false, kind);
 	}
 }
 
@@ -568,7 +578,7 @@ static void Friend_mode_session_notice(const std::string& text) {
 // own welcome).  Sent as a note: each player reads it in their own
 // language.
 static void Friend_mode_announce(const Qotc_note& note, int except = -1) {
-	Friend_mode_session_notice(note.text());
+	Friend_mode_session_notice(note);
 	if (friend_session.connected()) {
 		friend_session.send_blob(Friend_mode_session::Blob_kind::notice, Qotc_note_bytes(note),
 				Friend_mode_session::everyone, except);
@@ -920,10 +930,10 @@ static void Friend_mode_update_leash_zone(Actor* actor) {
 		if (zone == Friend_leash_zone::straying && friend_leash_zone == Friend_leash_zone::near
 			&& (straying_said_at == 0 || now - straying_said_at >= gap_ms)) {
 			straying_said_at = now;
-			gwin->get_effects()->add_chat_text("Straying from the Avatar", actor);
+			gwin->get_effects()->add_chat_text(Qotc_msg(qm::straying), actor);
 		} else if (zone == Friend_leash_zone::beyond && (beyond_said_at == 0 || now - beyond_said_at >= gap_ms)) {
 			beyond_said_at = now;
-			gwin->get_effects()->add_chat_text("The Avatar needs you", actor);
+			gwin->get_effects()->add_chat_text(Qotc_msg(qm::avatar_needs_you), actor);
 		}
 		gwin->set_all_dirty();
 		friend_leash_zone = zone;
@@ -1153,7 +1163,7 @@ static void Friend_mode_lead(Actor* target) {
 	friend_lead_watch.reset();
 	if (target && gwin->take_friend_mode_control(target->get_npc_num())) {
 		friend_lead_watch = weak_from_obj(target);
-		Friend_mode_lead_notice("Leading " + target->get_npc_name());
+		Friend_mode_lead_notice(Qotc_msg(qm::leading, target->get_npc_name()));
 		// The Avatar follows the one led, as the party does (in combat it
 		// fights as U7's party does, and follows again after).
 		const int sched = avatar->get_schedule_type();
@@ -1166,7 +1176,7 @@ static void Friend_mode_lead(Actor* target) {
 		if (current != avatar) {
 			gwin->release_friend_mode_control();
 		}
-		Friend_mode_lead_notice("Leading the Avatar");
+		Friend_mode_lead_notice(Qotc_msg(qm::leading_avatar));
 	}
 	if (left && left != gwin->get_controlled_actor() && gwin->in_combat()
 		&& left->get_schedule_type() == Schedule::follow_avatar) {
@@ -1194,7 +1204,7 @@ static void Friend_mode_lead_next() {
 		}
 	}
 	if (order.empty()) {
-		Friend_mode_notice("No companion to lead");
+		Friend_mode_notice(Qotc_msg(qm::no_one_to_lead));
 		return;
 	}
 	const auto at   = std::find(order.begin(), order.end(), gwin->get_controlled_actor());
@@ -1244,11 +1254,11 @@ static void Friend_mode_lead_watch_frame() {
 	Friend_mode_lead_lost(was);
 	const std::string name = was->get_npc_name();
 	if (was->is_dead()) {
-		Friend_mode_notice(name + " has fallen; leading the Avatar");
+		Friend_mode_notice(Qotc_msg(qm::fallen_leading, name));
 	} else if (!was->is_in_party()) {
-		Friend_mode_notice(name + " has left the party; leading the Avatar");
+		Friend_mode_notice(Qotc_msg(qm::left_leading, name));
 	} else if (was->get_flag(Obj_flags::asleep) || was->get_flag(Obj_flags::paralyzed)) {
-		Friend_mode_notice(name + " is out of the fight; leading the Avatar");
+		Friend_mode_notice(Qotc_msg(qm::out_leading, name));
 	}
 }
 
@@ -1290,8 +1300,8 @@ bool Friend_mode_lead_actor(Actor* target) {
 		return false;
 	}
 	if (target != gwin->get_main_actor() && !Friend_mode_can_lead(target)) {
-		Friend_mode_notice(target->get_npc_name()
-						   + (gwin->is_remote_friend(target) ? " is another player's" : " can't be led now"));
+		Friend_mode_notice(Qotc_msg(gwin->is_remote_friend(target) ? qm::lead_another_players : qm::cant_lead,
+				target->get_npc_name()));
 		return true;
 	}
 	Friend_mode_lead(target);
@@ -3813,13 +3823,12 @@ static void Friend_mode_context_line(const std::string& text, bool target = fals
 	const std::string last = friend_context_line;
 	friend_notices.erase(std::remove_if(friend_notices.begin(), friend_notices.end(),
 								 [&last](const Friend_log_line& line) {
-									 return (!last.empty() && line.text == last) || line.target;
+									 return (!last.empty() && line.text == last) || line.kind == "target";
 								 }),
 						 friend_notices.end());
 	friend_context_line = text;
 	friend_hint_pinned  = false;
-	Friend_mode_top_line(text);
-	friend_notices.back().target = target;
+	Friend_mode_top_line(text, false, target ? "target" : "");
 }
 
 static void Friend_mode_target_notice(const std::string& text, bool hint = false) {
@@ -6011,6 +6020,24 @@ static std::string Friend_pad_glyph(const std::string& label) {
 // A Mac's keyboard says Option, not Alt.
 static std::string Friend_key_label(const std::string& key) {
 	if (!Controller_last_input_is_pad()) {
+		// The keys' own names stay English here ("Space", the code's words);
+		// shown, in the player's language.
+		if (key == "Space") {
+			return Qotc_msg(qm::key_space);
+		}
+		if (key == "Shift+Space") {
+			return Qotc_msg(qm::key_shift_space);
+		}
+		if (key == "Ctrl+Space") {
+			return Qotc_msg(qm::key_ctrl_space);
+		}
+		if (key == "Alt+Space") {
+#ifdef __APPLE__
+			return Qotc_msg(qm::key_option_space);
+#else
+			return Qotc_msg(qm::key_alt_space);
+#endif
+		}
 #ifdef __APPLE__
 		if (key.rfind("Alt+", 0) == 0) {
 			return "Option+" + key.substr(4);
@@ -7950,9 +7977,9 @@ static void Friend_mode_set_hold(bool hold) {
 		}
 		Friend_mode_hold_one(gwin->get_main_actor());
 		friend_hold_map = gwin->get_party_leader()->get_map_num();
-		Friend_mode_avatar_calls("Hold here!");
+		Friend_mode_avatar_calls(Qotc_msg(qm::call_hold));
 		friend_hold_line_at = static_cast<uint32>(SDL_GetTicks()) + 20000 + std::rand() % 20000;
-		Friend_mode_notice("The party holds");
+		Friend_mode_notice(Qotc_msg(qm::party_holds));
 		return;
 	}
 	const std::vector<int> held = friend_held;
@@ -7962,8 +7989,8 @@ static void Friend_mode_set_hold(bool hold) {
 	friend_held.clear();
 	friend_hold_idle.clear();
 	friend_holding = false;
-	Friend_mode_avatar_calls("Journey Onward!");
-	Friend_mode_notice("The party follows");
+	Friend_mode_avatar_calls(Qotc_msg(qm::call_follow));
+	Friend_mode_notice(Qotc_msg(qm::party_follows));
 	gwin->get_leader_followers();
 }
 
@@ -7992,34 +8019,34 @@ static std::string Friend_mode_hold_button_label() {
 		return {};
 	}
 	if (Friend_orders_available()) {
-		return "Orders";    // In combat: battle orders (Hold is among them).
+		return Qotc_msg(qm::button_orders);    // In combat: battle orders (Hold is among them).
 	}
 	if (!Friend_mode_is_guest()) {
-		return gwin->get_party_man()->get_count() > 0 ? (friend_holding ? "Follow" : "Hold") : std::string();
+		return gwin->get_party_man()->get_count() > 0 ? Qotc_msg(friend_holding ? qm::button_follow : qm::button_hold) : std::string();
 	}
 	if (!friend_session.connected() || !gwin->has_network_friend_control()) {
 		return {};
 	}
-	return friend_following ? "Stop" : "Follow";    // "Take over" didn't fit.
+	return Qotc_msg(friend_following ? qm::button_stop : qm::button_follow);    // "Take over" didn't fit.
 }
 
 // What the button does, near the top with its key, as the Space hint is.
 static void Friend_mode_hold_button_hint() {
 	if (Friend_orders_available()) {
-		Friend_mode_context_line("Orders: " + Friend_orders_describe());
-		friend_hint_shown   = "Shortcut: Ctrl+C";
+		Friend_mode_context_line(Qotc_msg(qm::orders_now, Friend_orders_describe()));
+		friend_hint_shown   = Qotc_msg(qm::shortcut, "Ctrl+C");
 		friend_hint_at      = static_cast<uint32>(SDL_GetTicks());
 		friend_hint_changed = true;
 		return;
 	}
 	std::string what;
 	if (!Friend_mode_is_guest()) {
-		what = friend_holding ? "The party follows you" : "The party holds where it stands";
+		what = Qotc_msg(friend_holding ? qm::follows_you : qm::holds_here);
 	} else {
-		what = friend_following ? "Take over your companion" : "Follow the Avatar";
+		what = Qotc_msg(friend_following ? qm::take_over : qm::follow_avatar);
 	}
 	Friend_mode_context_line(what);
-	friend_hint_shown   = "Shortcut: Y";
+	friend_hint_shown   = Qotc_msg(qm::shortcut, "Y");
 	friend_hint_at      = static_cast<uint32>(SDL_GetTicks());
 	friend_hint_changed = true;
 }
@@ -8042,12 +8069,7 @@ void Friend_mode_combat_switched(bool on) {
 	if (!Controller_last_input_is_pad()) {
 		return;
 	}
-	friend_notices.erase(std::remove_if(friend_notices.begin(), friend_notices.end(),
-								 [](const Friend_log_line& line) {
-									 return line.text == "Combat Mode" || line.text == "Peaceful Mode";
-								 }),
-						 friend_notices.end());
-	Friend_mode_top_line(on ? "Combat Mode" : "Peaceful Mode");
+	Friend_mode_top_line(Qotc_msg(on ? qm::combat_mode : qm::peaceful_mode), false, "mode");
 }
 
 // Shift+Tab while holding: the one led now isn't held; the one left is.
@@ -10427,7 +10449,7 @@ static void Friend_mode_take_suggestions() {
 		if (hosting) {
 			friend_session.send_suggestion(player, choice);
 		}
-		Friend_mode_session_notice(Qotc_msg(qm::suggests, {Friend_mode_player_name(player), choice}));
+		Friend_mode_session_notice(Qotc_note(qm::suggests, {Friend_mode_player_name(player), choice}));
 		any = true;
 	}
 	if (any) {
@@ -11941,7 +11963,7 @@ static void SetIcon() {
 static void Friend_mode_toggle_running() {
 	Friend_running = !Friend_running;
 	config->set("config/gameplay/running", Friend_running ? "yes" : "no", true);
-	Friend_mode_notice(Friend_running ? "Running" : "Walking");
+	Friend_mode_notice(Qotc_msg(Friend_running ? qm::running : qm::walking), "pace");
 }
 
 // The open windows (packs, paperdolls, chests, stats...), oldest first: not
@@ -11961,14 +11983,14 @@ static std::vector<Gump*> Friend_open_windows() {
 static std::string Friend_window_name(Gump* gump) {
 	Container_game_object* box = gump->get_container();
 	if (!box) {
-		return "Window";
+		return Qotc_msg(qm::window);
 	}
 	if (Actor* actor = box->as_actor()) {
 		return Friend_target_name(actor);
 	}
 	Game_object* outer  = box->get_outermost();
 	Actor*       holder = outer && outer != box ? outer->as_actor() : nullptr;
-	return holder ? Friend_target_name(holder) + "'s " + Friend_thing_name(box) : Friend_thing_name(box);
+	return holder ? Qotc_msg(qm::whose_window, {Friend_target_name(holder), Friend_thing_name(box)}) : Friend_thing_name(box);
 }
 
 // Each frame: a container in someone's inventory that just opened (by key,
@@ -12756,7 +12778,10 @@ static bool Friend_party_ordering() {
 	return friend_ordering;
 }
 
-static const char* const friend_order_title = "Change Party Formation";
+// Looked up each time: a translation can change while the game runs.
+static std::string Friend_order_title() {
+	return Qotc_msg(qm::formation);
+}
 
 // The context hint: what the keys (or the pad's buttons) do now.
 static void Friend_party_order_lines() {
@@ -12764,15 +12789,14 @@ static void Friend_party_order_lines() {
 	if (Controller_last_input_is_pad()) {
 		std::string south = Controller_label(Controller_action::target_act, nullptr);
 		std::string east  = Controller_label(Controller_action::close_window, nullptr);
-		south             = south.empty() ? "South" : south;
-		east              = east.empty() ? "East" : east;
-		keys              = Face_stats::order_held ? "Change Position (D-pad)  Confirm (" + south + ")"
-												   : "Navigate (D-pad)  Select (" + south + ")  Finalize (" + east + ")";
+		south             = south.empty() ? std::string(Qotc_msg(qm::pad_south)) : south;
+		east              = east.empty() ? std::string(Qotc_msg(qm::pad_east)) : east;
+		keys              = Face_stats::order_held ? Qotc_msg(qm::formation_pad_held, south)
+												   : Qotc_msg(qm::formation_pad, {south, east});
 	} else {
-		keys = Face_stats::order_held ? "Change Position (arrows)  Confirm (space)"
-									  : "Navigate (arrows)  Select (space)  Finalize (Escape)";
+		keys = Qotc_msg(Face_stats::order_held ? qm::formation_keys_held : qm::formation_keys);
 	}
-	Friend_mode_class_hint(friend_order_title, keys);
+	Friend_mode_class_hint(Friend_order_title(), keys);
 }
 
 // Each frame: the lines stay up while ordering (notices fade otherwise).
@@ -12780,7 +12804,7 @@ static void Friend_party_order_frame() {
 	if (!friend_ordering) {
 		return;
 	}
-	if (friend_context_line != friend_order_title) {
+	if (friend_context_line != Friend_order_title()) {
 		Friend_party_order_lines();    // Something else replaced them.
 		return;
 	}
@@ -12798,13 +12822,14 @@ static void Friend_party_order_stop() {
 	friend_order_from = -1;
 	Face_stats::set_order_highlight(-1, false);
 	// Its lines go at once.
+	const std::string title = Friend_order_title();
 	friend_notices.erase(std::remove_if(friend_notices.begin(), friend_notices.end(),
-								 [](const Friend_log_line& line) {
-									 return line.text == friend_order_title;
+								 [&title](const Friend_log_line& line) {
+									 return line.text == title;
 								 }),
 						 friend_notices.end());
 	friend_notices_changed = true;
-	if (friend_context_line == friend_order_title) {
+	if (friend_context_line == title) {
 		friend_context_line.clear();
 		friend_hint_shown.clear();
 		friend_hint_changed = true;
@@ -12813,11 +12838,11 @@ static void Friend_party_order_stop() {
 
 void Friend_party_order_start() {
 	if (Friend_mode_is_guest()) {
-		Friend_mode_target_notice("Only the host changes the party's order");
+		Friend_mode_target_notice(Qotc_msg(qm::formation_host_only));
 		return;
 	}
 	if (gwin->get_party_man()->get_count() < 2) {
-		Friend_mode_target_notice("Too few companions to put in order");
+		Friend_mode_target_notice(Qotc_msg(qm::formation_too_few));
 		return;
 	}
 	if (!Face_stats::Visible()) {
@@ -13001,46 +13026,49 @@ static bool Controller_open_slot_picker() {
 // controller's are on its own page).
 void Friend_mode_keys_page() {
 	using Rows = std::vector<std::pair<std::string, std::string>>;
+	auto m = [](unsigned id) {
+		return std::string(Qotc_msg(id));
+	};
 #ifdef __APPLE__
-	const char* alt_space = "Option+Space";    // A Mac's keyboard says Option.
+	const std::string alt_space = m(qm::key_option_space);    // A Mac's keyboard says Option.
 #else
-	const char* alt_space = "Alt+Space";
+	const std::string alt_space = m(qm::key_alt_space);
 #endif
 	std::vector<Rows> pages;
 	pages.push_back({
-			{"Targeting:", ""},
-			{"Q / Shift+Q", "Next / previous person"},
-			{"E / Shift+E", "Next / previous thing"},
-			{"Space", "The hint's first action: talk, open, use..."},
-			{"Shift+Space", "Its second: take all, drop, attack, view"},
-			{alt_space, "Its third: take, split a stack, give"},
-			{"Ctrl+Space", "Item menu: every action (More)"},
-			{"Escape", "Clear the pick, close windows, menu"},
-			{"C", "Combat on or off"},
-			{"Ctrl+C", "In combat: orders for the party"},
+			{m(qm::keys_targeting), ""},
+			{m(qm::keys_q), m(qm::keys_q_does)},
+			{m(qm::keys_e), m(qm::keys_e_does)},
+			{m(qm::key_space), m(qm::keys_space_does)},
+			{m(qm::key_shift_space), m(qm::keys_shift_space_does)},
+			{alt_space, m(qm::keys_alt_space_does)},
+			{m(qm::key_ctrl_space), m(qm::keys_ctrl_space_does)},
+			{m(qm::keys_escape), m(qm::keys_escape_does)},
+			{"C", m(qm::keys_c_does)},
+			{m(qm::keys_ctrl_c), m(qm::keys_ctrl_c_does)},
 	});
 	pages.push_back({
-			{"Moving and the party:", ""},
-			{"W A S D", "Walk (doors open and close)"},
-			{"R", "Run or walk"},
-			{"Shift+Tab", "Lead the next companion"},
-			{"Y", "The party holds or follows"},
-			{"I / 1 to 8", "Paperdolls"},
-			{"Shift+I / Shift+1 to 8", "Backpacks"},
-			{"Shift+C", "Sort the newest window"},
-			{"F", "Eat: choose a food, then who"},
-			{"Ctrl+1 to 3", "Skill or spell bar slots"},
+			{m(qm::keys_moving), ""},
+			{"W A S D", m(qm::keys_wasd_does)},
+			{"R", m(qm::keys_r_does)},
+			{m(qm::keys_shift_tab), m(qm::keys_shift_tab_does)},
+			{"Y", m(qm::keys_y_does)},
+			{m(qm::keys_i), m(qm::keys_i_does)},
+			{m(qm::keys_shift_i), m(qm::keys_shift_i_does)},
+			{m(qm::keys_shift_c), m(qm::keys_shift_c_does)},
+			{"F", m(qm::keys_f_does)},
+			{m(qm::keys_ctrl_1), m(qm::keys_ctrl_1_does)},
 	});
 	pages.push_back({
-			{"Co-Op:", ""},
-			{"Enter or /", "Chat (/ for commands)"},
-			{"Tab, held", "Who plays whom"},
-			{"L", "Chat log on or off"},
-			{"J", "Choose a companion or spectate"},
-			{"Y", "Follow the Avatar, or take over"},
-			{"X", "Watch the next player"},
+			{m(qm::keys_coop), ""},
+			{m(qm::keys_enter), m(qm::keys_enter_does)},
+			{m(qm::keys_tab), m(qm::keys_tab_does)},
+			{"L", m(qm::keys_l_does)},
+			{"J", m(qm::keys_j_does)},
+			{"Y", m(qm::keys_y_guest_does)},
+			{"X", m(qm::keys_x_does)},
 	});
-	Controller_show_pages("Keys", pages);
+	Controller_show_pages(m(qm::keys_title), pages);
 }
 
 // The pad's picking and acting go through the Target System: with it off
@@ -13053,7 +13081,7 @@ static bool Controller_needs_targeting() {
 	const uint32  now     = static_cast<uint32>(SDL_GetTicks());
 	if (said_at == 0 || now - said_at > 5000) {
 		said_at = now;
-		Friend_mode_notice("The controller needs the Target System (Game menu)");
+		Friend_mode_notice(Qotc_msg(qm::pad_needs_targeting));
 	}
 	return true;
 }
@@ -13133,12 +13161,12 @@ static void Controller_run(const Controller_binding& binding, bool down) {
 		} else if (binding.action == Controller_action::skills_ring) {
 			std::vector<Controller_ring_entry> skills = Controller_skill_entries();
 			if (skills.empty()) {
-				Friend_mode_notice("No skill bar (Game menu, Class System)");
+				Friend_mode_notice(Qotc_msg(qm::no_skill_bar));
 				return;
 			}
-			Controller_ring_open("Skills", std::move(skills), Controller_skill_entries);
+			Controller_ring_open(Qotc_msg(qm::ring_skills), std::move(skills), Controller_skill_entries);
 		} else {
-			Controller_ring_open("Utilities", Controller_utility_entries(), Controller_utility_entries);
+			Controller_ring_open(Qotc_msg(qm::ring_utilities), Controller_utility_entries(), Controller_utility_entries);
 		}
 		gwin->stop_actor();    // The left stick picks now; the Avatar stands.
 		joy_aim_x = 0;
@@ -14537,10 +14565,7 @@ static void Main_loop_pass(bool input) {
 				} else if (blob_kind == Friend_mode_session::Blob_kind::guest_follow) {
 					Friend_mode_apply_follow(blob);
 				} else if (blob_kind == Friend_mode_session::Blob_kind::notice) {
-					const std::string text = Qotc_note_text(blob);
-					if (!text.empty()) {
-						Friend_mode_session_notice(text);
-					}
+					Friend_mode_session_notice(Qotc_note_read(blob));
 				}
 			}
 			Friend_mode_session::Object_frame_event frame_event;
@@ -15344,8 +15369,8 @@ static void Main_loop_pass(bool input) {
 				int            note_x;
 				int            note_y;
 				gwin->get_win()->game_to_screen(area.x + area.w / 2, area.y + area.h + 8, false, note_x, note_y);
-				Controller_paint_note("Turn the page: " + Controller_button_name(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) + " / "
-											  + Controller_button_name(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
+				Controller_paint_note(Qotc_msg(qm::turn_the_page, {Controller_button_name(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER),
+											  Controller_button_name(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)}),
 									  note_x, note_y);
 			} else {
 				Controller_paint_note({}, 0, 0);
@@ -16359,7 +16384,7 @@ static void Handle_event(SDL_Event& event) {
 				Relight::Settings s = Relight::settings();
 				s.enabled           = !s.enabled;
 				Relight::set_settings(s);
-				gwin->get_effects()->center_text(s.enabled ? "Lighting on" : "Lighting off");
+				gwin->get_effects()->center_text(Qotc_msg(s.enabled ? qm::lighting_on : qm::lighting_off));
 			}
 			gwin->set_all_dirty();
 			break;

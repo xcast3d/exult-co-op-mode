@@ -1879,3 +1879,232 @@
 0x1B1A:Could not take control; spectating
 0x1B1B:You are beckoned by the Avatar
 0x1B1C:You must return to the Avatar
+
+# Party, orders and modes, 0x1C00-0x1C2F.
+0x1C00:Leading %s
+0x1C01:Leading the Avatar
+0x1C02:No companion to lead
+0x1C03:%s has fallen; leading the Avatar
+0x1C04:%s has left the party; leading the Avatar
+0x1C05:%s is out of the fight; leading the Avatar
+0x1C06:%s is another player's
+0x1C07:%s can't be led now
+0x1C08:Straying from the Avatar
+0x1C09:The Avatar needs you
+0x1C0A:Hold here!
+0x1C0B:Journey Onward!
+0x1C0C:The party holds
+0x1C0D:The party follows
+0x1C0E:Orders
+0x1C0F:Follow
+0x1C10:Hold
+0x1C11:Stop
+0x1C12:Orders: %s
+0x1C13:Shortcut: %s
+0x1C14:The party follows you
+0x1C15:The party holds where it stands
+0x1C16:Take over your companion
+0x1C17:Follow the Avatar
+0x1C18:Combat Mode
+0x1C19:Peaceful Mode
+0x1C1A:Running
+0x1C1B:Walking
+0x1C1C:Window
+0x1C1D:%1's %2
+0x1C1E:The host saves the game
+0x1C1F:Lighting on
+0x1C20:Lighting off
+0x1C21:The controller needs the Target System (Game menu)
+0x1C22:No skill bar (Game menu, Class System)
+0x1C23:Skills
+0x1C24:Utilities
+0x1C25:Turn the page: %1 / %2
+
+# The party's formation, 0x1C30-0x1C3F.
+0x1C30:Change Party Formation
+0x1C31:Change Position (D-pad)  Confirm (%s)
+0x1C32:Navigate (D-pad)  Select (%1)  Finalize (%2)
+0x1C33:Change Position (arrows)  Confirm (space)
+0x1C34:Navigate (arrows)  Select (space)  Finalize (Escape)
+0x1C35:Only the host changes the party's order
+0x1C36:Too few companions to put in order
+0x1C37:South
+0x1C38:East
+
+# Battle orders, 0x1C40-0x1C5F.
+0x1C40:That isn't a foe
+0x1C41:Attack %s
+0x1C42:That isn't one of the party
+0x1C43:Protect %s
+0x1C44:Fight freely
+0x1C45:Attack target
+0x1C46:Protect
+0x1C47:Fall back
+0x1C48:* %s
+0x1C49:Attack who?
+0x1C4A:Protect who?
+0x1C4B:Target gone: fighting freely
+0x1C4C:Fighting freely
+0x1C4D:Attack
+
+# Keys named in hints, 0x1C60-0x1C6F: as printed on the keyboard.
+0x1C60:Space
+0x1C61:Shift+Space
+0x1C62:Alt+Space
+0x1C63:Option+Space
+0x1C64:Ctrl+Space
+
+# The Keys page (Game menu, Input), 0x1C80-0x1CBF: the key, then what it does.
+0x1C80:Keys
+0x1C81:Keys...
+0x1C82:Targeting:
+0x1C83:Q / Shift+Q
+0x1C84:Next / previous person
+0x1C85:E / Shift+E
+0x1C86:Next / previous thing
+0x1C87:The hint's first action: talk, open, use...
+0x1C88:Its second: take all, drop, attack, view
+0x1C89:Its third: take, split a stack, give
+0x1C8A:Item menu: every action (More)
+0x1C8B:Escape
+0x1C8C:Clear the pick, close windows, menu
+0x1C8D:Combat on or off
+0x1C8E:Ctrl+C
+0x1C8F:In combat: orders for the party
+0x1C90:Moving and the party:
+0x1C91:Walk (doors open and close)
+0x1C92:Run or walk
+0x1C93:Shift+Tab
+0x1C94:Lead the next companion
+0x1C95:The party holds or follows
+0x1C96:I / 1 to 8
+0x1C97:Paperdolls
+0x1C98:Shift+I / Shift+1 to 8
+0x1C99:Backpacks
+0x1C9A:Shift+C
+0x1C9B:Sort the newest window
+0x1C9C:Eat: choose a food, then who
+0x1C9D:Ctrl+1 to 3
+0x1C9E:Skill or spell bar slots
+0x1C9F:Co-Op:
+0x1CA0:Enter or /
+0x1CA1:Chat (/ for commands)
+0x1CA2:Tab, held
+0x1CA3:Who plays whom
+0x1CA4:Chat log on or off
+0x1CA5:Choose a companion or spectate
+0x1CA6:Follow the Avatar, or take over
+0x1CA7:Watch the next player
+0x1CA8:%1  (page %2 of %3)
+
+# The Controller page and options, 0x1CC0-0x1CFF.
+0x1CC0:Shift; pointer up: left click, drag
+0x1CC1:Alt; pointer up: right click
+0x1CC2:Next person or creature
+0x1CC3:Next thing
+0x1CC4:Act on the pick
+0x1CC5:Run or walk
+0x1CC6:Next character
+0x1CC7:Next backpack
+0x1CC8:Player list (co-op, held)
+0x1CC9:Skills ring (held)
+0x1CCA:Utilities ring (held)
+0x1CCB:Chat phrases (coming)
+0x1CCC:Close the newest window
+0x1CCD:The party holds or follows
+0x1CCE:Sort the newest window
+0x1CCF:Item menu: every action (More)
+0x1CD0:Next window to the front
+0x1CD1:Arrange the open windows
+0x1CD2:Combat on or off
+0x1CD3:Paperdoll
+0x1CD4:Stats
+0x1CD5:Clear the pick, close, menu
+0x1CD6:Left stick
+0x1CD7:Walk
+0x1CD8:Right stick
+0x1CD9:Pointer
+0x1CDA:%s, held
+0x1CDB:Menus:
+0x1CDC:Up / Down, left stick
+0x1CDD:Move the highlight
+0x1CDE:Choose
+0x1CDF:%1 or %2
+0x1CE0:Back
+0x1CE1:Left / Right
+0x1CE2:Change a setting
+0x1CE3:By ten; Load/Save buttons
+0x1CE4:Conversations:
+0x1CE5:%1 / %2, Up / Down
+0x1CE6:Pick a reply
+0x1CE7:Say it; skip the intro
+0x1CE8:Bye
+0x1CE9:Up
+0x1CEA:Down
+0x1CEB:Left
+0x1CEC:Right
+0x1CED:Controller:
+0x1CEE:Pointer speed:
+0x1CEF:Pointer hides after:
+0x1CF0:Swap %1 and %2:
+0x1CF1:Buttons...
+0x1CF2:Needs the Target System on
+0x1CF3:Slowest
+0x1CF4:Slow
+0x1CF5:Normal
+0x1CF6:Fast
+0x1CF7:Fastest
+
+# Options pages, 0x1D00-0x1D3F: Lighting, Input, the Target System's, Game Engine.
+0x1D00:Lighting:
+0x1D01:Shadows:
+0x1D02:Strength:
+0x1D03:Sunlight:
+0x1D04:Night edges:
+0x1D05:Colour:
+0x1D06:Off
+0x1D07:On
+0x1D08:Soft
+0x1D09:Hard
+0x1D0A:Low
+0x1D0B:Medium
+0x1D0C:High
+0x1D0D:Soft
+0x1D0E:Bright
+0x1D0F:Subtle
+0x1D10:Deeper
+0x1D11:Full colour
+0x1D12:Game palette
+0x1D13:WASD movement:
+0x1D14:Gumps pause game (not in co-op):
+0x1D15:Enable (Q, E, Space):
+0x1D16:Smart pickup placement:
+0x1D17:Sort container (Shift+C):
+0x1D18:Q: party out of combat:
+0x1D19:E: loot (gold, gems, equipment):
+0x1D1A:E: decor (dishes, papers):
+0x1D1B:E: furniture (chairs, candles):
+0x1D1C:E: doors, hidden walls, lamps:
+0x1D1D:E: usable (levers, buckets):
+0x1D1E:E: signs, plaques, graves:
+
+# Lobby problems, 0x1D40-0x1D5F.  %s is the lobby's or the system's own
+# words, in English.
+0x1D40:Hosting needs the Mac or Windows app
+0x1D41:That code is too long
+0x1D42:This build has no lobby codes
+0x1D43:This build has no lobby codes; join by address
+0x1D44:The connection closed
+0x1D45:Connection error: %s
+0x1D46:Send failed: %s
+0x1D47:Could not connect through the lobby (timed out)
+0x1D48:Lobby error: %s
+0x1D49:Could not reach the lobby
+0x1D4A:The lobby closed the code
+0x1D4B:Lobby error
+0x1D4C:No direct connection could be made to the host
+0x1D4D:The host stopped hosting
+0x1D4E:Could not open the lobby (%s)
+0x1D4F:Could not reach the lobby (%s)
+0x1D50:The lobby closed the connection
+0x1D51:In a browser, join with the host's lobby code

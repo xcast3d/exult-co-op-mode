@@ -45,6 +45,7 @@
 #include "gamewin.h"
 #include "items.h"
 #include "touchui.h"
+#include "qotcmsg.h"
 
 #include <cstring>
 #include <iostream>
@@ -188,7 +189,7 @@ void InputOptions_gump::build_buttons() {
 
 	buttons[id_wasd_movement] = std::make_unique<InputTextToggle>(
 			this, &InputOptions_gump::toggle_wasd_movement, yesNo, wasd_movement,
-			get_button_pos_for_label("WASD movement:"), yForRow(++y_index), 44);
+			get_button_pos_for_label(Qotc_msg(qm::wasd)), yForRow(++y_index), 44);
 
 	// Risize to fit all
 	ResizeWidthToFitWidgets(tcb::span(buttons.data() + id_first, id_count));
@@ -227,7 +228,7 @@ InputOptions_gump::InputOptions_gump() : Modal_gump(nullptr, -1) {
 			= std::make_unique<InputOptions_button>(this, &InputOptions_gump::cancel, Strings::CANCEL(), 75, yForRow(12), 50);
 	// Friend Mode: the Keys page (the keyboard's Friend Mode keys).
 	buttons[id_keys]
-			= std::make_unique<InputOptions_button>(this, &InputOptions_gump::show_keys, "Keys...", label_margin + 0, yForRow(10), 60);
+			= std::make_unique<InputOptions_button>(this, &InputOptions_gump::show_keys, Qotc_msg(qm::keys_button), label_margin + 0, yForRow(10), 60);
 
 	build_buttons();
 }
@@ -294,7 +295,7 @@ void InputOptions_gump::paint() {
 	font->paint_text(iwin->get_ib8(), Strings::Itemhelpermenu_(), x + label_margin, y + yForRow(++y_index) + 1);
 	font->paint_text(iwin->get_ib8(), Strings::DPadscreenlocation_(), x + label_margin, y + yForRow(++y_index) + 1);
 	font->paint_text(iwin->get_ib8(), Strings::PathfindwithLongTouch_(), x + label_margin, y + yForRow(++y_index) + 1);
-	font->paint_text(iwin->get_ib8(), "WASD movement:", x + label_margin, y + yForRow(++y_index) + 1);
+	font->paint_text(iwin->get_ib8(), Qotc_msg(qm::wasd), x + label_margin, y + yForRow(++y_index) + 1);
 
 	paint_focus();    // Controller support: the highlight.
 	gwin->set_painted();
@@ -309,17 +310,10 @@ using TargetingToggle         = CallbackToggleTextButton<TargetingOptions_gump>;
 
 // The label shown left of each setting's Yes/No button.
 const char* TargetingOptions_gump::label(int setting) {
-	static const char* const labels[set_count] = {"Enable (Q, E, Space):",
-			"Smart pickup placement:",
-			"Sort container (Shift+C):",
-			"Q: party out of combat:",
-			"E: loot (gold, gems, equipment):",
-			"E: decor (dishes, papers):",
-			"E: furniture (chairs, candles):",
-			"E: doors, hidden walls, lamps:",
-			"E: usable (levers, buckets):",
-			"E: signs, plaques, graves:"};
-	return labels[setting];
+	static const unsigned labels[set_count] = {qm::target_enable, qm::target_smart, qm::target_sort,
+			qm::target_q_party, qm::target_e_loot, qm::target_e_decor, qm::target_e_furniture, qm::target_e_doors,
+			qm::target_e_usable, qm::target_e_signs};
+	return Qotc_msg(labels[setting]);
 }
 
 TargetingOptions_gump::TargetingOptions_gump() : Modal_gump(nullptr, -1) {

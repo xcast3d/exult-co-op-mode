@@ -31,6 +31,8 @@
 #include <iostream>
 #include <vector>
 
+#include "qotcmsg.h"
+
 extern Configuration* config;
 extern bool           Friend_keyboard_targeting;    // The Target System (exult.cc): the pad's L1, R1, Cross...
 
@@ -506,13 +508,13 @@ const char* Type_label(SDL_Gamepad* pad, int input) {
 			 : type == SDL_GAMEPAD_TYPE_XBOXONE ? "Menu"
 			 : nintendo ? "+" : "Start";
 	case SDL_GAMEPAD_BUTTON_DPAD_UP:
-		return "Up";
+		return Qotc_msg(qm::pad_up);
 	case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
-		return "Down";
+		return Qotc_msg(qm::pad_down);
 	case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
-		return "Left";
+		return Qotc_msg(qm::pad_left);
 	case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
-		return "Right";
+		return Qotc_msg(qm::pad_right);
 	case SDL_GAMEPAD_BUTTON_SOUTH:
 		return "A";
 	case SDL_GAMEPAD_BUTTON_EAST:
@@ -1037,53 +1039,53 @@ using Page_row = std::pair<std::string, std::string>;    // The button, what it 
 std::string Describe(const Controller_binding& binding) {
 	switch (binding.action) {
 	case Controller_action::shift:
-		return "Shift; pointer up: left click, drag";
+		return Qotc_msg(qm::pad_shift);
 	case Controller_action::alt:
-		return "Alt; pointer up: right click";
+		return Qotc_msg(qm::pad_alt);
 	case Controller_action::target_person:
-		return "Next person or creature";
+		return Qotc_msg(qm::pad_next_person);
 	case Controller_action::target_thing:
-		return "Next thing";
+		return Qotc_msg(qm::pad_next_thing);
 	case Controller_action::target_act:
-		return "Act on the pick";
+		return Qotc_msg(qm::pad_act);
 	case Controller_action::toggle_run:
-		return "Run or walk";
+		return Qotc_msg(qm::pad_run);
 	case Controller_action::next_character:
-		return "Next character";
+		return Qotc_msg(qm::pad_next_character);
 	case Controller_action::backpack:
-		return "Next backpack";
+		return Qotc_msg(qm::pad_next_backpack);
 	case Controller_action::player_list:
-		return "Player list (co-op, held)";
+		return Qotc_msg(qm::pad_player_list);
 	case Controller_action::skills_ring:
-		return "Skills ring (held)";
+		return Qotc_msg(qm::pad_skills);
 	case Controller_action::utilities_ring:
-		return "Utilities ring (held)";
+		return Qotc_msg(qm::pad_utilities);
 	case Controller_action::chat_phrases:
-		return "Chat phrases (coming)";
+		return Qotc_msg(qm::pad_chat);
 	case Controller_action::close_window:
-		return "Close the newest window";
+		return Qotc_msg(qm::pad_close);
 	case Controller_action::hold_follow:
-		return "The party holds or follows";
+		return Qotc_msg(qm::pad_hold);
 	case Controller_action::sort_window:
-		return "Sort the newest window";
+		return Qotc_msg(qm::pad_sort);
 	case Controller_action::item_menu:
-		return "Item menu: every action (More)";
+		return Qotc_msg(qm::pad_item_menu);
 	case Controller_action::next_window:
-		return "Next window to the front";
+		return Qotc_msg(qm::pad_next_window);
 	case Controller_action::arrange_windows:
-		return "Arrange the open windows";
+		return Qotc_msg(qm::pad_arrange);
 	case Controller_action::key_binding:
 		if (binding.name == "TOGGLE_COMBAT") {
-			return "Combat on or off";
+			return Qotc_msg(qm::pad_combat);
 		}
 		if (binding.name == "INVENTORY") {
-			return "Paperdoll";
+			return Qotc_msg(qm::pad_paperdoll);
 		}
 		if (binding.name == "STATS") {
-			return "Stats";
+			return Qotc_msg(qm::pad_stats);
 		}
 		if (binding.name == "CLOSE_OR_MENU") {
-			return "Clear the pick, close, menu";
+			return Qotc_msg(qm::pad_escape);
 		}
 		{
 			std::string text = binding.name;    // Another key action: its name.
@@ -1098,7 +1100,8 @@ std::string Describe(const Controller_binding& binding) {
 // Every page: the world's buttons (from the map), then the menus'.
 std::vector<std::vector<Page_row>> Page_rows() {
 	constexpr int        per_page = 10;
-	std::vector<Page_row> world{{"Left stick", "Walk"}, {"Right stick", "Pointer"}};
+	std::vector<Page_row> world{{Qotc_msg(qm::pad_left_stick), Qotc_msg(qm::pad_walk)},
+			{Qotc_msg(qm::pad_right_stick), Qotc_msg(qm::pad_pointer)}};
 	static const int order[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
 			SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
 			left_trigger, right_trigger, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK,
@@ -1114,7 +1117,7 @@ std::vector<std::vector<Page_row>> Page_rows() {
 		}
 		const std::string held = Describe(state.hold_map[Mapped_input(input)]);
 		if (!held.empty()) {
-			world.emplace_back(label + ", held", held);
+			world.emplace_back(Qotc_msg(qm::pad_held, label), held);
 		}
 	}
 	std::vector<std::vector<Page_row>> pages;
@@ -1127,16 +1130,16 @@ std::vector<std::vector<Page_row>> Page_rows() {
 	const std::string lb     = Input_label(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
 	const std::string rb     = Input_label(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
 	pages.push_back({
-			{"Menus:", ""},
-			{"Up / Down, left stick", "Move the highlight"},
-			{south, "Choose"},
-			{east + " or " + start, "Back"},
-			{"Left / Right", "Change a setting"},
-			{lb + " / " + rb, "By ten; Load/Save buttons"},
-			{"Conversations:", ""},
-			{lb + " / " + rb + ", Up / Down", "Pick a reply"},
-			{south, "Say it; skip the intro"},
-			{start, "Bye"},
+			{Qotc_msg(qm::pad_menus), ""},
+			{Qotc_msg(qm::pad_up_down), Qotc_msg(qm::pad_move_highlight)},
+			{south, Qotc_msg(qm::pad_choose)},
+			{Qotc_msg(qm::pad_or, {east, start}), Qotc_msg(qm::pad_back)},
+			{Qotc_msg(qm::pad_left_right), Qotc_msg(qm::pad_change)},
+			{lb + " / " + rb, Qotc_msg(qm::pad_by_ten)},
+			{Qotc_msg(qm::pad_conversations), ""},
+			{Qotc_msg(qm::pad_reply_keys, {lb, rb}), Qotc_msg(qm::pad_pick_reply)},
+			{south, Qotc_msg(qm::pad_say_it)},
+			{start, Qotc_msg(qm::pad_bye)},
 	});
 	return pages;
 }
@@ -1191,8 +1194,8 @@ public:
 			button->paint();
 		}
 		Image_buffer8*    ib    = gwin->get_win()->get_ib8();
-		const std::string heading = title + "  (page " + std::to_string(page + 1) + " of "
-									+ std::to_string(pages.size()) + ")";
+		const std::string heading
+				= Qotc_msg(qm::page_of, {title, std::to_string(page + 1), std::to_string(pages.size())});
 		font->paint_text(ib, heading.c_str(), x + label_margin, y + yForRow(0) + 1);
 		int row = 1;
 		for (const auto& [label, desc] : pages[page]) {
@@ -1239,7 +1242,7 @@ void Controller_show_pages(const std::string& title, const std::vector<std::vect
 }
 
 void Controller_buttons_page() {
-	Controller_show_pages("Controller", Page_rows());
+	Controller_show_pages(Qotc_msg(qm::menu_controller), Page_rows());
 }
 
 // The radial menus.
@@ -1706,7 +1709,7 @@ int Controller_choose(const std::string& title, const std::vector<std::string>& 
 // The Controller settings page (controller-plan.md, step 11).
 namespace {
 constexpr std::array<int, 5>         speed_values{50, 75, 100, 150, 200};
-constexpr std::array<const char*, 5> speed_names{"Slowest", "Slow", "Normal", "Fast", "Fastest"};
+constexpr std::array<unsigned, 5>    speed_names{qm::speed_slowest, qm::speed_slow, qm::speed_normal, qm::speed_fast, qm::speed_fastest};
 constexpr std::array<int, 4>         hide_values{3000, 5000, 10000, 30000};
 constexpr std::array<const char*, 4> hide_names{"3 s", "5 s", "10 s", "30 s"};
 
@@ -1736,13 +1739,13 @@ class Controller_options_gump : public Modal_gump {
 	const char* label(int setting) const {
 		switch (setting) {
 		case set_enabled:
-			return "Controller:";
+			return Qotc_msg(qm::pad_enable);
 		case set_swap:
 			return swap_label.c_str();
 		case set_speed:
-			return "Pointer speed:";
+			return Qotc_msg(qm::pad_speed);
 		default:
-			return "Pointer hides after:";
+			return Qotc_msg(qm::pad_hide);
 		}
 	}
 
@@ -1774,16 +1777,18 @@ class Controller_options_gump : public Modal_gump {
 public:
 	Controller_options_gump() : Modal_gump(nullptr, -1) {
 		// "Swap Cross and Circle", "Swap A and B": the pad's own names, by position.
-		swap_label = "Swap " + Input_label(SDL_GAMEPAD_BUTTON_SOUTH) + " and " + Input_label(SDL_GAMEPAD_BUTTON_EAST)
-					 + ":";
+		swap_label = Qotc_msg(qm::pad_swap, {Input_label(SDL_GAMEPAD_BUTTON_SOUTH), Input_label(SDL_GAMEPAD_BUTTON_EAST)});
 		settings[set_enabled] = state.enabled ? 1 : 0;
 		settings[set_swap]    = state.swap_south ? 1 : 0;
 		settings[set_speed]   = Nearest(speed_values, state.speed);
 		settings[set_hide]    = Nearest(hide_values, state.hide_ms);
 		SetProceduralBackground(TileRect(0, 0, 100, yForRow(set_count + 3)), -1);
 		const std::vector<std::string> yes_no{GumpStrings::No(), GumpStrings::Yes()};
-		const std::vector<std::string> on_off{"Off", "On"};
-		const std::vector<std::string> speeds(speed_names.begin(), speed_names.end());
+		const std::vector<std::string> on_off{Qotc_msg(qm::opt_off), Qotc_msg(qm::opt_on)};
+		std::vector<std::string> speeds;
+		for (const unsigned name : speed_names) {
+			speeds.emplace_back(Qotc_msg(name));
+		}
 		const std::vector<std::string> hides(hide_names.begin(), hide_names.end());
 		buttons[id_enabled] = std::make_unique<Toggle>(this, &Controller_options_gump::toggle_enabled, on_off,
 				settings[set_enabled], get_button_pos_for_label(label(set_enabled)), yForRow(0), 50);
@@ -1794,7 +1799,7 @@ public:
 		buttons[id_hide]    = std::make_unique<Toggle>(this, &Controller_options_gump::toggle_hide, hides,
 				   settings[set_hide], get_button_pos_for_label(label(set_hide)), yForRow(3), 50);
 		buttons[id_buttons] = std::make_unique<Button>(
-				this, &Controller_options_gump::show_buttons, "Buttons...", label_margin + 0, yForRow(set_count), 70);
+				this, &Controller_options_gump::show_buttons, Qotc_msg(qm::pad_buttons), label_margin + 0, yForRow(set_count), 70);
 		buttons[id_ok]
 				= std::make_unique<Button>(this, &Controller_options_gump::close, GumpStrings::OK(), 25, yForRow(set_count + 2), 50);
 		buttons[id_cancel] = std::make_unique<Button>(
@@ -1831,7 +1836,7 @@ public:
 		}
 		if (!Friend_keyboard_targeting) {
 			// The pad picks and acts through the Target System.
-			font->paint_text(ib, "Needs the Target System on", x + label_margin, y + yForRow(set_count + 1) + 1);
+			font->paint_text(ib, Qotc_msg(qm::pad_needs_target_system), x + label_margin, y + yForRow(set_count + 1) + 1);
 		}
 		paint_focus();
 		gwin->set_painted();

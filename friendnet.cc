@@ -6,6 +6,7 @@
 
 #include "friendconn.h"
 #include "sha1/sha1.h"
+#include "qotcmsg.h"
 
 #include <algorithm>
 #include <cstring>
@@ -202,7 +203,7 @@ bool Friend_mode_session::start_guest(
 #ifdef __EMSCRIPTEN__
 		// A browser can't open a connection to an address, only through
 		// the lobby.
-		link_problem = "In a browser, join with the host's lobby code";
+		link_problem = Qotc_msg(qm::lobby_browser_code);
 		std::cerr << "Friend Mode: " << link_problem << std::endl;
 		return false;
 #endif

@@ -88,6 +88,7 @@
 #include "qotcversion.h"
 #include "version.h"
 #include "virstone.h"
+#include "qotcmsg.h"
 
 #include <algorithm>
 #include <cstdarg>
@@ -2568,7 +2569,7 @@ static bool Open_door_ahead(Game_window* gwin, Actor* actor, const Tile_coord& t
 	last_door = weak_from_obj(door);
 	last_time = now;
 	if (door->get_framenum() % 4 >= 2) {
-		gwin->get_effects()->add_text("Locked", door);
+		gwin->get_effects()->add_text(Qotc_msg(qm::locked), door);
 		return true;
 	}
 	// Remember it, to close it once the party is through.
@@ -3526,7 +3527,7 @@ void Game_window::double_clicked_object(Game_object* obj, bool gump) {
 		// objects guests may use: the host uses them and shares the result.
 		if (!clicked_actor && !obj->get_owner() && obj->get_info().is_door()) {
 			if (obj->get_framenum() % 4 >= 2) {
-				effects->add_text("Locked", obj);
+				effects->add_text(Qotc_msg(qm::locked), obj);
 			} else {
 				Friend_mode_request_object_use(obj);
 			}
@@ -3537,7 +3538,7 @@ void Game_window::double_clicked_object(Game_object* obj, bool gump) {
 			return;
 		}
 		if (!clicked_actor && obj->get_info().is_container_locked()) {
-			effects->add_text("Locked", obj);    // A key or lockpick opens it.
+			effects->add_text(Qotc_msg(qm::locked), obj);    // A key or lockpick opens it.
 			return;
 		}
 		if (!clicked_actor && Friend_mode_guest_local_item(obj)) {
@@ -3559,7 +3560,7 @@ void Game_window::double_clicked_object(Game_object* obj, bool gump) {
 		// through the dedicated paths above.  Anything else with a script
 		// (people, story objects) is the Avatar's to use.
 		if (clicked_actor || usecode->function_exists(obj->get_usecode())) {
-			effects->add_text("The Avatar must do this", obj);
+			effects->add_text(Qotc_msg(qm::avatar_must), obj);
 		} else {
 			Mouse::mouse()->flash_shape(Mouse::redx);
 		}
@@ -3573,7 +3574,7 @@ void Game_window::double_clicked_object(Game_object* obj, bool gump) {
 		const int shape = obj->get_shapenum();
 		if (!clicked_actor && !obj->get_owner() && (obj->get_info().is_door() || Friend_mode_guest_usable_shape(shape))) {
 			if (obj->get_info().is_door() && obj->get_framenum() % 4 >= 2) {
-				effects->add_text("Locked", obj);
+				effects->add_text(Qotc_msg(qm::locked), obj);
 			} else {
 				effects->remove_text_effects();
 				Friend_mode_lead_use_object(obj, controlled);
@@ -3581,7 +3582,7 @@ void Game_window::double_clicked_object(Game_object* obj, bool gump) {
 			return;
 		}
 		if (!clicked_actor && obj->get_info().is_container_locked()) {
-			effects->add_text("Locked", obj);    // A key or lockpick opens it.
+			effects->add_text(Qotc_msg(qm::locked), obj);    // A key or lockpick opens it.
 			return;
 		}
 		const Friend_item_use lead_use
@@ -3616,7 +3617,7 @@ void Game_window::double_clicked_object(Game_object* obj, bool gump) {
 			return;
 		}
 		if (usecode->function_exists(obj->get_usecode())) {
-			effects->add_text("The Avatar must do this", obj);
+			effects->add_text(Qotc_msg(qm::avatar_must), obj);
 		} else {
 			Mouse::mouse()->flash_shape(Mouse::redx);
 		}

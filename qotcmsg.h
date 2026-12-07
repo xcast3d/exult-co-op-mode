@@ -441,6 +441,228 @@ constexpr unsigned foe_ask              = 0x17DA;    // Ask
 constexpr unsigned foe_auto             = 0x17DB;    // Auto
 constexpr unsigned exp_killing_blow     = 0x17DC;    // Killing blow
 constexpr unsigned exp_shared           = 0x17DD;    // Shared
+
+// Party, orders and modes, 0x1C00-0x1C2F.
+constexpr unsigned leading                  = 0x1C00;    // Leading %s
+constexpr unsigned leading_avatar           = 0x1C01;    // Leading the Avatar
+constexpr unsigned no_one_to_lead           = 0x1C02;    // No companion to lead
+constexpr unsigned fallen_leading           = 0x1C03;    // %s has fallen; leading the Avatar
+constexpr unsigned left_leading             = 0x1C04;    // %s has left the party; leading the Avatar
+constexpr unsigned out_leading              = 0x1C05;    // %s is out of the fight; leading the Avatar
+constexpr unsigned lead_another_players     = 0x1C06;    // %s is another player's
+constexpr unsigned cant_lead                = 0x1C07;    // %s can't be led now
+constexpr unsigned straying                 = 0x1C08;    // Straying from the Avatar
+constexpr unsigned avatar_needs_you         = 0x1C09;    // The Avatar needs you
+constexpr unsigned call_hold                = 0x1C0A;    // Hold here!
+constexpr unsigned call_follow              = 0x1C0B;    // Journey Onward!
+constexpr unsigned party_holds              = 0x1C0C;    // The party holds
+constexpr unsigned party_follows            = 0x1C0D;    // The party follows
+constexpr unsigned button_orders            = 0x1C0E;    // Orders
+constexpr unsigned button_follow            = 0x1C0F;    // Follow
+constexpr unsigned button_hold              = 0x1C10;    // Hold
+constexpr unsigned button_stop              = 0x1C11;    // Stop
+constexpr unsigned orders_now               = 0x1C12;    // Orders: %s
+constexpr unsigned shortcut                 = 0x1C13;    // Shortcut: %s
+constexpr unsigned follows_you              = 0x1C14;    // The party follows you
+constexpr unsigned holds_here               = 0x1C15;    // The party holds where it stands
+constexpr unsigned take_over                = 0x1C16;    // Take over your companion
+constexpr unsigned follow_avatar            = 0x1C17;    // Follow the Avatar
+constexpr unsigned combat_mode              = 0x1C18;    // Combat Mode
+constexpr unsigned peaceful_mode            = 0x1C19;    // Peaceful Mode
+constexpr unsigned running                  = 0x1C1A;    // Running
+constexpr unsigned walking                  = 0x1C1B;    // Walking
+constexpr unsigned window                   = 0x1C1C;    // Window
+constexpr unsigned whose_window             = 0x1C1D;    // %1's %2
+constexpr unsigned host_saves               = 0x1C1E;    // The host saves the game
+constexpr unsigned lighting_on              = 0x1C1F;    // Lighting on
+constexpr unsigned lighting_off             = 0x1C20;    // Lighting off
+constexpr unsigned pad_needs_targeting      = 0x1C21;    // The controller needs the Target System (Game menu)
+constexpr unsigned no_skill_bar             = 0x1C22;    // No skill bar (Game menu, Class System)
+constexpr unsigned ring_skills              = 0x1C23;    // Skills
+constexpr unsigned ring_utilities           = 0x1C24;    // Utilities
+constexpr unsigned turn_the_page            = 0x1C25;    // Turn the page: %1 / %2
+// The party's formation, 0x1C30-0x1C3F.
+constexpr unsigned formation                = 0x1C30;    // Change Party Formation
+constexpr unsigned formation_pad_held       = 0x1C31;    // Change Position (D-pad)  Confirm (%s)
+constexpr unsigned formation_pad            = 0x1C32;    // Navigate (D-pad)  Select (%1)  Finalize (%2)
+constexpr unsigned formation_keys_held      = 0x1C33;    // Change Position (arrows)  Confirm (space)
+constexpr unsigned formation_keys           = 0x1C34;    // Navigate (arrows)  Select (space)  Finalize (Escape)
+constexpr unsigned formation_host_only      = 0x1C35;    // Only the host changes the party's order
+constexpr unsigned formation_too_few        = 0x1C36;    // Too few companions to put in order
+constexpr unsigned pad_south                = 0x1C37;    // South
+constexpr unsigned pad_east                 = 0x1C38;    // East
+// Battle orders, 0x1C40-0x1C5F.
+constexpr unsigned isnt_a_foe               = 0x1C40;    // That isn't a foe
+constexpr unsigned order_attack_who         = 0x1C41;    // Attack %s
+constexpr unsigned not_party                = 0x1C42;    // That isn't one of the party
+constexpr unsigned order_protect_who        = 0x1C43;    // Protect %s
+constexpr unsigned order_freely             = 0x1C44;    // Fight freely
+constexpr unsigned order_attack             = 0x1C45;    // Attack target
+constexpr unsigned order_protect            = 0x1C46;    // Protect
+constexpr unsigned order_fall_back          = 0x1C47;    // Fall back
+constexpr unsigned order_current            = 0x1C48;    // * %s
+constexpr unsigned attack_who               = 0x1C49;    // Attack who?
+constexpr unsigned protect_who              = 0x1C4A;    // Protect who?
+constexpr unsigned target_gone              = 0x1C4B;    // Target gone: fighting freely
+constexpr unsigned fighting_freely          = 0x1C4C;    // Fighting freely
+constexpr unsigned orders_attack            = 0x1C4D;    // Attack
+// Keys named in hints, 0x1C60-0x1C6F: as printed on the keyboard.
+constexpr unsigned key_space                = 0x1C60;    // Space
+constexpr unsigned key_shift_space          = 0x1C61;    // Shift+Space
+constexpr unsigned key_alt_space            = 0x1C62;    // Alt+Space
+constexpr unsigned key_option_space         = 0x1C63;    // Option+Space
+constexpr unsigned key_ctrl_space           = 0x1C64;    // Ctrl+Space
+// The Keys page (Game menu, Input), 0x1C80-0x1CBF: the key, then what it does.
+constexpr unsigned keys_title               = 0x1C80;    // Keys
+constexpr unsigned keys_button              = 0x1C81;    // Keys...
+constexpr unsigned keys_targeting           = 0x1C82;    // Targeting:
+constexpr unsigned keys_q                   = 0x1C83;    // Q / Shift+Q
+constexpr unsigned keys_q_does              = 0x1C84;    // Next / previous person
+constexpr unsigned keys_e                   = 0x1C85;    // E / Shift+E
+constexpr unsigned keys_e_does              = 0x1C86;    // Next / previous thing
+constexpr unsigned keys_space_does          = 0x1C87;    // The hint's first action: talk, open, use...
+constexpr unsigned keys_shift_space_does    = 0x1C88;    // Its second: take all, drop, attack, view
+constexpr unsigned keys_alt_space_does      = 0x1C89;    // Its third: take, split a stack, give
+constexpr unsigned keys_ctrl_space_does     = 0x1C8A;    // Item menu: every action (More)
+constexpr unsigned keys_escape              = 0x1C8B;    // Escape
+constexpr unsigned keys_escape_does         = 0x1C8C;    // Clear the pick, close windows, menu
+constexpr unsigned keys_c_does              = 0x1C8D;    // Combat on or off
+constexpr unsigned keys_ctrl_c              = 0x1C8E;    // Ctrl+C
+constexpr unsigned keys_ctrl_c_does         = 0x1C8F;    // In combat: orders for the party
+constexpr unsigned keys_moving              = 0x1C90;    // Moving and the party:
+constexpr unsigned keys_wasd_does           = 0x1C91;    // Walk (doors open and close)
+constexpr unsigned keys_r_does              = 0x1C92;    // Run or walk
+constexpr unsigned keys_shift_tab           = 0x1C93;    // Shift+Tab
+constexpr unsigned keys_shift_tab_does      = 0x1C94;    // Lead the next companion
+constexpr unsigned keys_y_does              = 0x1C95;    // The party holds or follows
+constexpr unsigned keys_i                   = 0x1C96;    // I / 1 to 8
+constexpr unsigned keys_i_does              = 0x1C97;    // Paperdolls
+constexpr unsigned keys_shift_i             = 0x1C98;    // Shift+I / Shift+1 to 8
+constexpr unsigned keys_shift_i_does        = 0x1C99;    // Backpacks
+constexpr unsigned keys_shift_c             = 0x1C9A;    // Shift+C
+constexpr unsigned keys_shift_c_does        = 0x1C9B;    // Sort the newest window
+constexpr unsigned keys_f_does              = 0x1C9C;    // Eat: choose a food, then who
+constexpr unsigned keys_ctrl_1              = 0x1C9D;    // Ctrl+1 to 3
+constexpr unsigned keys_ctrl_1_does         = 0x1C9E;    // Skill or spell bar slots
+constexpr unsigned keys_coop                = 0x1C9F;    // Co-Op:
+constexpr unsigned keys_enter               = 0x1CA0;    // Enter or /
+constexpr unsigned keys_enter_does          = 0x1CA1;    // Chat (/ for commands)
+constexpr unsigned keys_tab                 = 0x1CA2;    // Tab, held
+constexpr unsigned keys_tab_does            = 0x1CA3;    // Who plays whom
+constexpr unsigned keys_l_does              = 0x1CA4;    // Chat log on or off
+constexpr unsigned keys_j_does              = 0x1CA5;    // Choose a companion or spectate
+constexpr unsigned keys_y_guest_does        = 0x1CA6;    // Follow the Avatar, or take over
+constexpr unsigned keys_x_does              = 0x1CA7;    // Watch the next player
+constexpr unsigned page_of                  = 0x1CA8;    // %1  (page %2 of %3)
+// The Controller page and options, 0x1CC0-0x1CFF.
+constexpr unsigned pad_shift                = 0x1CC0;    // Shift; pointer up: left click, drag
+constexpr unsigned pad_alt                  = 0x1CC1;    // Alt; pointer up: right click
+constexpr unsigned pad_next_person          = 0x1CC2;    // Next person or creature
+constexpr unsigned pad_next_thing           = 0x1CC3;    // Next thing
+constexpr unsigned pad_act                  = 0x1CC4;    // Act on the pick
+constexpr unsigned pad_run                  = 0x1CC5;    // Run or walk
+constexpr unsigned pad_next_character       = 0x1CC6;    // Next character
+constexpr unsigned pad_next_backpack        = 0x1CC7;    // Next backpack
+constexpr unsigned pad_player_list          = 0x1CC8;    // Player list (co-op, held)
+constexpr unsigned pad_skills               = 0x1CC9;    // Skills ring (held)
+constexpr unsigned pad_utilities            = 0x1CCA;    // Utilities ring (held)
+constexpr unsigned pad_chat                 = 0x1CCB;    // Chat phrases (coming)
+constexpr unsigned pad_close                = 0x1CCC;    // Close the newest window
+constexpr unsigned pad_hold                 = 0x1CCD;    // The party holds or follows
+constexpr unsigned pad_sort                 = 0x1CCE;    // Sort the newest window
+constexpr unsigned pad_item_menu            = 0x1CCF;    // Item menu: every action (More)
+constexpr unsigned pad_next_window          = 0x1CD0;    // Next window to the front
+constexpr unsigned pad_arrange              = 0x1CD1;    // Arrange the open windows
+constexpr unsigned pad_combat               = 0x1CD2;    // Combat on or off
+constexpr unsigned pad_paperdoll            = 0x1CD3;    // Paperdoll
+constexpr unsigned pad_stats                = 0x1CD4;    // Stats
+constexpr unsigned pad_escape               = 0x1CD5;    // Clear the pick, close, menu
+constexpr unsigned pad_left_stick           = 0x1CD6;    // Left stick
+constexpr unsigned pad_walk                 = 0x1CD7;    // Walk
+constexpr unsigned pad_right_stick          = 0x1CD8;    // Right stick
+constexpr unsigned pad_pointer              = 0x1CD9;    // Pointer
+constexpr unsigned pad_held                 = 0x1CDA;    // %s, held
+constexpr unsigned pad_menus                = 0x1CDB;    // Menus:
+constexpr unsigned pad_up_down              = 0x1CDC;    // Up / Down, left stick
+constexpr unsigned pad_move_highlight       = 0x1CDD;    // Move the highlight
+constexpr unsigned pad_choose               = 0x1CDE;    // Choose
+constexpr unsigned pad_or                   = 0x1CDF;    // %1 or %2
+constexpr unsigned pad_back                 = 0x1CE0;    // Back
+constexpr unsigned pad_left_right           = 0x1CE1;    // Left / Right
+constexpr unsigned pad_change               = 0x1CE2;    // Change a setting
+constexpr unsigned pad_by_ten               = 0x1CE3;    // By ten; Load/Save buttons
+constexpr unsigned pad_conversations        = 0x1CE4;    // Conversations:
+constexpr unsigned pad_reply_keys           = 0x1CE5;    // %1 / %2, Up / Down
+constexpr unsigned pad_pick_reply           = 0x1CE6;    // Pick a reply
+constexpr unsigned pad_say_it               = 0x1CE7;    // Say it; skip the intro
+constexpr unsigned pad_bye                  = 0x1CE8;    // Bye
+constexpr unsigned pad_up                   = 0x1CE9;    // Up
+constexpr unsigned pad_down                 = 0x1CEA;    // Down
+constexpr unsigned pad_left                 = 0x1CEB;    // Left
+constexpr unsigned pad_right                = 0x1CEC;    // Right
+constexpr unsigned pad_enable               = 0x1CED;    // Controller:
+constexpr unsigned pad_speed                = 0x1CEE;    // Pointer speed:
+constexpr unsigned pad_hide                 = 0x1CEF;    // Pointer hides after:
+constexpr unsigned pad_swap                 = 0x1CF0;    // Swap %1 and %2:
+constexpr unsigned pad_buttons              = 0x1CF1;    // Buttons...
+constexpr unsigned pad_needs_target_system  = 0x1CF2;    // Needs the Target System on
+constexpr unsigned speed_slowest            = 0x1CF3;    // Slowest
+constexpr unsigned speed_slow               = 0x1CF4;    // Slow
+constexpr unsigned speed_normal             = 0x1CF5;    // Normal
+constexpr unsigned speed_fast               = 0x1CF6;    // Fast
+constexpr unsigned speed_fastest            = 0x1CF7;    // Fastest
+// Options pages, 0x1D00-0x1D3F: Lighting, Input, the Target System's, Game Engine.
+constexpr unsigned light_enabled            = 0x1D00;    // Lighting:
+constexpr unsigned light_shadows            = 0x1D01;    // Shadows:
+constexpr unsigned light_strength           = 0x1D02;    // Strength:
+constexpr unsigned light_sunlight           = 0x1D03;    // Sunlight:
+constexpr unsigned light_night              = 0x1D04;    // Night edges:
+constexpr unsigned light_colour             = 0x1D05;    // Colour:
+constexpr unsigned opt_off                  = 0x1D06;    // Off
+constexpr unsigned opt_on                   = 0x1D07;    // On
+constexpr unsigned shadows_soft             = 0x1D08;    // Soft
+constexpr unsigned shadows_hard             = 0x1D09;    // Hard
+constexpr unsigned strength_low             = 0x1D0A;    // Low
+constexpr unsigned strength_medium          = 0x1D0B;    // Medium
+constexpr unsigned strength_high            = 0x1D0C;    // High
+constexpr unsigned sun_soft                 = 0x1D0D;    // Soft
+constexpr unsigned sun_bright               = 0x1D0E;    // Bright
+constexpr unsigned night_subtle             = 0x1D0F;    // Subtle
+constexpr unsigned night_deeper             = 0x1D10;    // Deeper
+constexpr unsigned colour_full              = 0x1D11;    // Full colour
+constexpr unsigned colour_palette           = 0x1D12;    // Game palette
+constexpr unsigned wasd                     = 0x1D13;    // WASD movement:
+constexpr unsigned gumps_pause_coop         = 0x1D14;    // Gumps pause game (not in co-op):
+constexpr unsigned target_enable            = 0x1D15;    // Enable (Q, E, Space):
+constexpr unsigned target_smart             = 0x1D16;    // Smart pickup placement:
+constexpr unsigned target_sort              = 0x1D17;    // Sort container (Shift+C):
+constexpr unsigned target_q_party           = 0x1D18;    // Q: party out of combat:
+constexpr unsigned target_e_loot            = 0x1D19;    // E: loot (gold, gems, equipment):
+constexpr unsigned target_e_decor           = 0x1D1A;    // E: decor (dishes, papers):
+constexpr unsigned target_e_furniture       = 0x1D1B;    // E: furniture (chairs, candles):
+constexpr unsigned target_e_doors           = 0x1D1C;    // E: doors, hidden walls, lamps:
+constexpr unsigned target_e_usable          = 0x1D1D;    // E: usable (levers, buckets):
+constexpr unsigned target_e_signs           = 0x1D1E;    // E: signs, plaques, graves:
+// Lobby problems, 0x1D40-0x1D5F.  %s is the lobby's or the system's own
+// words, in English.
+constexpr unsigned lobby_host_app_only      = 0x1D40;    // Hosting needs the Mac or Windows app
+constexpr unsigned lobby_code_too_long      = 0x1D41;    // That code is too long
+constexpr unsigned lobby_no_codes           = 0x1D42;    // This build has no lobby codes
+constexpr unsigned lobby_no_codes_join      = 0x1D43;    // This build has no lobby codes; join by address
+constexpr unsigned lobby_connection_closed  = 0x1D44;    // The connection closed
+constexpr unsigned lobby_connection_error   = 0x1D45;    // Connection error: %s
+constexpr unsigned lobby_send_failed        = 0x1D46;    // Send failed: %s
+constexpr unsigned lobby_timed_out          = 0x1D47;    // Could not connect through the lobby (timed out)
+constexpr unsigned lobby_error_says         = 0x1D48;    // Lobby error: %s
+constexpr unsigned lobby_unreachable        = 0x1D49;    // Could not reach the lobby
+constexpr unsigned lobby_closed_code        = 0x1D4A;    // The lobby closed the code
+constexpr unsigned lobby_error              = 0x1D4B;    // Lobby error
+constexpr unsigned lobby_no_direct          = 0x1D4C;    // No direct connection could be made to the host
+constexpr unsigned lobby_host_stopped       = 0x1D4D;    // The host stopped hosting
+constexpr unsigned lobby_cant_open          = 0x1D4E;    // Could not open the lobby (%s)
+constexpr unsigned lobby_unreachable_why    = 0x1D4F;    // Could not reach the lobby (%s)
+constexpr unsigned lobby_closed_connection  = 0x1D50;    // The lobby closed the connection
+constexpr unsigned lobby_browser_code       = 0x1D51;    // In a browser, join with the host's lobby code
 }
 
 // Class skills.  A skill's name and description come from its id (the one
@@ -567,30 +789,40 @@ inline std::vector<unsigned char> Qotc_note_bytes(const Qotc_note& note) {
 	return bytes;
 }
 
-// The text of what came from another player, in this one's language: only
-// our own messages, names of printable characters (and message
-// references); empty if none.  Bytes that aren't a note are plain text,
-// printable characters only.
-inline std::string Qotc_note_text(const std::vector<unsigned char>& bytes) {
-	auto printable = [](unsigned char chr) {
-		return chr >= 32 && chr < 127;
-	};
-	if (!bytes.empty() && bytes[0] == qotc_note_byte) {
-		Qotc_note note(bytes.size() >= 3 ? (unsigned{bytes[1]} << 8) | bytes[2] : 0, {std::string()});
-		if (note.msg < qotc_msg_first || note.msg >= qotc_msg_end) {
-			return {};
-		}
-		for (std::size_t i = 3; i < bytes.size(); ++i) {
-			if (bytes[i] == 0) {
-				if (note.names.size() >= qotc_note_names_max) {
-					break;
-				}
-				note.names.emplace_back();
-			} else if (printable(bytes[i]) || (bytes[i] == static_cast<unsigned char>(qotc_ref_mark) && note.names.back().empty())) {
-				note.names.back() += static_cast<char>(bytes[i]);
+inline bool Qotc_printable(unsigned char chr) {
+	return chr >= 32 && chr < 127;
+}
+
+// A note that came from another player: only our own messages, names of
+// printable characters (and message references).  An empty note (msg 0)
+// if the bytes aren't one.
+inline Qotc_note Qotc_note_read(const std::vector<unsigned char>& bytes) {
+	if (bytes.empty() || bytes[0] != qotc_note_byte) {
+		return {};
+	}
+	Qotc_note note(bytes.size() >= 3 ? (unsigned{bytes[1]} << 8) | bytes[2] : 0, {std::string()});
+	if (note.msg < qotc_msg_first || note.msg >= qotc_msg_end) {
+		return {};
+	}
+	for (std::size_t i = 3; i < bytes.size(); ++i) {
+		if (bytes[i] == 0) {
+			if (note.names.size() >= qotc_note_names_max) {
+				break;
 			}
+			note.names.emplace_back();
+		} else if (Qotc_printable(bytes[i]) || (bytes[i] == static_cast<unsigned char>(qotc_ref_mark) && note.names.back().empty())) {
+			note.names.back() += static_cast<char>(bytes[i]);
 		}
-		return note.text();
+	}
+	return note;
+}
+
+// Its text, in this one's language; empty if none.  Bytes that aren't a
+// note are plain text, printable characters only.
+inline std::string Qotc_note_text(const std::vector<unsigned char>& bytes) {
+	auto printable = Qotc_printable;
+	if (!bytes.empty() && bytes[0] == qotc_note_byte) {
+		return Qotc_note_read(bytes).text();
 	}
 	std::string text;
 	for (const unsigned char chr : bytes) {

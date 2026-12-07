@@ -367,20 +367,20 @@ public:
 		const Relight::Settings& s = Relight::settings();
 		SetProceduralBackground(TileRect(0, 0, width, yForRow(row_ok + 1)), -1);
 		buttons[id_enabled]  = std::make_unique<Toggle>(this, &Lighting_options_gump::set_enabled,
-                std::vector<std::string>{"Off", "On"}, s.enabled ? 1 : 0, field_x, yForRow(row_enabled), field_width);
+                std::vector<std::string>{Qotc_msg(qm::opt_off), Qotc_msg(qm::opt_on)}, s.enabled ? 1 : 0, field_x, yForRow(row_enabled), field_width);
 		buttons[id_shadows]  = std::make_unique<Toggle>(this, &Lighting_options_gump::set_shadows,
-                std::vector<std::string>{"Soft", "Hard"}, s.soft ? 0 : 1, field_x, yForRow(row_shadows), field_width);
+                std::vector<std::string>{Qotc_msg(qm::shadows_soft), Qotc_msg(qm::shadows_hard)}, s.soft ? 0 : 1, field_x, yForRow(row_shadows), field_width);
 		buttons[id_strength] = std::make_unique<Toggle>(this, &Lighting_options_gump::set_strength,
-				std::vector<std::string>{"Low", "Medium", "High"}, s.strength, field_x, yForRow(row_strength),
+				std::vector<std::string>{Qotc_msg(qm::strength_low), Qotc_msg(qm::strength_medium), Qotc_msg(qm::strength_high)}, s.strength, field_x, yForRow(row_strength),
 				field_width);
 		buttons[id_sunlight] = std::make_unique<Toggle>(this, &Lighting_options_gump::set_sunlight,
-				std::vector<std::string>{"Off", "Soft", "Bright"}, s.sunlight, field_x, yForRow(row_sunlight),
+				std::vector<std::string>{Qotc_msg(qm::opt_off), Qotc_msg(qm::sun_soft), Qotc_msg(qm::sun_bright)}, s.sunlight, field_x, yForRow(row_sunlight),
 				field_width);
 		buttons[id_night]    = std::make_unique<Toggle>(this, &Lighting_options_gump::set_night,
-				std::vector<std::string>{"Off", "Subtle", "Deeper"}, s.night_edges, field_x, yForRow(row_night),
+				std::vector<std::string>{Qotc_msg(qm::opt_off), Qotc_msg(qm::night_subtle), Qotc_msg(qm::night_deeper)}, s.night_edges, field_x, yForRow(row_night),
 				field_width);
 		buttons[id_colour]   = std::make_unique<Toggle>(this, &Lighting_options_gump::set_colour,
-                std::vector<std::string>{"Full colour", "Game palette"}, s.full_colour ? 0 : 1, field_x,
+                std::vector<std::string>{Qotc_msg(qm::colour_full), Qotc_msg(qm::colour_palette)}, s.full_colour ? 0 : 1, field_x,
                 yForRow(row_colour), field_width);
 		buttons[id_ok]       = std::make_unique<Button>(
                 this, &Lighting_options_gump::close, GumpStrings::OK(), (width - 50) / 2, yForRow(row_ok), 50);
@@ -412,12 +412,12 @@ public:
 		auto           label = [&](int row, const char* text) {
             font->paint_text(iwin->get_ib8(), text, x + label_margin, y + yForRow(row) + 1);
 		};
-		label(row_enabled, "Lighting:");
-		label(row_shadows, "Shadows:");
-		label(row_strength, "Strength:");
-		label(row_sunlight, "Sunlight:");
-		label(row_night, "Night edges:");
-		label(row_colour, "Colour:");
+		label(row_enabled, Qotc_msg(qm::light_enabled));
+		label(row_shadows, Qotc_msg(qm::light_shadows));
+		label(row_strength, Qotc_msg(qm::light_strength));
+		label(row_sunlight, Qotc_msg(qm::light_sunlight));
+		label(row_night, Qotc_msg(qm::light_night));
+		label(row_colour, Qotc_msg(qm::light_colour));
 		paint_focus();    // Controller support: the highlight.
 		gwin->set_painted();
 	}

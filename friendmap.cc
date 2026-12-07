@@ -173,7 +173,8 @@ int         button_layer = -1;
 bool        button_shown = false;
 std::string button_drawn;               // The label it has.
 int         button_rect[4] = {0, 0, 0, 0};    // On screen: x, y, w, h.
-constexpr int button_w = 46;            // Game pixels, before the HUD's scale ("Follow" fits).
+constexpr int button_min_w = 46;        // Game pixels, before the HUD's scale ("Follow" fits).
+int           button_w     = button_min_w;    // Wider for a longer label (a translation's).
 constexpr int button_h = 13;
 
 void hide_corner_map() {
@@ -198,6 +199,17 @@ void hide_button() {
 // Exult's drawn button (as Basic_button's colours) with the label.
 void paint_button(const std::string& label) {
 	Game_window* gwin = Game_window::get_instance();
+	auto         font = fontManager.get_font("SMALL_BLACK_FONT");
+	// As wide as its label needs, growing to the left; never narrower than
+	// "Follow"'s.  A new width needs a new layer.
+	const int width = std::max(button_min_w, font ? font->get_text_width(label.c_str()) + 10 : 0);
+	if (button_layer >= 0 && width != button_w) {
+		gwin->destroy_layer(button_layer);
+		button_layer = -1;
+		button_shown = false;
+		button_rect[2] = 0;
+	}
+	button_w = width;
 	if (button_layer < 0) {
 		button_layer = gwin->create_layer("Hold button", button_w, button_h, 255, 0, minimap_layer_z);    // As the map.
 		if (button_layer < 0) {
@@ -216,7 +228,6 @@ void paint_button(const std::string& label) {
 		buffer->fill8(0);    // The black edge.
 		buffer->draw_beveled_box(1, 1, button_w - 2, button_h - 2, 1, background, background - 2, background - 2,
 								 background + 3, background + 4, background + 1);
-		auto font = fontManager.get_font("SMALL_BLACK_FONT");
 		if (font) {
 			// Fonts paint into the current render target.
 			Image_buffer8* prev = gwin->push_render_target(buffer);

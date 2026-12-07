@@ -203,11 +203,11 @@ void Order_attack(Game_object* obj) {
 	}
 	// Anyone alive outside the party, peaceful or not: it's the Avatar's call.
 	if (!foe || !Friend_mode_is_attackable(self, foe)) {
-		Friend_mode_battle_notice("That isn't a foe");
+		Friend_mode_battle_notice(Qotc_msg(qm::isnt_a_foe));
 		return;
 	}
 	Give_order(Order::attack, foe);
-	Friend_mode_battle_notice("Attack " + foe->get_npc_name());
+	Friend_mode_battle_notice(Qotc_msg(qm::order_attack_who, foe->get_npc_name()));
 }
 
 void Order_protect(Game_object* obj) {
@@ -216,11 +216,11 @@ void Order_protect(Game_object* obj) {
 		return;    // Escape.
 	}
 	if (!ward || ward->is_dead() || !Is_party(ward)) {
-		Friend_mode_battle_notice("That isn't one of the party");
+		Friend_mode_battle_notice(Qotc_msg(qm::not_party));
 		return;
 	}
 	Give_order(Order::protect, ward);
-	Friend_mode_battle_notice("Protect " + ward->get_npc_name());
+	Friend_mode_battle_notice(Qotc_msg(qm::order_protect_who, ward->get_npc_name()));
 }
 
 enum Menu_choice {
@@ -234,11 +234,12 @@ enum Menu_choice {
 vector<string> Menu_labels() {
 	const bool holding = Friend_mode_party_holding();
 	// The star: the order in force.
-	const auto entry = [holding](const char* name, Order order) {
-		return string(!holding && current_order == order ? "* " : "") + name;
+	const auto entry = [holding](unsigned name, Order order) {
+		return !holding && current_order == order ? Qotc_msg(qm::order_current, Qotc_msg(name)) : string(Qotc_msg(name));
 	};
-	return {entry("Fight freely", Order::freely), entry("Attack target", Order::attack), entry("Protect", Order::protect),
-			entry("Fall back", Order::fall_back), holding ? "* Follow" : "Hold"};
+	return {entry(qm::order_freely, Order::freely), entry(qm::order_attack, Order::attack),
+			entry(qm::order_protect, Order::protect), entry(qm::order_fall_back, Order::fall_back),
+			holding ? Qotc_msg(qm::order_current, Qotc_msg(qm::button_follow)) : string(Qotc_msg(qm::button_hold))};
 }
 
 // The orders that need no aiming.
@@ -249,7 +250,7 @@ void Apply_choice(int choice) {
 		break;
 	case choose_fall_back:
 		Give_order(Order::fall_back, nullptr);
-		Friend_mode_battle_notice("Fall back");
+		Friend_mode_battle_notice(Qotc_msg(qm::order_fall_back));
 		break;
 	case choose_hold: {
 		const bool holding = Friend_mode_party_holding();
@@ -263,11 +264,11 @@ void Apply_choice(int choice) {
 }
 
 void Open_menu() {
-	const int choice = Controller_choose("Orders", Menu_labels());
+	const int choice = Controller_choose(Qotc_msg(qm::button_orders), Menu_labels());
 	if (choice == choose_attack) {
-		Order_attack(Friend_mode_aim_for_orders("Attack who?"));
+		Order_attack(Friend_mode_aim_for_orders(Qotc_msg(qm::attack_who)));
 	} else if (choice == choose_protect) {
-		Order_protect(Friend_mode_aim_for_orders("Protect who?"));
+		Order_protect(Friend_mode_aim_for_orders(Qotc_msg(qm::protect_who)));
 	} else {
 		Apply_choice(choice);
 	}
@@ -292,7 +293,7 @@ void Check_order() {
 		|| target->distance(leader) > order_lost_tiles) {
 		const bool attacking = current_order == Order::attack;
 		Clear_order();
-		Friend_mode_battle_notice(attacking ? "Target gone: fighting freely" : "Fighting freely");
+		Friend_mode_battle_notice(Qotc_msg(attacking ? qm::target_gone : qm::fighting_freely));
 		return;
 	}
 	static uint32 next_recall = 0;
@@ -1006,18 +1007,18 @@ void Friend_orders_request() {
 
 string Friend_orders_describe() {
 	if (Friend_mode_party_holding()) {
-		return "The party holds";
+		return Qotc_msg(qm::party_holds);
 	}
 	const Actor* target = Order_target();
 	switch (current_order) {
 	case Order::attack:
-		return target ? "Attack " + target->get_npc_name() : "Attack";
+		return target ? Qotc_msg(qm::order_attack_who, target->get_npc_name()) : string(Qotc_msg(qm::orders_attack));
 	case Order::protect:
-		return target ? "Protect " + target->get_npc_name() : "Protect";
+		return target ? Qotc_msg(qm::order_protect_who, target->get_npc_name()) : string(Qotc_msg(qm::order_protect));
 	case Order::fall_back:
-		return "Fall back";
+		return Qotc_msg(qm::order_fall_back);
 	default:
-		return "Fight freely";
+		return Qotc_msg(qm::order_freely);
 	}
 }
 
