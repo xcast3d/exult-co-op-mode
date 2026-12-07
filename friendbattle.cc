@@ -894,8 +894,9 @@ bool Friend_shield_block(Actor* defender, Game_object* attacker, int type) {
 		return false;
 	}
 	Gwin()->get_effects()->remove_text_effect(defender);
-	Gwin()->get_effects()->add_text("*block*", defender);
-	Friend_mode_note_speech(defender, "*block*");    // Guests see it too.
+	const char* block = Qotc_msg(qotc_msg_emotes + 0);    // "*block*"
+	Gwin()->get_effects()->add_text(block, defender);
+	Friend_mode_note_speech(defender, block);    // Guests see it too.
 	return true;
 }
 
@@ -919,7 +920,7 @@ void Friend_battle_announce_strike(Actor* target, Friend_strike_position positio
 		return;
 	}
 	next = battle_clock + announce_ms;
-	const char* text = position == friend_strike_back ? "*back stab*" : "*flanked*";
+	const char* text = Qotc_msg(qotc_msg_emotes + (position == friend_strike_back ? 2 : 1));    // "*back stab*", "*flanked*"
 	// With hit numbers on, the number here already says so (Actor::attacked).
 	if (!Combat::show_hits) {
 		// Exult drops new text over someone who already has some (2026-11-09:

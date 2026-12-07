@@ -67,6 +67,7 @@
 #include "gumps/Spellbook_gump.h"
 #include "shapeinf/gumpinf.h"
 #include "font_map.h"
+#include "qotcmsg.h"
 #include "friendammo.h"
 #include "friendbattle.h"
 #include "friendclass.h"
@@ -453,19 +454,19 @@ static void Friend_mode_log(const std::string& text, bool whisper = false) {
 // "*waves*" over it, and "Marc waves." in the log.  Quick gestures end by
 // themselves; kneeling and sitting last until the actor moves.
 struct Friend_emote {
-	const char* command;
-	const char* text;    // Over the actor.
-	const char* log;     // In the log, after the name.
+	const char* command;    // Typed, and sent to the host: never translated.
+	unsigned    text;       // Message over the actor ("*waves*").
+	unsigned    log;        // Message for the log, with the name ("%s waves.").
 	int         frame;
 	uint32      ms;    // How long the pose lasts, or 0 until it moves.
 };
 static const Friend_emote friend_emotes[] = {
-		{"/wave", "*waves*", "waves", Actor::raise1_frame, 1200},
-		{"/bow", "*bows*", "bows", Actor::bow_frame, 1500},
-		{"/point", "*points*", "points", Actor::reach1_frame, 1500},
-		{"/cheer", "*cheers*", "cheers", Actor::up_frame, 1500},
-		{"/kneel", "*kneels*", "kneels", Actor::kneel_frame, 0},
-		{"/sit", "*sits down*", "sits down", Actor::sit_frame, 0},
+		{"/wave", qotc_msg_chat_emotes + 0, qotc_msg_chat_emotes + 1, Actor::raise1_frame, 1200},
+		{"/bow", qotc_msg_chat_emotes + 2, qotc_msg_chat_emotes + 3, Actor::bow_frame, 1500},
+		{"/point", qotc_msg_chat_emotes + 4, qotc_msg_chat_emotes + 5, Actor::reach1_frame, 1500},
+		{"/cheer", qotc_msg_chat_emotes + 6, qotc_msg_chat_emotes + 7, Actor::up_frame, 1500},
+		{"/kneel", qotc_msg_chat_emotes + 8, qotc_msg_chat_emotes + 9, Actor::kneel_frame, 0},
+		{"/sit", qotc_msg_chat_emotes + 10, qotc_msg_chat_emotes + 11, Actor::sit_frame, 0},
 };
 
 static const Friend_emote* Friend_find_emote(const std::string& command) {
@@ -484,8 +485,8 @@ static void Friend_mode_show_chat(Actor* speaker, const std::string& sender, con
 	const std::string who  = sender.empty() ? std::string("Spectator") : sender;
 	std::string       line = who + ": " + text;
 	for (const Friend_emote& emote : friend_emotes) {
-		if (text == emote.text) {    // An emote comes as its "*waves*".
-			line = who + " " + emote.log + ".";
+		if (text == Qotc_msg(emote.text)) {    // An emote comes as its "*waves*".
+			line = Qotc_msg(emote.log, who);
 		}
 	}
 	Friend_mode_log(line);
@@ -613,9 +614,9 @@ static void Friend_mode_pose(Actor* actor, const Friend_emote& emote) {
 // Host: pose 'actor' for 'player' and tell everyone.
 static void Friend_mode_emote(Actor* actor, int player, const Friend_emote& emote) {
 	Friend_mode_pose(actor, emote);
-	Friend_mode_show_chat(actor, friend_session.player_name(player), emote.text);
+	Friend_mode_show_chat(actor, friend_session.player_name(player), Qotc_msg(emote.text));
 	if (friend_session.connected()) {
-		friend_session.send_chat(static_cast<uint32>(actor->get_npc_num()), player, emote.text);
+		friend_session.send_chat(static_cast<uint32>(actor->get_npc_num()), player, Qotc_msg(emote.text));
 	}
 }
 
@@ -8107,9 +8108,10 @@ static void Friend_mode_hold_idle(uint32 now) {
 		}
 		// Now and then, one of them says something (one at a time, half a
 		// minute or so apart).
-		static constexpr const char* lines[] = {"*yawn*", "Ho hum...", "*sigh*", "Hmm...", "*stretches*", "*whistles*"};
+		// "*yawn*", "Ho hum...", "*sigh*", "Hmm...", "*stretches*", "*whistles*".
+		constexpr unsigned idle_lines = 6;
 		if (now >= friend_hold_line_at && std::rand() % 5 == 0) {
-			const char* line = lines[std::rand() % (sizeof(lines) / sizeof(lines[0]))];
+			const char* line = Qotc_msg(qotc_msg_idle + std::rand() % idle_lines);
 			gwin->get_effects()->remove_text_effect(npc);
 			npc->say(line);
 			Friend_hold_log("%d says %s", num, line);
@@ -10350,7 +10352,7 @@ static bool Friend_mode_take_chats() {
 			// An emote: pose it here too.  The host's frame for a guest's own
 			// companion comes with the step it echoes, which the guest ignores.
 			for (const Friend_emote& emote : friend_emotes) {
-				if (incoming_chat == emote.text) {
+				if (incoming_chat == Qotc_msg(emote.text)) {
 					Friend_mode_pose(speaker, emote);
 				}
 			}
@@ -14828,7 +14830,7 @@ static void Main_loop_pass(bool input) {
 						: gwin->get_npc(static_cast<int>(speech_source));
 				if (speaker) {
 					// Positional damage's notices go over a bark, as on the host.
-					if (speech_text == "*back stab*" || speech_text == "*flanked*") {
+					if (speech_text == Qotc_msg(qotc_msg_emotes + 2) || speech_text == Qotc_msg(qotc_msg_emotes + 1)) {
 						gwin->get_effects()->remove_text_effect(speaker);
 					}
 					speaker->say(speech_text.c_str());

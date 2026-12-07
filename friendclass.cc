@@ -44,6 +44,7 @@
 #include "ibuf8.h"
 #include "palette.h"
 #include "items.h"
+#include "qotcmsg.h"
 #include "monsters.h"
 #include "mouse.h"
 #include "party.h"
@@ -202,9 +203,9 @@ struct Class_skill {
 	bool         dash         = false;    // Volley: dart beside each target before striking it.
 	bool         strongest    = false;    // On one foe, chosen for itself: the strongest in range, not the nearest.
 	bool         densest      = false;    // Thrown, chosen for itself: the foe with the most hostiles within 'blast'.
-	const char*  reaction     = nullptr;    // Over each foe it lands on ("*stunned*"); null: by effect.
+	unsigned     reaction     = 0;    // Message over each foe it lands on ("*stunned*"); 0: by effect.
 	Skill_look   look;
-	const char*  words = "";    // Over the user.
+	unsigned     words = 0;     // Message over the user (qotcmsg.h); 0: none.
 	const char*  description = "";    // For the bar.
 
 	Class_skill(int i, const char* n) : id(i), name(n) {}
@@ -420,8 +421,8 @@ struct Class_skill {
 
 	// The emote over each foe it lands on, instead of the effect's own
 	// ("*stunned*", "*asleep*", "*crippled*"...).
-	Class_skill& reacts(const char* text) {
-		reaction = text;
+	Class_skill& reacts(unsigned msg) {
+		reaction = msg;
 		return *this;
 	}
 
@@ -431,8 +432,8 @@ struct Class_skill {
 		return *this;
 	}
 
-	Class_skill& says(const char* text) {
-		words = text;
+	Class_skill& says(unsigned msg) {
+		words = msg;
 		return *this;
 	}
 };
@@ -528,11 +529,11 @@ const std::vector<Companion_class>& Classes() {
 							 .kind(T::control)
 							 .aim(G::hostiles_nearest, 12, true)
 							 .hinder(Obj_flags::asleep, 5000)
-							 .reacts("*drowsy*")
+							 .reacts(qotc_msg_reactions + 0)    /* "*drowsy*" */
 							 .targets(8)
 							 .on_user(sprite_music)
 							 .on_targets(sprite_music)
-							 .says("*plays a song of peace*"),
+							 .says(qotc_msg_skill_words + 0)    /* "*plays a song of peace*" */,
 					 Class_skill(11, "Song of Warding")
 							 .describe("Protection for the whole party")
 							 .icon_spell(spell_protect_all)
@@ -542,7 +543,7 @@ const std::vector<Companion_class>& Classes() {
 							 .set_flag(Obj_flags::protection)
 							 .targets(2)
 							 .on_targets(sprite_music)
-							 .says("*sings a song of warding*"),
+							 .says(qotc_msg_skill_words + 1)    /* "*sings a song of warding*" */,
 					 Class_skill(10, "Battle Hymn")
 							 .describe("The whole party hits harder and has more health")
 							 .recharge(90)
@@ -553,7 +554,7 @@ const std::vector<Companion_class>& Classes() {
 							 .bonus(3, 30000)
 							 .targets(3)
 							 .on_targets(sprite_music)
-							 .says("*plays a battle hymn*"),
+							 .says(qotc_msg_skill_words + 2)    /* "*plays a battle hymn*" */,
 			 }},
 			{"Shamino",
 			 "Ranger",
@@ -568,7 +569,7 @@ const std::vector<Companion_class>& Classes() {
 							 .kind(T::self)
 							 .set_flag(Obj_flags::invisible)
 							 .on_targets(sprite_poof)
-							 .says("*melts into the shadows*"),
+							 .says(qotc_msg_skill_words + 3)    /* "*melts into the shadows*" */,
 					 Class_skill(21, "Aimed Shot")
 							 .describe("One careful shot that hits harder")
 							 .icon_spell(spell_death_bolt)
@@ -576,7 +577,7 @@ const std::vector<Companion_class>& Classes() {
 							 .aim(G::pick, bow_range)
 							 .unlock(level_second)
 							 .volley(6, 3000)
-							 .says("*takes careful aim*"),
+							 .says(qotc_msg_skill_words + 4)    /* "*takes careful aim*" */,
 					 Class_skill(20, "Volley")
 							 .describe("Arrows at the three nearest hostiles")
 							 .recharge(90)
@@ -586,7 +587,7 @@ const std::vector<Companion_class>& Classes() {
 							 .unlock(level_third)
 							 .volley()
 							 .targets(3)
-							 .says("*looses a volley*"),
+							 .says(qotc_msg_skill_words + 5)    /* "*looses a volley*" */,
 			 }},
 			{"Jaana",
 			 "Druid",
@@ -603,7 +604,7 @@ const std::vector<Companion_class>& Classes() {
 							 .aim(G::hurt_party)
 							 .heal(255)    // Capped at strength: a full heal.
 							 .on_targets(sprite_sparkles)
-							 .says("Vas Mani"),    // Her skills say U7's words of power, as she casts.
+							 .says(qotc_msg_skill_words + 6)    /* "Vas Mani" */,    // Her skills say U7's words of power, as she casts.
 					 // U7's spells, the whole party as theirs do (2026-10-23: Mass
 					 // Cure was Purify, Restoration was Mending Circle).
 					 Class_skill(31, "Mass Cure")
@@ -614,7 +615,7 @@ const std::vector<Companion_class>& Classes() {
 							 .unlock(level_second)
 							 .cure()
 							 .on_targets(sprite_bubbles)
-							 .says("Vas An Nox"),
+							 .says(qotc_msg_skill_words + 7)    /* "Vas An Nox" */,
 					 Class_skill(30, "Restoration")
 							 .describe("Heals the whole party")
 							 .recharge(90)
@@ -625,7 +626,7 @@ const std::vector<Companion_class>& Classes() {
 							 .heal(20)
 							 .targets(2)
 							 .on_targets(sprite_sparkles)
-							 .says("Vas Mani Hur"),
+							 .says(qotc_msg_skill_words + 8)    /* "Vas Mani Hur" */,
 			 }},
 			{"Dupre",
 			 "Paladin",
@@ -645,7 +646,7 @@ const std::vector<Companion_class>& Classes() {
 							 .aim(G::ward, 6)    // Allies within his reach of them (guard_reach).
 							 .guard(15000)
 							 .on_targets(sprite_barrier)
-							 .says("*raises his shield*"),
+							 .says(qotc_msg_skill_words + 9)    /* "*raises a shield*" */,
 					 Class_skill(41, "Lay on Hands")
 							 .describe("A big heal on the most hurt in the party")
 							 .icon_spell(spell_heal)
@@ -654,7 +655,7 @@ const std::vector<Companion_class>& Classes() {
 							 .unlock(level_second)
 							 .heal(25)
 							 .on_targets(sprite_sparkles)
-							 .says("*lays on hands*"),
+							 .says(qotc_msg_skill_words + 10)    /* "*lays on hands*" */,
 					 Class_skill(42, "Challenge")
 							 .describe("Hostiles in the circle turn on Dupre")
 							 .recharge(90)
@@ -664,7 +665,7 @@ const std::vector<Companion_class>& Classes() {
 							 .unlock(level_third)
 							 .taunt(6000)
 							 .targets(8)
-							 .says("*issues a challenge*"),
+							 .says(qotc_msg_skill_words + 11)    /* "*issues a challenge*" */,
 			 }},
 			{"Spark",
 			 "Boy with a sling",
@@ -681,7 +682,7 @@ const std::vector<Companion_class>& Classes() {
 							 .aim(G::pick, 16)
 							 .volley()
 							 .then_hinder(Obj_flags::paralyzed, 3000)
-							 .says("*lets fly a stone*"),
+							 .says(qotc_msg_skill_words + 12)    /* "*lets fly a stone*" */,
 					 Class_skill(51, "Trick Shot")
 							 .describe("Stones at the two nearest hostiles")
 							 .icon_spell(spell_fireworks)
@@ -690,7 +691,7 @@ const std::vector<Companion_class>& Classes() {
 							 .unlock(level_second)
 							 .volley()
 							 .targets(2)
-							 .says("*tries a trick shot*"),
+							 .says(qotc_msg_skill_words + 13)    /* "*tries a trick shot*" */,
 					 // Mud in the eyes: hostiles in the circle don't attack for a
 					 // moment (each rolls).  No mud picture in U7 yet: the words.
 					 Class_skill(52, "Dirty Trick")
@@ -701,9 +702,9 @@ const std::vector<Companion_class>& Classes() {
 							 .aim(G::hostiles_nearest, 12, true)
 							 .unlock(level_third)
 							 .calm(3000)
-							 .reacts("*confused*")
+							 .reacts(qotc_msg_reactions + 1)    /* "*confused*" */
 							 .targets(8)
-							 .says("*throws mud*"),
+							 .says(qotc_msg_skill_words + 14)    /* "*throws mud*" */,
 			 }},
 			// Agile melee duelist: counterattacks, speed, precision.
 			{"Sentri",
@@ -720,7 +721,7 @@ const std::vector<Companion_class>& Classes() {
 							 .stance(10000)
 							 .on_user(sprite_barrier)
 							 .on_targets(sprite_sword)    // On each foe answered.
-							 .says("*takes a dueling stance*"),
+							 .says(qotc_msg_skill_words + 15)    /* "*takes a dueling stance*" */,
 					 // A lunge: he darts beside the pick and strikes, since U7's
 					 // melee often stands a tile or more off (2026-10-22).
 					 Class_skill(62, "Master's Strike")
@@ -734,7 +735,7 @@ const std::vector<Companion_class>& Classes() {
 							 .dashing()
 							 .pierce_armor(6)
 							 .on_targets(sprite_fireworks)
-							 .says("*strikes with perfect precision*"),
+							 .says(qotc_msg_skill_words + 16)    /* "*strikes with perfect precision*" */,
 					 // He darts to each foe in turn, striking as he passes.
 					 Class_skill(61, "Blade Dance")
 							 .describe("Darts to every foe nearby, striking each")
@@ -747,7 +748,7 @@ const std::vector<Companion_class>& Classes() {
 							 .dashing()
 							 .targets(8)
 							 .on_targets(sprite_sword)
-							 .says("*whirls into a blade dance*"),
+							 .says(qotc_msg_skill_words + 17)    /* "*whirls into a blade dance*" */,
 			 }},
 			// Tactical archer: disabling foes and weakening priority targets.
 			{"Tseramed",
@@ -765,7 +766,7 @@ const std::vector<Companion_class>& Classes() {
 							 .strongest_foe()    // Take the biggest threat out of the fight.
 							 .volley()
 							 .then_hinder(Obj_flags::asleep, 5000)
-							 .says("*nocks a sleeping arrow*"),
+							 .says(qotc_msg_skill_words + 18)    /* "*nocks a sleeping arrow*" */,
 					 // U7 has no slowed walking: the target attacks less often.
 					 Class_skill(71, "Crippling Shot")
 							 .describe("An arrow that makes the target attack less")
@@ -778,7 +779,7 @@ const std::vector<Companion_class>& Classes() {
 							 .volley()
 							 .then_weaken(Actor::dexterity, -10, 10000)
 							 .on_targets(sprite_burst_arrow)
-							 .says("*aims for the legs*"),
+							 .says(qotc_msg_skill_words + 19)    /* "*aims for the legs*" */,
 					 Class_skill(72, "Hunter's Mark")
 							 .describe("The party's hits on the target do more")
 							 .recharge(90)
@@ -789,7 +790,7 @@ const std::vector<Companion_class>& Classes() {
 							 .strongest_foe()    // Marking the nearest rat wastes it.
 							 .mark(4, 20000)
 							 .on_targets(sprite_purple)
-							 .says("*marks the quarry*"),
+							 .says(qotc_msg_skill_words + 20)    /* "*marks the quarry*" */,
 			 }},
 			// Combat engineer: gadgets and traps.
 			{"Julia",
@@ -806,7 +807,7 @@ const std::vector<Companion_class>& Classes() {
 							 .kind(T::attack)
 							 .aim(G::self, 2, true)
 							 .trap(3, 5000)
-							 .says("*scatters caltrops*"),
+							 .says(qotc_msg_skill_words + 21)    /* "*scatters caltrops*" */,
 					 // One ally, a strong boost.
 					 Class_skill(80, "Quick Fix")
 							 .describe("Much more armour for the weakest ally")
@@ -817,7 +818,7 @@ const std::vector<Companion_class>& Classes() {
 							 .armor(5, 30000)
 							 .targets(1)
 							 .on_targets(sprite_barrier)
-							 .says("*tightens a few straps*"),
+							 .says(qotc_msg_skill_words + 22)    /* "*tightens a few straps*" */,
 					 Class_skill(81, "Flashbang")
 							 .describe("Thrown; hostiles where it lands are stunned")
 							 .icon_spell(spell_explosion)
@@ -828,7 +829,7 @@ const std::vector<Companion_class>& Classes() {
 							 .flash(5, Obj_flags::paralyzed, 2500)
 							 .missile(shape_powder_keg)
 							 .on_targets(sprite_fireworks)
-							 .says("*throws a flashbang*"),
+							 .says(qotc_msg_skill_words + 23)    /* "*throws a flashbang*" */,
 			 }},
 			// Gentle support: friends of the field who fight for her.
 			{"Katrina",
@@ -844,7 +845,7 @@ const std::vector<Companion_class>& Classes() {
 							 .summon(shape_dog, 30000, 2)
 							 .targets(2)
 							 .on_targets(sprite_teleport)
-							 .says("*whistles for her dogs*"),
+							 .says(qotc_msg_skill_words + 24)    /* "*whistles for the dogs*" */,
 					 Class_skill(93, "Summon Wolf")
 							 .describe("A wolf fights beside you a while")
 							 .icon_spell(spell_summon)
@@ -853,7 +854,7 @@ const std::vector<Companion_class>& Classes() {
 							 .summon(shape_wolf, 30000)
 							 .targets(2)
 							 .on_targets(sprite_teleport)
-							 .says("*calls a wolf from the wild*"),
+							 .says(qotc_msg_skill_words + 25)    /* "*calls a wolf from the wild*" */,
 					 Class_skill(94, "Summon Bee")
 							 .describe("A giant bee fights beside you a while")
 							 .recharge(90)
@@ -863,7 +864,7 @@ const std::vector<Companion_class>& Classes() {
 							 .summon(shape_bee, 30000)
 							 .targets(2)
 							 .on_targets(sprite_teleport)
-							 .says("*hums for a giant bee*"),
+							 .says(qotc_msg_skill_words + 26)    /* "*hums for a giant bee*" */,
 			 }},
 	};
 	return classes;
@@ -1444,18 +1445,19 @@ bool Shoot(Actor* user, Actor* target, int reach = 0) {
 // (Actor::figure_hit_points).  Some creatures can't be: no flag.
 // An emote-style line over someone a skill landed on (or didn't), on every
 // machine, as emotes show over companions.
-void React(Actor* actor, const char* text) {
+void React(Actor* actor, unsigned msg) {
+	const char* text = Qotc_msg(msg);
 	if (actor && text && text[0]) {
 		Gwin()->get_effects()->add_text(text, actor);
 		Friend_mode_note_speech(actor, text);
 	}
 }
 
-const char* Hinder_reaction(int flag) {
-	return flag == Obj_flags::asleep ? "*asleep*" : "*stunned*";
+unsigned Hinder_reaction(int flag) {
+	return qotc_msg_reactions + (flag == Obj_flags::asleep ? 2 : 3);    // "*asleep*", "*stunned*"
 }
 
-bool Try_hinder(Actor* user, Actor* each, int flag, int ms, const char* reaction = nullptr) {
+bool Try_hinder(Actor* user, Actor* each, int flag, int ms, unsigned reaction = 0) {
 	if (!each || each->is_dead()) {
 		return false;
 	}
@@ -1468,7 +1470,7 @@ bool Try_hinder(Actor* user, Actor* each, int flag, int ms, const char* reaction
 		React(each, reaction ? reaction : Hinder_reaction(flag));
 		return true;
 	}
-	React(each, "*resisted*");
+	React(each, qotc_msg_reactions + 4);    // "*resisted*"
 	return false;
 }
 
@@ -1627,7 +1629,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 			const int              prop     = skill.weaken_prop;
 			const int              by       = skill.weaken_by;
 			const int              by_ms    = skill.weaken_ms;
-			const char*            reaction = skill.reaction;
+			const unsigned         reaction = skill.reaction;
 			Later(Flight_ms(user, each->get_tile()), [=]() {
 				const Game_object_shared foe_obj  = foe_ref.lock();
 				const Game_object_shared user_obj = user_ref.lock();
@@ -1641,7 +1643,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 				}
 				if (prop >= 0) {
 					Add_bonus(foe, prop, by, by_ms);
-					React(foe, reaction ? reaction : (by < 0 ? "*crippled*" : "*emboldened*"));
+					React(foe, reaction ? reaction : qotc_msg_reactions + (by < 0 ? 5 : 6));    // "*crippled*", "*emboldened*"
 				}
 			});
 		}
@@ -1676,7 +1678,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 		// Each hostile turns on the user, and is kept on it a while.
 		for (Actor* each : targets) {
 			each->set_target(user, true);
-			React(each, skill.reaction ? skill.reaction : "*enraged*");
+			React(each, skill.reaction ? skill.reaction : qotc_msg_reactions + 7);    // "*enraged*"
 			taunts.push_back({weak_from_obj(each), weak_from_obj(user), Now() + static_cast<uint32>(skill.duration_ms)});
 			++done;
 		}
@@ -1690,7 +1692,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 	case Skill_effect::mark:
 		for (Actor* each : targets) {
 			Add_bonus(each, bonus_damage_taken, skill.amount, skill.duration_ms);
-			React(each, skill.reaction ? skill.reaction : "*marked*");
+			React(each, skill.reaction ? skill.reaction : qotc_msg_reactions + 8);    // "*marked*"
 			++done;
 		}
 		break;
@@ -1717,7 +1719,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 				int dazed = 0;
 				for (Actor* foe : Hostiles_near(owner, spot, what->blast)) {
 					dazed += Try_hinder(owner, foe, what->flag, what->duration_ms,
-									 what->reaction ? what->reaction : "*dazed*")
+									 what->reaction ? what->reaction : qotc_msg_reactions + 9)    /* "*dazed*" */
 									 ? 1
 									 : 0;
 				}
@@ -1817,10 +1819,10 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 		for (Actor* each : targets) {
 			if (Actor::roll_to_win(user->get_effective_prop(Actor::combat), each->get_effective_prop(Actor::intelligence))) {
 				calms.push_back({weak_from_obj(each), Now() + static_cast<uint32>(skill.duration_ms)});
-				React(each, skill.reaction ? skill.reaction : "*confused*");
+				React(each, skill.reaction ? skill.reaction : qotc_msg_reactions + 1);    // "*confused*"
 				++done;
 			} else {
-				React(each, "*resisted*");
+				React(each, qotc_msg_reactions + 4);    // "*resisted*"
 			}
 		}
 		break;
@@ -1877,8 +1879,8 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 	if (skill.effect != Skill_effect::volley) {
 		user->change_frame(user->get_dir_framenum(Actor::raise1_frame));
 	}
-	if (skill.words[0]) {
-		Say(user, skill.words);
+	if (skill.words) {
+		Say(user, Qotc_msg(skill.words));
 	}
 	Sprite_on(user, skill.look.on_user);
 	Sound_at(user, skill.look.sound);
@@ -4262,7 +4264,7 @@ Actor* Friend_class_guardian(const Actor* target, Game_object* attacker) {
 		if (each.until > now && each.ward.lock().get() == target && guardian && guardian != target && Able(guardian)
 			&& guardian->get_map() == target->get_map() && guardian->distance(target) <= each.range
 			&& Has_shield(guardian)) {
-			React(guardian, "*shields*");
+			React(guardian, qotc_msg_reactions + 10);    // "*shields*"
 			return guardian;
 		}
 	}
@@ -4358,7 +4360,7 @@ void Friend_class_note_miss(Game_object* attacker, Game_object* target) {
 	riposte_striking = false;
 	riposte_striker  = nullptr;
 	answering        = false;
-	React(user, "*ripostes*");
+	React(user, qotc_msg_reactions + 11);    // "*ripostes*"
 	for (const Timed_bonus& each : bonuses) {
 		if (each.prop == bonus_riposte && each.actor.lock().get() == user) {
 			if (const Class_skill* skill = Skill_by_id(Class_of(user), each.skill)) {

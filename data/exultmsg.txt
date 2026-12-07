@@ -1162,3 +1162,80 @@
 0x1014:Shield blocking:
 0x1015:Walking pace:
 0x1016:The host sets the rest.
+
+# Emotes over heads, 0x1100-0x11FF.  The asterisks are part of the text:
+# keep them or not, as the translation likes.
+# Combat (friendbattle.cc, friendammo.cc), 0x1100-0x110F.  In 0x1103,
+# %s is the ammunition's plural name from the game's own text.
+0x1100:*block*
+0x1101:*flanked*
+0x1102:*back stab*
+0x1103:*picking up %s*
+
+# What a party holding still says now and then (exult.cc), 0x1110-0x111F
+0x1110:*yawn*
+0x1111:Ho hum...
+0x1112:*sigh*
+0x1113:Hmm...
+0x1114:*stretches*
+0x1115:*whistles*
+
+# Chat emotes (/wave and the rest; exult.cc), 0x1120-0x113F: over the
+# player's character, then the log's sentence (%s: the player's name).
+# The commands themselves (/wave) stay English.
+0x1120:*waves*
+0x1121:%s waves.
+0x1122:*bows*
+0x1123:%s bows.
+0x1124:*points*
+0x1125:%s points.
+0x1126:*cheers*
+0x1127:%s cheers.
+0x1128:*kneels*
+0x1129:%s kneels.
+0x112A:*sits down*
+0x112B:%s sits down.
+
+# Class skills: what the user says (friendclass.cc), 0x1140-0x117F.
+# Vas Mani and the like are spell words in Britannia's magic tongue.
+0x1140:*plays a song of peace*
+0x1141:*sings a song of warding*
+0x1142:*plays a battle hymn*
+0x1143:*melts into the shadows*
+0x1144:*takes careful aim*
+0x1145:*looses a volley*
+0x1146:Vas Mani
+0x1147:Vas An Nox
+0x1148:Vas Mani Hur
+0x1149:*raises a shield*
+0x114A:*lays on hands*
+0x114B:*issues a challenge*
+0x114C:*lets fly a stone*
+0x114D:*tries a trick shot*
+0x114E:*throws mud*
+0x114F:*takes a dueling stance*
+0x1150:*strikes with perfect precision*
+0x1151:*whirls into a blade dance*
+0x1152:*nocks a sleeping arrow*
+0x1153:*aims for the legs*
+0x1154:*marks the quarry*
+0x1155:*scatters caltrops*
+0x1156:*tightens a few straps*
+0x1157:*throws a flashbang*
+0x1158:*whistles for the dogs*
+0x1159:*calls a wolf from the wild*
+0x115A:*hums for a giant bee*
+
+# Class skills: reactions over a foe (or guardian, or the user), 0x1180-0x119F
+0x1180:*drowsy*
+0x1181:*confused*
+0x1182:*asleep*
+0x1183:*stunned*
+0x1184:*resisted*
+0x1185:*crippled*
+0x1186:*emboldened*
+0x1187:*enraged*
+0x1188:*marked*
+0x1189:*dazed*
+0x118A:*shields*
+0x118B:*ripostes*

@@ -29,6 +29,7 @@
 #endif
 
 #include "friendammo.h"
+#include "qotcmsg.h"
 
 #include "actors.h"
 #include "chunks.h"
@@ -328,7 +329,8 @@ void Friend_ammo_frame() {
 		uint32& said = barked_at[npc->get_npc_num()];
 		if (said == 0 || now - said >= bark_gap_ms) {
 			said = now;
-			const std::string text = "*picking up " + Family_word(family) + "*";    // An action, not speech.
+			// "*picking up %s*" with "arrows" or "bolts": an action, not speech.
+			const std::string text = Qotc_msg(qotc_msg_emotes + 3, Family_word(family));
 			gwin->get_effects()->remove_text_effect(npc);
 			npc->say(text.c_str());
 			std::cout << "Friend Mode: " << npc->get_name() << " shows " << text << std::endl;
