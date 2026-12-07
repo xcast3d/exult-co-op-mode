@@ -1574,7 +1574,7 @@ void Controller_paint_note(const std::string& text, int sx, int sy) {
 		if (layer >= 0) {
 			gwin->destroy_layer(layer);
 		}
-		w                          = font->get_text_width(text.c_str()) + 4;
+		w                          = font->get_text_width(text.c_str()) + 8;    // The outline past the last letter.
 		h                          = font->get_text_height() + 4;
 		constexpr int text_layer_z = (1 << 18) + (1 << 16);
 		layer                      = gwin->create_layer("Window note", w, h, 255, 0, text_layer_z);

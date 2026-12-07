@@ -309,10 +309,6 @@ class Lighting_options_gump : public Modal_gump {
 	enum button_ids { id_ok, id_enabled, id_shadows, id_strength, id_sunlight, id_night, id_colour, id_count };
 	enum rows { row_enabled, row_shadows, row_strength, row_sunlight, row_night, row_colour, row_ok = row_colour + 2 };
 
-	static constexpr int width       = 190;
-	static constexpr int field_x     = 92;
-	static constexpr int field_width = 90;
-
 	std::array<std::unique_ptr<Gump_button>, id_count> buttons;
 
 	using Button = CallbackTextButton<Lighting_options_gump>;
@@ -363,28 +359,70 @@ class Lighting_options_gump : public Modal_gump {
 	}
 
 public:
+	// Laid out as the Target System's page: each setting after its label,
+	// the page as wide as its longest label and setting need, so a
+	// translation's longer words fit (2026-12-07).
 	Lighting_options_gump() : Modal_gump(nullptr, -1) {
 		const Relight::Settings& s = Relight::settings();
-		SetProceduralBackground(TileRect(0, 0, width, yForRow(row_ok + 1)), -1);
-		buttons[id_enabled]  = std::make_unique<Toggle>(this, &Lighting_options_gump::set_enabled,
-                std::vector<std::string>{Qotc_msg(qm::opt_off), Qotc_msg(qm::opt_on)}, s.enabled ? 1 : 0, field_x, yForRow(row_enabled), field_width);
-		buttons[id_shadows]  = std::make_unique<Toggle>(this, &Lighting_options_gump::set_shadows,
-                std::vector<std::string>{Qotc_msg(qm::shadows_soft), Qotc_msg(qm::shadows_hard)}, s.soft ? 0 : 1, field_x, yForRow(row_shadows), field_width);
-		buttons[id_strength] = std::make_unique<Toggle>(this, &Lighting_options_gump::set_strength,
-				std::vector<std::string>{Qotc_msg(qm::strength_low), Qotc_msg(qm::strength_medium), Qotc_msg(qm::strength_high)}, s.strength, field_x, yForRow(row_strength),
-				field_width);
-		buttons[id_sunlight] = std::make_unique<Toggle>(this, &Lighting_options_gump::set_sunlight,
-				std::vector<std::string>{Qotc_msg(qm::opt_off), Qotc_msg(qm::sun_soft), Qotc_msg(qm::sun_bright)}, s.sunlight, field_x, yForRow(row_sunlight),
-				field_width);
-		buttons[id_night]    = std::make_unique<Toggle>(this, &Lighting_options_gump::set_night,
-				std::vector<std::string>{Qotc_msg(qm::opt_off), Qotc_msg(qm::night_subtle), Qotc_msg(qm::night_deeper)}, s.night_edges, field_x, yForRow(row_night),
-				field_width);
-		buttons[id_colour]   = std::make_unique<Toggle>(this, &Lighting_options_gump::set_colour,
-                std::vector<std::string>{Qotc_msg(qm::colour_full), Qotc_msg(qm::colour_palette)}, s.full_colour ? 0 : 1, field_x,
-                yForRow(row_colour), field_width);
-		buttons[id_ok]       = std::make_unique<Button>(
-                this, &Lighting_options_gump::close, GumpStrings::OK(), (width - 50) / 2, yForRow(row_ok), 50);
+		SetProceduralBackground(TileRect(0, 0, 100, yForRow(row_ok + 1)), -1);
+		using Setter = void (Lighting_options_gump::*)(int);
+		struct Row {
+			int                      id;
+			int                      row;
+			Setter                   set;
+			std::vector<std::string> choices;
+			int                      chosen;
+		};
+		auto       m    = [](unsigned id) {
+            return std::string(Qotc_msg(id));
+		};
+		Row        rows[] = {
+				{id_enabled, row_enabled, &Lighting_options_gump::set_enabled, {m(qm::opt_off), m(qm::opt_on)},
+				 s.enabled ? 1 : 0},
+				{id_shadows, row_shadows, &Lighting_options_gump::set_shadows,
+				 {m(qm::shadows_soft), m(qm::shadows_hard)}, s.soft ? 0 : 1},
+				{id_strength, row_strength, &Lighting_options_gump::set_strength,
+				 {m(qm::strength_low), m(qm::strength_medium), m(qm::strength_high)}, s.strength},
+				{id_sunlight, row_sunlight, &Lighting_options_gump::set_sunlight,
+				 {m(qm::opt_off), m(qm::sun_soft), m(qm::sun_bright)}, s.sunlight},
+				{id_night, row_night, &Lighting_options_gump::set_night,
+				 {m(qm::opt_off), m(qm::night_subtle), m(qm::night_deeper)}, s.night_edges},
+				{id_colour, row_colour, &Lighting_options_gump::set_colour,
+				 {m(qm::colour_full), m(qm::colour_palette)}, s.full_colour ? 0 : 1},
+		};
+		// Every setting as wide as the widest choice of any, so they line up.
+		int field_width = 44;
+		for (const Row& row : rows) {
+			for (const std::string& choice : row.choices) {
+				field_width = std::max(field_width, font->get_text_width(choice.c_str()) + 12);
+			}
+		}
+		for (Row& row : rows) {
+			buttons[row.id] = std::make_unique<Toggle>(this, std::move(row.set), std::move(row.choices), row.chosen,
+					get_button_pos_for_label(label(row.row)), yForRow(row.row), field_width);
+		}
+		buttons[id_ok] = std::make_unique<Button>(this, &Lighting_options_gump::close, GumpStrings::OK(), 0, yForRow(row_ok), 50);
+		ResizeWidthToFitWidgets(tcb::span(buttons.data(), id_count));
+		HorizontalArrangeWidgets(tcb::span(buttons.data() + id_ok, 1));
+		RightAlignWidgets(tcb::span(buttons.data() + id_enabled, id_count - id_enabled));
 		set_pos();    // Centred.
+	}
+
+	static const char* label(int row) {
+		switch (row) {
+		case row_enabled:
+			return Qotc_msg(qm::light_enabled);
+		case row_shadows:
+			return Qotc_msg(qm::light_shadows);
+		case row_strength:
+			return Qotc_msg(qm::light_strength);
+		case row_sunlight:
+			return Qotc_msg(qm::light_sunlight);
+		case row_night:
+			return Qotc_msg(qm::light_night);
+		default:
+			return Qotc_msg(qm::light_colour);
+		}
 	}
 
 	void close() override {
@@ -409,15 +447,12 @@ public:
 			}
 		}
 		Image_window8* iwin  = gwin->get_win();
-		auto           label = [&](int row, const char* text) {
+		auto           paint_label = [&](int row, const char* text) {
             font->paint_text(iwin->get_ib8(), text, x + label_margin, y + yForRow(row) + 1);
 		};
-		label(row_enabled, Qotc_msg(qm::light_enabled));
-		label(row_shadows, Qotc_msg(qm::light_shadows));
-		label(row_strength, Qotc_msg(qm::light_strength));
-		label(row_sunlight, Qotc_msg(qm::light_sunlight));
-		label(row_night, Qotc_msg(qm::light_night));
-		label(row_colour, Qotc_msg(qm::light_colour));
+		for (const int row : {row_enabled, row_shadows, row_strength, row_sunlight, row_night, row_colour}) {
+			paint_label(row, label(row));
+		}
 		paint_focus();    // Controller support: the highlight.
 		gwin->set_painted();
 	}

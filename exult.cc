@@ -9972,6 +9972,7 @@ struct Friend_pinned_text {
 	const char* name;
 	int         layer   = -1;
 	int         dest[4] = {0, 0, 0, 0};
+	int         size[2] = {0, 0};    // The layer's, as painted.
 };
 
 // Paint 'lines' (when 'changed') into 'pinned' and place it: its bottom
@@ -9988,12 +9989,20 @@ static void Friend_mode_paint_pinned(Friend_pinned_text& pinned, const std::dequ
 	}
 	Shape_manager* sman   = Shape_manager::get_instance();
 	const int      line_h = sman->get_text_height(0) + 1;
+	// Room past the text: this font's letters and outline reach beyond
+	// their advance (2026-12-07: a line's last letter was cut off).
+	// Centred lines get half on each side.
+	constexpr int  pad    = 16;
 	int            w      = 8;
 	for (const Friend_log_line& line : lines) {
-		w = std::max(w, sman->get_text_width(0, line.text.c_str()) + 2);
+		w = std::max(w, sman->get_text_width(0, line.text.c_str()) + pad);
 	}
 	const int h = static_cast<int>(lines.size()) * line_h;
-	if (changed || pinned.layer < 0) {
+	// Painted again for new lines, and for any change of size (a line gone
+	// by time or replaced): placed at the old size, it was squeezed.
+	if (changed || pinned.layer < 0 || w != pinned.size[0] || h != pinned.size[1]) {
+		pinned.size[0] = w;
+		pinned.size[1] = h;
 		if (pinned.layer >= 0) {
 			gwin->destroy_layer(pinned.layer);
 		}
@@ -10024,7 +10033,7 @@ static void Friend_mode_paint_pinned(Friend_pinned_text& pinned, const std::dequ
 		Image_buffer8* prev = gwin->push_render_target(lbuf);
 		int            ly   = 0;
 		for (const Friend_log_line& line : lines) {
-			const int lx = centre_top ? (w - sman->get_text_width(0, line.text.c_str())) / 2 : 0;
+			const int lx = centre_top ? (w - sman->get_text_width(0, line.text.c_str())) / 2 : 1;
 			sman->get_font(0)->paint_text(lbuf, line.text.c_str(), static_cast<int>(line.text.size()), lx, ly,
 					line.whisper ? whisper : plain);
 			ly += line_h;
@@ -10169,7 +10178,7 @@ static void Friend_mode_paint_hint(int sx, int sy) {
 		const int text_y  = 2 + (line_h - text_h) / 2;
 		const int glyph_y = 2 + (line_h - friend_glyph_size) / 2;
 		const int space   = font->get_text_width(" ");
-		w                 = 4;
+		w                 = 8;    // Room for the last letter's outline.
 		for (size_t start = 0; start <= friend_hint_shown.size();) {
 			const size_t end = std::min(friend_hint_shown.find(' ', start), friend_hint_shown.size());
 			w += Friend_hint_word_width(font, friend_hint_shown.substr(start, end - start)) + space;
