@@ -49,11 +49,33 @@ constexpr unsigned qotc_msg_chat_emotes  = 0x1120;
 constexpr unsigned qotc_msg_skill_words  = 0x1140;
 constexpr unsigned qotc_msg_reactions    = 0x1180;
 
+// What the party says when the weather changes (0x1200-0x12FF): a range
+// of 16 for each kind, read up to its first empty line.  A translation can
+// add lines, or end the list early with an empty one ("0x1202:"); lines it
+// leaves out keep the English.
+constexpr unsigned qotc_msg_weather_fog      = 0x1200;
+constexpr unsigned qotc_msg_weather_rain     = 0x1210;
+constexpr unsigned qotc_msg_weather_snow     = 0x1220;
+constexpr unsigned qotc_msg_weather_overcast = 0x1230;
+constexpr unsigned qotc_msg_weather_sun      = 0x1240;
+constexpr unsigned qotc_msg_weather_night    = 0x1250;
+
 constexpr unsigned qotc_msg_end = 0x2000;    // The block ends before this.
 
 // The text of message 'id' (0: none, ""), as loaded now.
 inline const char* Qotc_msg(unsigned id) {
 	return id ? get_text_msg(id - msg_file_start) : "";
+}
+
+// How many messages in a row from 'first' have text (at most 'most'): a
+// group a translation may make longer or shorter.
+inline unsigned Qotc_msg_count(unsigned first, unsigned most) {
+	unsigned count = 0;
+	while (count < most && first + count - msg_file_start < static_cast<unsigned>(get_num_text_msgs())
+		   && *get_text_msg(first + count - msg_file_start)) {
+		++count;
+	}
+	return count;
 }
 
 // Message 'id' with its "%s" replaced by 'arg' ("%s waves." -> "Marc

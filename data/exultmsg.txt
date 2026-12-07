@@ -1239,3 +1239,31 @@
 0x1189:*dazed*
 0x118A:*shields*
 0x118B:*ripostes*
+
+# What a companion says when the weather changes (exult.cc), 0x1200-0x12FF.
+# Each kind has 16 numbers; one of its lines is picked at random, up to the
+# first empty one.  A translation may add lines, or end a list early with
+# an empty line ("0x1202:"); lines it leaves out keep the English.
+# Fog, 0x1200-0x120F
+0x1200:I can barely see!
+0x1201:Where did this fog come from?
+0x1202:Stay close, everyone.
+0x1203:This fog is thick.
+# Rain, 0x1210-0x121F
+0x1210:Rainstorm!
+0x1211:We're going to get soaked!
+0x1212:Here comes the rain!
+# Snow, 0x1220-0x122F
+0x1220:Snow!
+0x1221:Brr! It's getting cold.
+0x1222:Look, it's snowing!
+# Clouding over, 0x1230-0x123F
+0x1230:Looks like rain.
+0x1231:Where did the sun go?
+# Clearing, by day, 0x1240-0x124F
+0x1240:Beautiful weather!
+0x1241:It's nice out!
+0x1242:Ah, the sun is back.
+# Clearing, by night, 0x1250-0x125F
+0x1250:What a clear night!
+0x1251:Look at the stars!

@@ -8213,34 +8213,32 @@ static void Friend_mode_weather_remark_frame() {
 	}
 	const int  hour = clock->get_hour();
 	const bool day  = hour >= 6 && hour < 20;
-	static const std::vector<const char*> fog_lines  = {"I can barely see!", "Where did this fog come from?",
-                                                        "Stay close, everyone.", "This fog is thick."};
-	static const std::vector<const char*> rain_lines = {"Rainstorm!", "We're going to get soaked!", "Here comes the rain!"};
-	static const std::vector<const char*> snow_lines = {"Snow!", "Brr! It's getting cold.", "Look, it's snowing!"};
-	static const std::vector<const char*> grey_lines = {"Looks like rain.", "Where did the sun go?"};
-	static const std::vector<const char*> sun_lines  = {"Beautiful weather!", "It's nice out!", "Ah, the sun is back."};
-	static const std::vector<const char*> sky_lines  = {"What a clear night!", "Look at the stars!"};
-	const std::vector<const char*>*       lines      = nullptr;
+	// A line for the weather, from its range in exultmsg.txt (qotcmsg.h).
+	unsigned first;
 	switch (remark) {
 	case fog:
-		lines = &fog_lines;
+		first = qotc_msg_weather_fog;
 		break;
 	case rain:
-		lines = &rain_lines;
+		first = qotc_msg_weather_rain;
 		break;
 	case snow:
-		lines = &snow_lines;
+		first = qotc_msg_weather_snow;
 		break;
 	case overcast:
-		lines = &grey_lines;
+		first = qotc_msg_weather_overcast;
 		break;
 	default:
-		lines = day ? &sun_lines : &sky_lines;
+		first = day ? qotc_msg_weather_sun : qotc_msg_weather_night;
 		break;
+	}
+	const unsigned lines = Qotc_msg_count(first, 16);
+	if (lines == 0) {
+		return;
 	}
 	Actor* npc = speakers[std::rand() % speakers.size()];
 	gwin->get_effects()->remove_text_effect(npc);
-	npc->say((*lines)[std::rand() % lines->size()]);
+	npc->say(Qotc_msg(first + std::rand() % lines));
 }
 
 // Every frame, on the host and in single player.
