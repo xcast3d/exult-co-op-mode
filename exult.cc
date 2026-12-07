@@ -418,7 +418,8 @@ static std::string Friend_mode_player_name(int player) {
 struct Friend_log_line {
 	std::string text;
 	uint32      time;
-	bool        whisper;    // Shown in purple.
+	bool        whisper;            // Shown in purple.
+	bool        target = false;     // The pick's notice ("Targeting Deer"), replaced by the next.
 };
 static std::deque<Friend_log_line> friend_chat_log;
 static bool                        friend_chat_log_hidden  = false;
@@ -1334,7 +1335,7 @@ static void Friend_mode_use_object_for_guest(const Friend_mode_session::Object_f
 		// A chair: just this companion sits (as sit_down does).  Its next
 		// step stands it up (the move requests).
 		if (Sit_schedule::is_occupied(obj, actor)) {
-			gwin->get_effects()->add_text("Taken", obj);
+			gwin->get_effects()->add_text(Qotc_msg(qm::taken), obj);
 			cout << "Friend Mode: refused chair (taken)" << endl;
 			return;
 		}
@@ -3046,12 +3047,69 @@ constexpr int friend_guest_drop_tiles = 16;
 
 // Host: tell one guest why its move was refused (2026-11-14: an item that
 // went back into the pack said nothing).
-static void Friend_mode_tell_guest(int player, const std::string& text) {
-	if (player >= 0 && friend_session.connected()) {
-		const size_t length = std::min<size_t>(text.size(), 120);
-		friend_session.send_blob(
-				Friend_mode_session::Blob_kind::notice, std::vector<unsigned char>(text.begin(), text.begin() + length), player);
+//
+// A notice goes as its message number and the names in it, not the text,
+// so each player reads it in their own language: a first byte of
+// friend_notice_message, the number (two bytes), then each name ended by a
+// zero byte (Friend_mode_notice_text reads it).
+constexpr unsigned char friend_notice_message   = 1;      // Never a printable character.
+constexpr std::size_t   friend_notice_names_max = 4;
+constexpr std::size_t   friend_notice_bytes_max = 120;
+
+static std::vector<unsigned char> Friend_notice_blob(unsigned msg, const std::vector<std::string>& names) {
+	std::vector<unsigned char> blob{friend_notice_message, static_cast<unsigned char>(msg >> 8),
+									static_cast<unsigned char>(msg & 0xFF)};
+	for (std::size_t i = 0; i < names.size() && i < friend_notice_names_max; ++i) {
+		for (const char chr : names[i]) {
+			if (blob.size() + 1 >= friend_notice_bytes_max) {
+				break;
+			}
+			blob.push_back(static_cast<unsigned char>(chr));
+		}
+		blob.push_back(0);
 	}
+	return blob;
+}
+
+static void Friend_mode_tell_guest(int player, unsigned msg, const std::vector<std::string>& names = {}) {
+	if (player >= 0 && friend_session.connected()) {
+		friend_session.send_blob(Friend_mode_session::Blob_kind::notice, Friend_notice_blob(msg, names), player);
+	}
+}
+
+// A guest: the text of a notice from the host, in this player's language.
+// Only QotC's own messages, and only printable names; empty if neither.
+// (A notice in plain text, as the co-op ones still are, is shown as it
+// is, printable characters only.)
+static std::string Friend_mode_notice_text(const std::vector<unsigned char>& blob) {
+	auto printable = [](unsigned char chr) {
+		return chr >= 32 && chr < 127;
+	};
+	std::string text;
+	if (!blob.empty() && blob[0] == friend_notice_message) {
+		const unsigned msg = blob.size() >= 3 ? (unsigned{blob[1]} << 8) | blob[2] : 0;
+		if (msg < qotc_msg_first || msg >= qotc_msg_end) {
+			return text;
+		}
+		std::vector<std::string> names(1);
+		for (std::size_t i = 3; i < blob.size(); ++i) {
+			if (blob[i] == 0) {
+				if (names.size() >= friend_notice_names_max) {
+					break;
+				}
+				names.emplace_back();
+			} else if (printable(blob[i])) {
+				names.back() += static_cast<char>(blob[i]);
+			}
+		}
+		return Qotc_msg(msg, names);
+	}
+	for (const unsigned char chr : blob) {
+		if (printable(chr)) {
+			text += static_cast<char>(chr);
+		}
+	}
+	return text;
 }
 
 static void Friend_mode_guest_lift(
@@ -3067,7 +3125,7 @@ static void Friend_mode_guest_lift(
 																		  : nullptr;
 	if (why) {
 		cout << "Friend Mode: refused guest pick-up (" << why << ')' << endl;
-		Friend_mode_tell_guest(player, std::strcmp(why, "out of reach or not theirs") == 0 ? "Can't take that" : "Couldn't move that");
+		Friend_mode_tell_guest(player, std::strcmp(why, "out of reach or not theirs") == 0 ? qm::cant_take : qm::couldnt_move);
 		Friend_force_item_resync(actor);
 		return;
 	}
@@ -3090,11 +3148,11 @@ static void Friend_mode_perform_guest_move(
 		cout << "Friend Mode: refused guest item move (" << why << ')' << endl;
 		// What the guest sees, as its item goes back.
 		const std::string reason(why);
-		Friend_mode_tell_guest(player, reason == "too heavy"                ? "Too heavy"
-									   : reason == "drop spot out of reach" ? "Too far away to drop there"
-									   : reason == "no room"                ? "Won't fit"
-									   : reason.find("out of reach") != std::string::npos ? "Too far away"
-																						  : "Couldn't move that");
+		Friend_mode_tell_guest(player, reason == "too heavy"                ? qm::too_heavy
+									   : reason == "drop spot out of reach" ? qm::too_far_to_drop
+									   : reason == "no room"                ? qm::wont_fit
+									   : reason.find("out of reach") != std::string::npos ? qm::too_far
+																						  : qm::couldnt_move);
 		Friend_force_item_resync(actor);
 	};
 	if (!actor) {
@@ -3492,7 +3550,7 @@ bool Friend_mode_guest_activate(Game_object* item) {
 		Friend_mode_set_usecode_walker(before);
 		return true;
 	}
-	gwin->get_effects()->add_text("The Avatar must do this", own);
+	gwin->get_effects()->add_text(Qotc_msg(qm::avatar_must), own);
 	return true;
 }
 
@@ -3701,7 +3759,7 @@ static bool Friend_mode_guest_request_attack(Actor* foe, bool confirmed) {
 	}
 	const bool peaceful = !Friend_guest_may_attack(foe);
 	if (peaceful && !confirmed
-		&& !Friend_confirmed(foe, Friend_confirm::attack, "Attack " + foe->get_name() + "? Again to attack")) {
+		&& !Friend_confirmed(foe, Friend_confirm::attack, Qotc_msg(qm::attack_again_to, foe->get_name()))) {
 		return false;
 	}
 	if (!friend_session.connected()) {
@@ -3801,21 +3859,23 @@ static bool        friend_hint_pinned  = false;
 static std::string friend_context_line;
 static bool        friend_orders_aiming = false;    // Battle orders' crosshair: its prompt stays up.
 
-static void Friend_mode_context_line(const std::string& text) {
+// 'target': the pick's own notice, marked so the next one replaces it by
+// that, not by its words (which a translation changes).
+static void Friend_mode_context_line(const std::string& text, bool target = false) {
 	const std::string last = friend_context_line;
 	friend_notices.erase(std::remove_if(friend_notices.begin(), friend_notices.end(),
 								 [&last](const Friend_log_line& line) {
-									 return (!last.empty() && line.text == last) || line.text.rfind("Targeting ", 0) == 0
-											|| line.text.rfind("Attacking ", 0) == 0 || line.text.rfind("No target", 0) == 0;
+									 return (!last.empty() && line.text == last) || line.target;
 								 }),
 						 friend_notices.end());
 	friend_context_line = text;
 	friend_hint_pinned  = false;
 	Friend_mode_top_line(text);
+	friend_notices.back().target = target;
 }
 
 static void Friend_mode_target_notice(const std::string& text, bool hint = false) {
-	Friend_mode_context_line(text);
+	Friend_mode_context_line(text, true);
 	friend_hint_pinned  = hint;
 	friend_hint_shown   = hint ? Friend_space_hint() : std::string();
 	friend_hint_at      = static_cast<uint32>(SDL_GetTicks());
@@ -3829,7 +3889,7 @@ static void Friend_party_order_frame();
 // A pick's name for the notices.
 static std::string Friend_target_name(const Actor* actor) {
 	const std::string name = actor->get_name();
-	return name.empty() ? std::string("someone") : name;
+	return name.empty() ? std::string(Qotc_msg(qm::someone)) : name;
 }
 
 // The companion one leads stops fighting and waits for input again (it is
@@ -3870,7 +3930,7 @@ static void Friend_mode_clear_target() {
 		return;
 	}
 	gwin->set_action_target(nullptr);
-	Friend_mode_target_notice("No target");
+	Friend_mode_target_notice(Qotc_msg(qm::no_target));
 	Friend_mode_stop_attack();
 }
 
@@ -4055,7 +4115,7 @@ static void Friend_mode_cycle_target(int step) {
 		// Nothing on screen and within the range (40 tiles): say so, since
 		// on a big screen something at the far edge may be out of it.
 		Friend_mode_clear_target();
-		Friend_mode_target_notice("No target in range");
+		Friend_mode_target_notice(Qotc_msg(qm::no_target_in_range));
 		return;
 	}
 	// Nearest first; in combat mode hostiles come before everyone else, and
@@ -4109,7 +4169,7 @@ static void Friend_mode_cycle_target(int step) {
 	if (fighting && !friend_crosshair_cycle && Friend_is_hostile_target(own, foe) && Friend_mode_attack_target(foe)) {
 		return;
 	}
-	Friend_mode_target_notice("Targeting " + Friend_target_name(foe), true);
+	Friend_mode_target_notice(Qotc_msg(qm::targeting, Friend_target_name(foe)), true);
 	Friend_mode_stop_attack();
 }
 
@@ -4179,7 +4239,7 @@ bool Friend_mode_attack_target(Actor* foe, bool confirmed) {
 		}
 		const bool peaceful = foe->get_npc_num() > 0 && !Friend_guest_may_attack(foe);
 		if (peaceful && !confirmed
-			&& !Friend_confirmed(foe, Friend_confirm::attack, "Attack " + foe->get_name() + "? Again to attack")) {
+			&& !Friend_confirmed(foe, Friend_confirm::attack, Qotc_msg(qm::attack_again_to, foe->get_name()))) {
 			return false;
 		}
 		if (led->get_attack_mode() == Actor::flee) {
@@ -4194,7 +4254,7 @@ bool Friend_mode_attack_target(Actor* foe, bool confirmed) {
 		Friend_mode_take_manual();
 		Friend_mode_fight(avatar, foe);    // As a double-click in combat mode.
 	}
-	Friend_mode_target_notice("Attacking " + Friend_target_name(foe), true);
+	Friend_mode_target_notice(Qotc_msg(qm::attacking, Friend_target_name(foe)), true);
 	friend_attacking_pick = true;
 	return true;
 }
@@ -4343,14 +4403,14 @@ static void Friend_mode_walking_stops_attack() {
 	if (Actor* led = Friend_mode_led_companion()) {
 		if (led->get_target() || led->get_schedule_type() == Schedule::combat) {
 			Friend_mode_lead_stands(led);
-			Friend_mode_target_notice("Targeting " + Friend_target_name(gwin->get_action_target()), true);
+			Friend_mode_target_notice(Qotc_msg(qm::targeting, Friend_target_name(gwin->get_action_target())), true);
 		}
 		return;
 	}
 	if (avatar->get_target()) {
 		Friend_mode_take_manual();
 		avatar->set_target(nullptr);
-		Friend_mode_target_notice("Targeting " + Friend_target_name(gwin->get_action_target()), true);
+		Friend_mode_target_notice(Qotc_msg(qm::targeting, Friend_target_name(gwin->get_action_target())), true);
 	}
 }
 
@@ -4379,7 +4439,7 @@ static void Friend_mode_check_target() {
 			if (gwin->in_combat()) {
 				Friend_mode_target_next_hostile();
 				if (!gwin->get_action_target()) {
-					Friend_mode_target_notice("No target");
+					Friend_mode_target_notice(Qotc_msg(qm::no_target));
 				}
 			}
 		}
@@ -4499,11 +4559,11 @@ static Friend_thing_group Friend_thing_group_of(Game_object* obj) {
 // What Space does to part of a ship, cart or the flying carpet, from the
 // game's own scripts: the gangplank's shape says whether it is down (150)
 // or up (781); sails, carts and the carpet are going while their barge is
-// the one moving (Exult's answer to flag 10).  Empty for anything else.
+// the one moving (Exult's answer to flag 10).  A message, or 0 for anything else.
 // Driving is the Avatar's: guests aren't offered these.
-static std::string Friend_vehicle_action(Game_object* obj) {
+static unsigned Friend_vehicle_action(Game_object* obj) {
 	if (!GAME_BG) {
-		return {};
+		return 0;
 	}
 	auto moving = [obj]() {
 		Barge_object* barge = Get_barge(obj);    // A search: only for vehicles.
@@ -4511,11 +4571,11 @@ static std::string Friend_vehicle_action(Game_object* obj) {
 	};
 	switch (obj->get_shapenum()) {
 	case 150:
-		return "Raise Gangplank";
+		return qm::raise_gangplank;
 	case 781:
-		return "Lower Gangplank";
+		return qm::lower_gangplank;
 	case 251:
-		return moving() ? "Furl Sails" : "Set Sail";
+		return moving() ? qm::furl_sails : qm::set_sail;
 	case 301:
 	case 652:
 	case 660:
@@ -4523,11 +4583,11 @@ static std::string Friend_vehicle_action(Game_object* obj) {
 	case 773:
 	case 774:
 	case 796:
-		return moving() ? "Stop" : "Drive";
+		return moving() ? qm::stop : qm::drive;
 	case 840:
-		return moving() ? "Land" : "Fly";
+		return moving() ? qm::land : qm::fly;
 	default:
-		return {};
+		return 0;
 	}
 }
 
@@ -4583,19 +4643,30 @@ static bool Friend_ready_first(Actor* own, const Game_object* obj) {
 
 static std::string Friend_thing_name(Game_object* obj) {
 	if (GAME_BG && obj->get_shapenum() == 932 && obj->get_framenum() >= 2) {
-		return "stone";    // Black Gate calls every frame of 932 a tree.
+		return Qotc_msg(qm::stone);    // Black Gate calls every frame of 932 a tree.
 	}
 	std::string name = obj->get_name();
 	if (name.empty()) {
-		name = "something";
+		name = Qotc_msg(qm::something);
 	}
 	const int charges = Friend_charges(obj);
 	if (charges == 0) {
-		name += " (no charges)";
-	} else if (charges > 0) {
-		name += " (" + std::to_string(charges) + (charges == 1 ? " charge)" : " charges)");
+		return Qotc_msg(qm::no_charges, name);
 	}
-	return name;
+	if (charges == 1) {
+		return Qotc_msg(qm::one_charge, name);
+	}
+	return charges > 0 ? Qotc_msg(qm::charges, {name, std::to_string(charges)}) : name;
+}
+
+// Part of a stack: "3 of arrows".
+static std::string Friend_count_of(int count, Game_object* obj) {
+	return Qotc_msg(qm::count_of, {std::to_string(count), Friend_thing_name(obj)});
+}
+
+// Several stacks of one thing at once: "40 arrows".
+static std::string Friend_count_name(int count, Game_object* obj) {
+	return Qotc_msg(qm::count, {std::to_string(count), Friend_thing_name(obj)});
 }
 
 // Space asks twice for a theft or a drop: the second Space must be on the
@@ -4650,7 +4721,7 @@ static void Friend_mode_pick_next_in_window(int index = 0) {
 	const std::vector<Game_object*> things = Friend_window_candidates();
 	if (things.empty()) {
 		friend_object_target.reset();
-		Friend_mode_target_notice("No target");
+		Friend_mode_target_notice(Qotc_msg(qm::no_target));
 	} else {
 		const int last = static_cast<int>(things.size()) - 1;
 		Friend_mode_pick_thing(things[std::clamp(index, 0, last)], true);
@@ -4686,7 +4757,7 @@ bool Friend_mode_take_all(Container_game_object* from, Game_object* asker, const
 		}
 	}
 	if (all.empty()) {
-		Friend_mode_target_notice("Nothing to take");
+		Friend_mode_target_notice(Qotc_msg(qm::nothing_to_take));
 		return true;
 	}
 	// Asked about the window, not the thing picked (2026-11-29: the pick
@@ -4704,8 +4775,10 @@ bool Friend_mode_take_all(Container_game_object* from, Game_object* asker, const
 		}
 		++taken;
 	}
-	Friend_mode_target_notice(taken ? "Took " + std::to_string(taken) + (taken == 1 ? " thing" : " things")
-									: std::string(gwin->move_refused ? gwin->move_refused : "Nothing taken"));
+	Friend_mode_target_notice(taken == 1          ? Qotc_msg(qm::took_one)
+							  : taken             ? Qotc_msg(qm::took_count, std::to_string(taken))
+							  : gwin->move_refused ? Qotc_msg(gwin->move_refused)
+												   : Qotc_msg(qm::nothing_taken));
 	return taken > 0;
 }
 
@@ -4731,7 +4804,7 @@ static bool Friend_is_readable(const Game_object* obj) {
 
 // What Space says for one of those.
 static const char* Friend_read_word(const Game_object* obj) {
-	return obj->as_spellbook() ? "Open" : "Read";
+	return Qotc_msg(obj->as_spellbook() ? qm::open : qm::read);
 }
 
 // Something on the map that Space uses rather than takes (Shift+Space
@@ -4769,35 +4842,36 @@ static const char* Friend_use_word(const Game_object* obj) {
 		case 692:
 		case 693:
 		case 888:
-			return "Play";
+			return Qotc_msg(qm::play);
 		case 267:
-			return "Inspect";
+			return Qotc_msg(qm::inspect);
 		case 873:
-			return "Sit";
+			return Qotc_msg(qm::sit);
 		default:
 			break;
 		}
 	}
-	return "Use";
+	return Qotc_msg(qm::use);
 }
 
 // What Space uses on a thing that does nothing by itself: the tool whose
 // script asks "on what?" and takes it.  Null for anything else.
 struct Friend_tool {
-	int         shape;
-	const char* name;
-	bool        craft = false;    // Wool, thread, dough: guests use them too.
+	int      shape;
+	unsigned use;               // "Use Pick" (a message).
+	unsigned needs;             // "Needs a Pick".
+	bool     craft = false;    // Wool, thread, dough: guests use them too.
 };
 
 static const Friend_tool* Friend_tool_for(const Game_object* obj) {
-	static const Friend_tool pick{624, "Pick"};
-	static const Friend_tool blank{668, "Sword Blank"};
-	static const Friend_tool cage{747, "Soul Cage"};
+	static const Friend_tool pick{624, qm::use_pick, qm::needs_pick};
+	static const Friend_tool blank{668, qm::use_sword_blank, qm::needs_sword_blank};
+	static const Friend_tool cage{747, qm::use_soul_cage, qm::needs_soul_cage};
 	// What the spinning wheel, loom and baking hearth work (2026-11-08).
-	static const Friend_tool wool{653, "Bale of Wool", true};
-	static const Friend_tool thread{654, "Spindle of Thread", true};
-	static const Friend_tool dough{658, "Dough", true};
-	static const Friend_tool shears{698, "Shears", true};
+	static const Friend_tool wool{653, qm::use_wool, qm::needs_wool, true};
+	static const Friend_tool thread{654, qm::use_thread, qm::needs_thread, true};
+	static const Friend_tool dough{658, qm::use_dough, qm::needs_dough, true};
+	static const Friend_tool shears{698, qm::use_shears, qm::needs_shears, true};
 	if (!GAME_BG) {
 		return nullptr;
 	}
@@ -4895,12 +4969,12 @@ static bool Friend_mode_put_some_away(Actor* wearer, Game_object* obj, Gump* win
 	}
 	Container_game_object* pack = Friend_pack_of(wearer);
 	if (pack == wearer) {
-		Friend_mode_target_notice("No backpack");
+		Friend_mode_target_notice(Qotc_msg(qm::no_backpack));
 		return true;
 	}
 	const int count = Friend_how_many(obj, true);
 	if (count > 0 && gwin->move_object(obj, window, pack, -1, count)) {
-		Friend_mode_target_notice("Put away " + std::to_string(count) + " of " + Friend_thing_name(obj));
+		Friend_mode_target_notice(Qotc_msg(qm::put_away_name, Friend_count_of(count, obj)));
 	}
 	return true;
 }
@@ -4909,9 +4983,9 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 	Container_game_object* pack = Friend_pack_of(own);
 	if (own->find_readied(obj) >= 0) {
 		if (pack == own) {
-			Friend_mode_target_notice("No backpack");
+			Friend_mode_target_notice(Qotc_msg(qm::no_backpack));
 		} else if (gwin->move_object(obj, window, pack)) {
-			Friend_mode_target_notice("Put away " + Friend_thing_name(obj));
+			Friend_mode_target_notice(Qotc_msg(qm::put_away_name, Friend_thing_name(obj)));
 		}
 		return;
 	}
@@ -4939,7 +5013,7 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 			}
 			const Game_object_shared keep = worn->shared_from_this();
 			if (pack == own || !gwin->move_object(worn, gwin->get_gump_man()->find_gump(worn), pack)) {
-				Friend_mode_target_notice("No room");
+				Friend_mode_target_notice(Qotc_msg(qm::no_room));
 				room = false;
 				break;
 			}
@@ -4977,7 +5051,7 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 			// guest crashed here).  Then the whole stack is readied.
 			const Game_object_shared keep = worn->shared_from_this();
 			if (pack == own || !gwin->move_object(worn, gwin->get_gump_man()->find_gump(worn), pack)) {
-				Friend_mode_target_notice("No room");
+				Friend_mode_target_notice(Qotc_msg(qm::no_room));
 				break;
 			}
 			swapped.push_back(keep);
@@ -4997,11 +5071,11 @@ static void Friend_mode_equip(Actor* own, Game_object* obj, Gump* window) {
 			}
 		}
 		if (spot < 0) {
-			Friend_mode_target_notice("Can't ready that");
+			Friend_mode_target_notice(Qotc_msg(qm::cant_ready));
 		}
 		return;
 	}
-	Friend_mode_target_notice("Readied " + Friend_thing_name(obj));
+	Friend_mode_target_notice(Qotc_msg(qm::readied, Friend_thing_name(obj)));
 }
 
 // Space with a pick.
@@ -5055,6 +5129,7 @@ static bool Friend_may_talk(const Actor* actor) {
 }
 
 static std::string Friend_key_label(const std::string& key);
+static std::string Friend_with_key(const std::string& action, const std::string& key);
 
 // Space on a thing that needs a tool: the party's tool used on it, its "on
 // what?" answered.  The tool's own script says if it must be held.  False
@@ -5096,7 +5171,7 @@ static bool Friend_mode_use_tool_on(Game_object* obj) {
 	Actor*       own   = gwin->get_controlled_actor();
 	Game_object* found = Friend_find_tool(own, *tool);
 	if (!found) {
-		Friend_mode_target_notice(std::string("Needs ") + (tool->shape == 658 ? "some " : tool->shape == 698 ? "" : "a ") + tool->name);
+		Friend_mode_target_notice(Qotc_msg(tool->needs));
 		return true;
 	}
 	if (Friend_mode_is_guest()) {
@@ -5167,10 +5242,11 @@ static bool Friend_drop_aimed(Game_object*& on) {
 // anyone else has it land by them.
 static std::string Friend_drop_on_person(Actor* person) {
 	if (!person->is_in_party()) {
-		return "Drop by " + Friend_target_name(person);
+		return Qotc_msg(qm::drop_by, Friend_target_name(person));
 	}
-	return friend_drop_item && friend_drop_item->get_outermost() == person ? "Keep"
-																		   : "Give to " + Friend_target_name(person);
+	return friend_drop_item && friend_drop_item->get_outermost() == person
+				   ? std::string(Qotc_msg(qm::keep))
+				   : Qotc_msg(qm::give_to_name, Friend_target_name(person));
 }
 
 // A chest, crate or body on the map takes what's dropped on it (unlike a
@@ -5193,22 +5269,21 @@ static Game_object* Friend_drop_under(int x, int y) {
 
 // The hint under "Drop X where?": what Space does, as the pointer moves.
 static std::string Friend_drop_hint() {
-	const std::string act = " (" + Friend_key_label("Space") + ")";
-	Game_object*      on  = nullptr;
+	Game_object* on = nullptr;
 	if (!Friend_drop_aimed(on)) {
-		return "At your feet" + act + "  Aim ("
-			   + (Controller_last_input_is_pad() ? "R stick, D-pad" : "E, Q, mouse") + ")";
+		return Friend_with_key(Qotc_msg(qm::at_your_feet), "Space") + "  "
+			   + Qotc_msg(qm::aim, Qotc_msg(Controller_last_input_is_pad() ? qm::aim_pad : qm::aim_keys));
 	}
 	if (!on) {
 		on = Friend_drop_under(Mouse::mouse()->get_mousex(), Mouse::mouse()->get_mousey());
 	}
 	if (!on) {
-		return "Drop here" + act;
+		return Friend_with_key(Qotc_msg(qm::drop_here), "Space");
 	}
 	if (Actor* person = on->as_actor()) {
-		return Friend_drop_on_person(person) + act;
+		return Friend_with_key(Friend_drop_on_person(person), "Space");
 	}
-	return (Friend_drop_goes_inside(on) ? "Put in " : "Drop on ") + Friend_thing_name(on) + act;
+	return Friend_with_key(Qotc_msg(Friend_drop_goes_inside(on) ? qm::put_in : qm::drop_on, Friend_thing_name(on)), "Space");
 }
 
 // Battle orders: aim the crosshair (Space takes the pick; Q and E cycle).  What
@@ -5233,13 +5308,13 @@ static bool Friend_mode_drop_where(Game_object* obj, int count, const std::vecto
 		keep_more.push_back(each->shared_from_this());
 		total += each->get_quantity();
 	}
-	const std::string name = !more.empty()                  ? std::to_string(total) + " " + Friend_thing_name(obj)
-							 : count < obj->get_quantity() ? std::to_string(count) + " of " + Friend_thing_name(obj)
+	const std::string name = !more.empty()                  ? Friend_count_name(total, obj)
+							 : count < obj->get_quantity() ? Friend_count_of(count, obj)
 														   : Friend_thing_name(obj);
 	if (gwin->get_action_target()) {
 		Friend_mode_clear_target();    // A foe picked earlier isn't where this goes.
 	}
-	Friend_mode_target_notice("Drop " + name + " where?");
+	Friend_mode_target_notice(Qotc_msg(qm::drop_where, name));
 	friend_drop_start_x = Mouse::mouse()->get_mousex();
 	friend_drop_start_y = Mouse::mouse()->get_mousey();
 	int x = -1;
@@ -5252,7 +5327,7 @@ static bool Friend_mode_drop_where(Game_object* obj, int count, const std::vecto
 	friend_drop_cursor = false;
 	if (!answered) {
 		friend_drop_item = nullptr;
-		Friend_mode_target_notice("Not dropped");
+		Friend_mode_target_notice(Qotc_msg(qm::not_dropped));
 		return false;
 	}
 	Game_object* on = nullptr;
@@ -5271,7 +5346,7 @@ static bool Friend_mode_drop_where(Game_object* obj, int count, const std::vecto
 		const Tile_coord spot(gwin->get_scrolltx() + x / c_tilesize, gwin->get_scrollty() + y / c_tilesize, 0);
 		const Tile_coord at = gwin->get_controlled_actor()->get_tile();
 		if (std::max(std::abs(spot.tx - at.tx), std::abs(spot.ty - at.ty)) > friend_guest_drop_tiles) {
-			Friend_mode_target_notice("Too far away to drop there");
+			Friend_mode_target_notice(Qotc_msg(qm::too_far_to_drop));
 			return false;
 		}
 	}
@@ -5290,9 +5365,9 @@ static bool Friend_mode_drop_where(Game_object* obj, int count, const std::vecto
 			}
 		}
 	}
-	Friend_mode_target_notice(!dropped ? "Can't drop that there"
-							  : left   ? "Dropped some; " + std::to_string(left) + " didn't fit"
-									   : "Dropped " + name);
+	Friend_mode_target_notice(!dropped ? Qotc_msg(qm::cant_drop_there)
+							  : left   ? Qotc_msg(qm::dropped_some, std::to_string(left))
+									   : Qotc_msg(qm::dropped, name));
 	return dropped;
 }
 
@@ -5340,16 +5415,21 @@ static Keyring* Friend_keyring_keys() {
 	return gwin->get_usecode()->getKeyring();
 }
 
-// Why this key stays off the ring (the mod's rules), or null.
-static const char* Friend_keyring_refusal(const Game_object* key) {
+// Why this key stays off the ring (the mod's rules, a message), or 0.
+static unsigned Friend_keyring_refusal(const Game_object* key) {
 	switch (key->get_quality()) {
 	case 255:    // Inn rooms: the innkeeper takes it back.
-		return "The innkeeper wants that key back";
+		return qm::innkeeper_key;
 	case 254:    // Alagner's storeroom.
-		return "That key goes back to Alagner";
+		return qm::alagner_key;
 	default:
-		return nullptr;
+		return 0;
 	}
+}
+
+// "Added 3 keys" (the count goes in as its name), "No keys to add".
+static unsigned Friend_keys_added_msg(int added) {
+	return added == 0 ? qm::no_keys_to_add : added == 1 ? qm::added_one_key : qm::added_keys;
 }
 
 // The keyrings the party carries show how many keys (frames 0 to 4).
@@ -5374,9 +5454,9 @@ static bool Friend_keyring_add(Game_object* key, bool say) {
 	if (!key || key->get_shapenum() != friend_key_shape) {
 		return false;
 	}
-	if (const char* why = Friend_keyring_refusal(key)) {
+	if (const unsigned why = Friend_keyring_refusal(key)) {
 		if (say) {
-			Friend_mode_target_notice(why);
+			Friend_mode_target_notice(Qotc_msg(why));
 		}
 		return false;
 	}
@@ -5506,8 +5586,8 @@ bool Friend_keyring_drop(Game_object* ring, Game_object* key) {
 	if (!Friend_is_keyring(ring) || !key || key->get_shapenum() != friend_key_shape) {
 		return false;
 	}
-	if (const char* why = Friend_keyring_refusal(key)) {
-		Friend_mode_target_notice(why);
+	if (const unsigned why = Friend_keyring_refusal(key)) {
+		Friend_mode_target_notice(Qotc_msg(why));
 		return false;
 	}
 	if (!Friend_mode_is_guest()) {
@@ -5609,7 +5689,7 @@ static void Friend_mode_keyring_for_guest(
 			Friend_force_item_resync(actor);
 			return;
 		}
-		if (const char* why = Friend_keyring_refusal(key)) {
+		if (const unsigned why = Friend_keyring_refusal(key)) {
 			Friend_mode_tell_guest(player, why);
 			Friend_return_held_item(held);
 			Friend_force_item_resync(actor);
@@ -5624,15 +5704,14 @@ static void Friend_mode_keyring_for_guest(
 		if (!Friend_read_path(data, pos, key, tile) || !key || key->get_shapenum() != friend_key_shape
 			|| key->get_outermost() != actor) {
 			cout << "Friend Mode: refused guest keyring (not a key of theirs)" << endl;
-		} else if (const char* why = Friend_keyring_refusal(key)) {
+		} else if (const unsigned why = Friend_keyring_refusal(key)) {
 			Friend_mode_tell_guest(player, why);
 		} else {
 			Friend_keyring_add(key, false);
 		}
 	} else if (data[0] == friend_keyring_add_mine) {
 		const int added = Friend_keyring_add_all(actor);
-		Friend_mode_tell_guest(player, added ? "Added " + std::to_string(added) + (added == 1 ? " key" : " keys")
-											 : std::string("No keys to add"));
+		Friend_mode_tell_guest(player, Friend_keys_added_msg(added), {std::to_string(added)});
 	}
 	Friend_force_item_resync(actor);
 	Friend_mode_keyring_pass(false);
@@ -5641,24 +5720,23 @@ static void Friend_mode_keyring_for_guest(
 // The keyring's item menu: Add keys (everyone's, or a guest's own), and
 // Remove keys (the host and single player: the ring is the party's).
 static void Friend_keyring_actions(std::vector<Friend_menu_choice>& acts, Actor* own, const Game_object_shared& thing) {
-	acts.push_back({"Add keys", [thing]() {
+	acts.push_back({Qotc_msg(qm::add_keys), [thing]() {
 						if (Friend_mode_is_guest()) {
 							Friend_keyring_request(friend_keyring_add_mine, thing.get());
 							return;
 						}
 						const int added = Friend_keyring_add_all(nullptr);
 						// The keyring stays picked, its hint with it (2026-11-25).
-						Friend_mode_target_notice(added ? "Added " + std::to_string(added) + (added == 1 ? " key" : " keys")
-														: std::string("No keys to add"),
-												  true);
+						Friend_mode_target_notice(Qotc_msg(Friend_keys_added_msg(added), {std::to_string(added)}), true);
 					}});
 	if (!Friend_mode_is_guest()) {
-		acts.push_back({"Remove keys", [own]() {
+		acts.push_back({Qotc_msg(qm::remove_keys), [own]() {
 							const bool any   = !Friend_keyring_keys()->get_keys().empty();
 							const int  taken = Friend_keyring_take_off(own);
-							Friend_mode_target_notice(!any     ? std::string("No keys on the keyring")
-													  : taken ? "Removed " + std::to_string(taken) + (taken == 1 ? " key" : " keys")
-															  : std::string("No room for the keys"),
+							Friend_mode_target_notice(!any         ? Qotc_msg(qm::no_keys_on_ring)
+													  : taken == 1 ? Qotc_msg(qm::removed_one_key)
+													  : taken      ? Qotc_msg(qm::removed_keys, std::to_string(taken))
+																   : Qotc_msg(qm::no_room_for_keys),
 													  true);
 						}});
 	}
@@ -5697,7 +5775,7 @@ static bool Friend_mode_unlock(Actor* own, Game_object* obj) {
 		return false;
 	case Friend_lock::key:
 		if (!Try_keys_on(obj)) {
-			Friend_mode_target_notice("No key fits");
+			Friend_mode_target_notice(Qotc_msg(qm::no_key_fits));
 		}
 		return true;
 	case Friend_lock::pick: {
@@ -5716,7 +5794,7 @@ static bool Friend_mode_unlock(Actor* own, Game_object* obj) {
 		return true;
 	}
 	case Friend_lock::locked:
-		Friend_mode_target_notice("Locked");
+		Friend_mode_target_notice(Qotc_msg(qm::locked));
 		return true;
 	}
 	return false;
@@ -5731,8 +5809,8 @@ bool Friend_mode_try_keys_on_pick() {
 	}
 	if (!Try_keys_on(thing.get())) {
 		Friend_mode_target_notice(Friend_lock_of(gwin->get_controlled_actor(), thing.get()) == Friend_lock::none
-										  ? "Not locked"
-										  : "No key fits");
+										  ? Qotc_msg(qm::not_locked)
+										  : Qotc_msg(qm::no_key_fits));
 	}
 	return true;
 }
@@ -5759,7 +5837,7 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	}
 	// Picked outside, then went indoors: the roof hides it now.
 	if (Friend_is_hidden_by_roof(thing ? thing.get() : target)) {
-		Friend_mode_target_notice("Can't see " + (thing ? Friend_thing_name(thing.get()) : Friend_target_name(target)));
+		Friend_mode_target_notice(Qotc_msg(qm::cant_see, thing ? Friend_thing_name(thing.get()) : Friend_target_name(target)));
 		return true;
 	}
 	// People (2026-10-26).  Oneself: Space views one's character.
@@ -5787,7 +5865,7 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	if (!thing && (shift || (!fighting && Friend_is_hostile_target(own, target)))) {
 		const bool peaceful = target->get_npc_num() > 0 && !Friend_mode_is_hostile(own, target);
 		if (peaceful && !fighting
-			&& !Friend_confirmed(target, Friend_confirm::attack, "Attack " + Friend_target_name(target) + "? Again")) {
+			&& !Friend_confirmed(target, Friend_confirm::attack, Qotc_msg(qm::attack_again, Friend_target_name(target)))) {
 			return true;
 		}
 		if (!fighting) {
@@ -5812,7 +5890,7 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	Gump*             window = friend_object_in_window ? gwin->get_gump_man()->find_gump(obj) : nullptr;
 	const bool        mine   = obj->get_outermost() == own;
 	if (!cheat.in_hack_mover() && !mine && !Fast_pathfinder_client::is_grabable(own, obj->get_outermost())) {
-		Friend_mode_target_notice("Too far away");
+		Friend_mode_target_notice(Qotc_msg(qm::too_far));
 		return true;
 	}
 	const bool plain = !shift && !alt;
@@ -5930,23 +6008,23 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	// Shift+Space takes just this one).
 	if (shift && window && !member) {
 		// The pick stays while it asks, so the question isn't covered.
-		if (Friend_mode_take_all(obj->get_owner(), obj, "Not all yours: Shift+Space again to take all")) {
+		if (Friend_mode_take_all(obj->get_owner(), obj, Qotc_msg(qm::take_all_again, Friend_key_label("Shift+Space")))) {
 			Friend_mode_pick_next_in_window();
 		}
 		return true;
 	}
 	Container_game_object* pack = Friend_pack_of(own);
 	if (Friend_is_theft(obj)
-		&& !Friend_confirmed(obj, Friend_confirm::take, "Steal? " + Friend_key_label(alt ? "Alt+Space" : "Space") + " again")) {
+		&& !Friend_confirmed(obj, Friend_confirm::take, Qotc_msg(qm::steal_again, Friend_key_label(alt ? "Alt+Space" : "Space")))) {
 		return true;
 	}
 	const int         count = Friend_how_many(obj, alt && !whole);
 	const std::string name  = count < obj->get_quantity()
-									 ? std::to_string(count) + " of " + Friend_thing_name(obj)
+									 ? Friend_count_of(count, obj)
 									 : Friend_thing_name(obj);
 	const int index = window ? Friend_window_index(obj) : 0;
 	if (count > 0 && gwin->move_object(obj, window, pack, -1, count)) {
-		Friend_mode_target_notice("Took " + name);
+		Friend_mode_target_notice(Qotc_msg(qm::took, name));
 		if (window) {
 			Friend_mode_pick_next_in_window(index);
 		} else {
@@ -5955,7 +6033,7 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	} else if (count > 0) {
 		// Why (2026-11-25: a backpack with a bag worn in its place was
 		// silently not taken: it didn't fit in the bag).
-		Friend_mode_target_notice(gwin->move_refused ? gwin->move_refused : "Can't take that");
+		Friend_mode_target_notice(Qotc_msg(gwin->move_refused ? gwin->move_refused : qm::cant_take));
 	}
 	return true;
 }
@@ -6009,9 +6087,14 @@ static std::string Friend_key_label(const std::string& key) {
 		// (A held button's: the tap map has none, 2026-11-14.)
 		const std::string held = Friend_pad_glyph(Controller_hold_label(Controller_action::item_menu));
 		const std::string tap  = Friend_pad_glyph(Controller_label(Controller_action::item_menu));
-		button                 = !held.empty() ? "hold " + held : tap;
+		button                 = !held.empty() ? Qotc_msg(qm::hold_button, held) : tap;
 	}
 	return button.empty() ? key : button;
+}
+
+// An action and its key, as the hint shows them: "Take (Space)".
+static std::string Friend_with_key(const std::string& action, const std::string& key) {
+	return Qotc_msg(qm::with_key, {action, Friend_key_label(key)});
 }
 
 // What Space, Shift+Space and Alt+Space do to the pick (2026-11-14).
@@ -6032,9 +6115,9 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 		return {};
 	}
 	auto two = [&parts](const std::string& space, const std::string& shift, const std::string& alt = {}) {
-		std::string line = space + " (" + Friend_key_label("Space") + ")";
+		std::string line = Friend_with_key(space, "Space");
 		if (!shift.empty()) {
-			line += "  " + shift + " (" + Friend_key_label("Shift+Space") + ")";
+			line += "  " + Friend_with_key(shift, "Shift+Space");
 		}
 		parts = {space, shift, alt};
 		return line;
@@ -6043,24 +6126,24 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 	// Space talks and Shift+Space views theirs; anyone else, Space talks
 	// and Shift+Space attacks (combat mode coming on by itself).
 	if (!thing && target == own) {
-		return two("View Character", "");
+		return two(Qotc_msg(qm::view_character), "");
 	}
 	if (!thing) {
 		if (!gwin->in_combat()) {
 			const bool talks = Friend_may_talk(target);
-			const std::string attack = "Attack (" + Friend_key_label("Shift+Space") + ")";
+			const std::string attack = Friend_with_key(Qotc_msg(qm::attack), "Shift+Space");
 			if (Friend_is_party_or_avatar(target)) {
 				const bool view = Friend_may_view_character(own, target);
 				if (talks) {
-					return two("Talk", view ? "View Character" : "");
+					return two(Qotc_msg(qm::talk), view ? Qotc_msg(qm::view_character) : "");
 				}
-				return view ? "View Character (" + Friend_key_label("Shift+Space") + ")" : std::string();
+				return view ? Friend_with_key(Qotc_msg(qm::view_character), "Shift+Space") : std::string();
 			}
 			if (Friend_is_hostile_target(own, target)) {
-				return two("Attack", "");    // Space attacks a hostile one.
+				return two(Qotc_msg(qm::attack), "");    // Space attacks a hostile one.
 			}
 			if (talks) {
-				return two("Talk", "Attack");
+				return two(Qotc_msg(qm::talk), Qotc_msg(qm::attack));
 			}
 			// A guest talks only to merchants and trainers (the Avatar does):
 			// just the action there is (2026-11-01: was "Avatar only" first).
@@ -6070,59 +6153,59 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 			return {};
 		}
 		const bool attacking = !Friend_mode_is_guest() && gwin->get_main_actor()->get_target() == target;
-		return two(attacking ? "Pause" : "Attack", "");
+		return two(attacking ? Qotc_msg(qm::pause) : Qotc_msg(qm::attack), "");
 	}
 	Game_object* obj    = thing.get();
 	const bool   window = friend_object_in_window;
 	const bool   mine   = obj->get_outermost() == own;
 	const bool   stack  = obj->get_quantity() > 1;
 	// Taking it would be a crime: "Steal" (Space asks again first).
-	const std::string take = Friend_is_theft(obj) ? "Steal" : "Take";
-	const std::string some = stack ? "Split" : "";
+	const std::string take = Friend_is_theft(obj) ? Qotc_msg(qm::steal) : Qotc_msg(qm::take);
+	const std::string some = stack ? Qotc_msg(qm::split) : "";
 	// A party member's window: ready / put away on them, Shift takes.
 	if (Actor* member = Friend_window_member(own, obj, window)) {
 		const bool        worn = member->find_readied(obj) >= 0;
 		// No Take between party members (2026-11-14): Give.
-		const std::string give = obj->is_dragable() && !Friend_mode_is_guest() ? "Give to..." : "";
-		const std::string away = worn && stack ? "Put some away" : "";
+		const std::string give = obj->is_dragable() && !Friend_mode_is_guest() ? Qotc_msg(qm::give_to) : "";
+		const std::string away = worn && stack ? Qotc_msg(qm::put_some_away) : "";
 		if (Friend_is_readable(obj)) {
 			return two(Friend_read_word(obj), give, away);
 		}
 		if (Friend_ready_first(member, obj)) {
-			return two("Ready", give, away);
+			return two(Qotc_msg(qm::ready), give, away);
 		}
 		if (Friend_window_use(member, obj)) {
 			return two(Friend_use_word(obj), give, away);
 		}
 		if (Friend_is_wearable(member, obj)) {
-			return two(worn ? "Put away" : "Ready", give, away);
+			return two(worn ? Qotc_msg(qm::put_away) : Qotc_msg(qm::ready), give, away);
 		}
 		if (obj->as_container()) {
-			return two("Open", give, away);
+			return two(Qotc_msg(qm::open), give, away);
 		}
 		return give.empty() ? std::string() : two(give, "", away);
 	}
 	if (mine) {
-		const std::string drop = stack ? (own->find_readied(obj) >= 0 ? "Put some away" : "Drop some") : "";
+		const std::string drop = stack ? (own->find_readied(obj) >= 0 ? Qotc_msg(qm::put_some_away) : Qotc_msg(qm::drop_some)) : "";
 		if (Friend_is_readable(obj)) {
-			return two(Friend_read_word(obj), "Drop", drop);
+			return two(Friend_read_word(obj), Qotc_msg(qm::drop), drop);
 		}
 		if (const Friend_tool* tool = Friend_tool_for(obj); tool && tool->craft) {
-			return two(std::string("Use ") + tool->name, "Drop", drop);
+			return two(Qotc_msg(tool->use), Qotc_msg(qm::drop), drop);
 		}
 		if (GAME_BG && obj->get_shapenum() == 863 && obj->get_framenum() == 0) {
-			return two("Pour Flour", "Drop", drop);
+			return two(Qotc_msg(qm::pour_flour), Qotc_msg(qm::drop), drop);
 		}
 		if (Friend_ready_first(own, obj)) {
-			return two("Ready", "Drop", drop);
+			return two(Qotc_msg(qm::ready), Qotc_msg(qm::drop), drop);
 		}
 		if (obj->as_container() || obj->usecode_exists()) {
-			return two(obj->as_container() ? "Open" : Friend_use_word(obj), "Drop", drop);
+			return two(obj->as_container() ? Qotc_msg(qm::open) : Friend_use_word(obj), Qotc_msg(qm::drop), drop);
 		}
 		if (Friend_is_wearable(own, obj)) {
-			return two(own->find_readied(obj) >= 0 ? "Put away" : "Ready", "Drop", drop);
+			return two(own->find_readied(obj) >= 0 ? Qotc_msg(qm::put_away) : Qotc_msg(qm::ready), Qotc_msg(qm::drop), drop);
 		}
-		return two("Drop", "", drop);
+		return two(Qotc_msg(qm::drop), "", drop);
 	}
 	// Someone else's window: Shift+Space takes all ("Steal all" if any of
 	// it would be theft; nothing when it's the only thing there); Alt+Space
@@ -6138,14 +6221,14 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 				steals = steals || Friend_is_theft(each);
 			}
 			if (count > 1) {
-				all = steals ? "Steal all" : "Take all";
+				all = steals ? Qotc_msg(qm::steal_all) : Qotc_msg(qm::take_all);
 			}
 		}
 		if (Friend_is_readable(obj)) {
 			return two(Friend_read_word(obj), all, take);
 		}
 		if (obj->as_container()) {
-			return two("Open", all, take);
+			return two(Qotc_msg(qm::open), all, take);
 		}
 		return two(take, all, some);
 	}
@@ -6153,40 +6236,41 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 	const std::string pick_up = obj->is_dragable() ? take : "";
 	switch (Friend_lock_of(own, obj)) {
 	case Friend_lock::key:
-		return two("Unlock", "", pick_up);
+		return two(Qotc_msg(qm::unlock), "", pick_up);
 	case Friend_lock::pick:
-		return "Locked  " + two("Pick Lock", "", pick_up);
+		return Qotc_msg(qm::locked) + std::string("  ") + two(Qotc_msg(qm::pick_lock), "", pick_up);
 	case Friend_lock::locked:
-		return pick_up.empty() ? "Locked" : "Locked  " + pick_up + " (" + Friend_key_label("Alt+Space") + ")";
+		return pick_up.empty() ? std::string(Qotc_msg(qm::locked))
+							   : Qotc_msg(qm::locked) + std::string("  ") + Friend_with_key(pick_up, "Alt+Space");
 	case Friend_lock::none:
 		break;
 	}
-	if (const std::string drive = Friend_vehicle_action(obj); !drive.empty()) {
-		return two(drive, "", pick_up);
+	if (const unsigned drive = Friend_vehicle_action(obj)) {
+		return two(Qotc_msg(drive), "", pick_up);
 	}
 	if (const Friend_tool* tool = Friend_tool_for(obj); tool && (tool->craft || !Friend_mode_is_guest())) {
-		return two(std::string("Use ") + tool->name, "");
+		return two(Qotc_msg(tool->use), "");
 	}
 	if (Friend_is_usable_thing(obj)) {
 		const char* what = Friend_is_readable(obj)       ? Friend_read_word(obj)
-						   : obj->get_shapenum() == 893 ? "Drink"
-						   : GAME_BG && obj->get_shapenum() == 863 && obj->get_framenum() == 0 ? "Pour Flour"
+						   : obj->get_shapenum() == 893 ? Qotc_msg(qm::drink)
+						   : GAME_BG && obj->get_shapenum() == 863 && obj->get_framenum() == 0 ? Qotc_msg(qm::pour_flour)
 																							   : Friend_use_word(obj);
 		return two(what, "", pick_up);
 	}
 	switch (Friend_thing_group_of(obj)) {
 	case Friend_thing_group::box:
-		return two("Open", "", pick_up);
+		return two(Qotc_msg(qm::open), "", pick_up);
 	case Friend_thing_group::sign:
-		return two("Read", "");
+		return two(Qotc_msg(qm::read), "");
 	case Friend_thing_group::usable:
 		if (GAME_BG && (obj->get_shapenum() == 583 || obj->get_shapenum() == 696 || obj->get_shapenum() == 1011)) {
-			return two("Sleep", "", pick_up);    // Beds and the bedroll.
+			return two(Qotc_msg(qm::sleep), "", pick_up);    // Beds and the bedroll.
 		}
 		return two(Friend_use_word(obj), "", pick_up);
 	case Friend_thing_group::interactive:
 	case Friend_thing_group::furniture:
-		return two("Use", "", pick_up);
+		return two(Qotc_msg(qm::use), "", pick_up);
 	default:
 		return two(take, "", some);
 	}
@@ -6211,10 +6295,10 @@ static std::string Friend_space_hint() {
 			const std::size_t        shown  = acts.size() <= 3 ? acts.size() : 2;
 			std::string              text;
 			for (std::size_t i = 0; i < shown; ++i) {
-				text += (i ? "  " : "") + acts[i].label + " (" + Friend_key_label(keys[i]) + ")";
+				text += (i ? "  " : "") + Friend_with_key(acts[i].label, keys[i]);
 			}
 			if (shown < acts.size()) {
-				text += "  More (" + Friend_key_label("Ctrl+Space") + ")";
+				text += "  " + Friend_with_key(Qotc_msg(qm::more), "Ctrl+Space");
 			}
 			return text;
 		}
@@ -6232,9 +6316,9 @@ static std::string Friend_space_hint() {
 		}
 	}
 	if (more) {
-		return line + "  More (" + Friend_key_label("Ctrl+Space") + ")";
+		return line + "  " + Friend_with_key(Qotc_msg(qm::more), "Ctrl+Space");
 	}
-	return parts.alt.empty() ? line : line + "  " + parts.alt + " (" + Friend_key_label("Alt+Space") + ")";
+	return parts.alt.empty() ? line : line + "  " + Friend_with_key(parts.alt, "Alt+Space");
 }
 
 // The newest open container window (the list runs oldest to newest), or
@@ -6389,7 +6473,7 @@ static std::vector<Game_object*> Friend_object_candidates(Actor* own) {
 		if (obj->as_actor() || obj->get_owner() || !obj->get_chunk()) {
 			continue;
 		}
-		if (Friend_mode_is_guest() && !Friend_vehicle_action(obj).empty()) {
+		if (Friend_mode_is_guest() && Friend_vehicle_action(obj)) {
 			continue;    // Ships, carts and the carpet are the Avatar's.
 		}
 		const Tile_coord         at    = obj->get_tile();
@@ -6434,12 +6518,12 @@ static std::vector<Game_object*> Friend_object_candidates(Actor* own) {
 	// The flying carpet is 72 pieces of one shape, a cart 18 and a ship two
 	// sails: one of each vehicle's actions, the nearest.  A ship's two
 	// gangplanks are on opposite sides, each its own.
-	std::map<std::pair<Barge_object*, std::string>, bool> seen;
+	std::map<std::pair<Barge_object*, unsigned>, bool> seen;
 	things.erase(std::remove_if(things.begin(), things.end(),
 								[&](Game_object* obj) {
-									const std::string drive = Friend_vehicle_action(obj);
-									const int         shape = obj->get_shapenum();
-									if (drive.empty() || shape == 150 || shape == 781) {
+									const unsigned drive = Friend_vehicle_action(obj);
+									const int      shape = obj->get_shapenum();
+									if (!drive || shape == 150 || shape == 781) {
 										return false;
 									}
 									return !seen.emplace(std::make_pair(Get_barge(obj), drive), true).second;
@@ -6456,7 +6540,7 @@ static void Friend_mode_pick_thing(Game_object* obj, bool in_window) {
 	friend_object_in_window = in_window;
 	friend_object_window    = in_window ? Friend_newest_window() : nullptr;
 	friend_confirm_action   = Friend_confirm::none;
-	Friend_mode_target_notice("Targeting " + Friend_thing_name(obj), true);
+	Friend_mode_target_notice(Qotc_msg(qm::targeting, Friend_thing_name(obj)), true);
 }
 
 // Space opened a container or body on the map: once its window shows, its
@@ -6485,7 +6569,7 @@ static bool Friend_mode_escape_clears_pick() {
 		if (friend_object_in_window) {
 			return false;    // Exult's Escape closes the windows.
 		}
-		Friend_mode_target_notice("No target");
+		Friend_mode_target_notice(Qotc_msg(qm::no_target));
 		return true;
 	}
 	return false;
@@ -6514,7 +6598,7 @@ static void Friend_mode_check_open_pick() {
 	const std::vector<Game_object*> inside = Friend_window_reading_order(window);
 	if (inside.empty()) {
 		friend_object_target.reset();
-		Friend_mode_target_notice("Empty");
+		Friend_mode_target_notice(Qotc_msg(qm::empty));
 	} else {
 		Friend_mode_pick_thing(inside.front(), true);
 	}
@@ -6548,7 +6632,7 @@ static bool Friend_mode_toggle_backpack_of(Actor* who) {
 	Game_object*           pack      = who ? who->get_readied(backpack) : nullptr;
 	Container_game_object* container = pack ? pack->as_container() : nullptr;
 	if (!container) {
-		Friend_mode_target_notice("No backpack");
+		Friend_mode_target_notice(Qotc_msg(qm::no_backpack));
 		return false;
 	}
 	gwin->get_effects()->remove_text_effects();
@@ -6575,7 +6659,7 @@ static void Friend_mode_sort_window() {
 		}
 	}
 	if (!newest) {
-		Friend_mode_target_notice("No container open");
+		Friend_mode_target_notice(Qotc_msg(qm::no_container_open));
 		return;
 	}
 	newest->sort_objects();
@@ -6663,7 +6747,7 @@ static void Friend_mode_cycle_object(int step) {
 		friend_object_target.reset();
 		// No red X (2026-11-01): Exult's flash stops the whole game for
 		// 0.6 seconds, felt as a stutter; the notice says it.
-		Friend_mode_target_notice(things.empty() ? "No target in range" : "No target");
+		Friend_mode_target_notice(Qotc_msg(things.empty() ? qm::no_target_in_range : qm::no_target));
 		return;
 	}
 	Friend_mode_pick_thing(things[index], in_window);
@@ -6815,7 +6899,7 @@ static void Friend_mode_face_hover_frame() {
 	const bool switchable = actor != gwin->get_controlled_actor()
 							&& !(Friend_mode_is_guest() && actor == gwin->get_main_actor());
 	Friend_mode_class_hint(Friend_mode_display_name(actor, actor->get_npc_name()),
-						   switchable ? "Switch Character (Shift+Click)" : "");
+						   switchable ? Qotc_msg(qm::switch_character, "Shift+Click") : std::string());
 }
 
 bool Friend_mode_is_hostile(const Actor* own, const Actor* foe) {
@@ -10273,9 +10357,9 @@ static void Friend_mode_paint_chat_log(bool restore = true) {
 		// Over: the pick, still held, shows its notice and hint again.
 		if (Actor* pick = gwin->get_action_target()) {
 			Friend_mode_target_notice(
-					(friend_attacking_pick ? "Attacking " : "Targeting ") + Friend_target_name(pick), true);
+					Qotc_msg(friend_attacking_pick ? qm::attacking : qm::targeting, Friend_target_name(pick)), true);
 		} else if (const Game_object_shared thing = friend_object_target.lock()) {
-			Friend_mode_target_notice("Targeting " + Friend_thing_name(thing.get()), true);
+			Friend_mode_target_notice(Qotc_msg(qm::targeting, Friend_thing_name(thing.get())), true);
 		}
 	}
 	Friend_mode_keep_pick_lines();
@@ -12045,7 +12129,7 @@ static void Friend_mode_arrange_windows() {
 		gump->set_pos(px - dx, py - dy);
 	}
 	gwin->set_all_dirty();
-	Friend_mode_target_notice("Windows arranged");
+	Friend_mode_target_notice(Qotc_msg(qm::windows_arranged));
 }
 
 // The item menu (controller-plan.md, "Items and equipment"; Cross held on
@@ -12068,30 +12152,30 @@ static void Friend_mode_give(Game_object* obj) {
 			names.push_back(Friend_target_name(who));
 		}
 	}
-	const int chosen = Controller_choose("Give " + Friend_thing_name(obj) + " to", names);
+	const int chosen = Controller_choose(Qotc_msg(qm::give_what_to, Friend_thing_name(obj)), names);
 	if (chosen < 0) {
 		return;
 	}
 	Actor* to = members[chosen];
 	if (!cheat.in_hack_mover() && !Fast_pathfinder_client::is_grabable(own, to)) {
-		Friend_mode_target_notice("Too far away");
+		Friend_mode_target_notice(Qotc_msg(qm::too_far));
 		return;
 	}
 	Container_game_object* pack = Friend_pack_of(to);
 	if (pack == to) {
-		Friend_mode_target_notice(Friend_target_name(to) + " has no backpack");
+		Friend_mode_target_notice(Qotc_msg(qm::has_no_backpack, Friend_target_name(to)));
 		return;
 	}
 	const int   count = Friend_how_many(obj, true);
-	const std::string name = count < obj->get_quantity() ? std::to_string(count) + " of " + Friend_thing_name(obj)
+	const std::string name = count < obj->get_quantity() ? Friend_count_of(count, obj)
 														   : Friend_thing_name(obj);
 	if (count <= 0) {
 		return;
 	}
 	if (gwin->move_object(obj, gwin->get_gump_man()->find_gump(obj), pack, -1, count)) {
-		Friend_mode_target_notice("Gave " + name + " to " + Friend_target_name(to));
+		Friend_mode_target_notice(Qotc_msg(qm::gave, {name, Friend_target_name(to)}));
 	} else {
-		Friend_mode_target_notice("No room");
+		Friend_mode_target_notice(Qotc_msg(qm::no_room));
 	}
 }
 
@@ -12131,19 +12215,19 @@ static void Friend_mode_give_all(Game_object* obj, const std::vector<Game_object
 	for (Game_object* each : more) {
 		total += each->get_quantity();
 	}
-	const std::string what   = std::to_string(total) + " " + Friend_thing_name(obj);
-	const int         chosen = Controller_choose("Give " + what + " to", names);
+	const std::string what   = Friend_count_name(total, obj);
+	const int         chosen = Controller_choose(Qotc_msg(qm::give_what_to, what), names);
 	if (chosen < 0) {
 		return;
 	}
 	Actor* to = members[chosen];
 	if (!cheat.in_hack_mover() && !Fast_pathfinder_client::is_grabable(own, to)) {
-		Friend_mode_target_notice("Too far away");
+		Friend_mode_target_notice(Qotc_msg(qm::too_far));
 		return;
 	}
 	Container_game_object* pack = Friend_pack_of(to);
 	if (pack == to) {
-		Friend_mode_target_notice(Friend_target_name(to) + " has no backpack");
+		Friend_mode_target_notice(Qotc_msg(qm::has_no_backpack, Friend_target_name(to)));
 		return;
 	}
 	std::vector<Game_object_shared> items{obj->shared_from_this()};
@@ -12157,9 +12241,9 @@ static void Friend_mode_give_all(Game_object* obj, const std::vector<Game_object
 			++given;
 		}
 	}
-	Friend_mode_target_notice(given == static_cast<int>(items.size()) ? "Gave " + what + " to " + Friend_target_name(to)
-							  : given ? "Gave some to " + Friend_target_name(to) + "; the rest didn't fit"
-									  : std::string("No room"));
+	Friend_mode_target_notice(given == static_cast<int>(items.size()) ? Qotc_msg(qm::gave, {what, Friend_target_name(to)})
+							  : given ? Qotc_msg(qm::gave_some, Friend_target_name(to))
+									  : Qotc_msg(qm::no_room));
 }
 
 static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, const Game_object_shared& thing) {
@@ -12187,21 +12271,21 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 	if (Friend_is_readable(obj)) {
 		acts.push_back({Friend_read_word(obj), use});
 	} else if (tool && tool->craft) {
-		acts.push_back({std::string("Use ") + tool->name, [thing]() {
+		acts.push_back({Qotc_msg(tool->use), [thing]() {
 							Friend_mode_use_tool_on(thing.get());    // Cloth: the shears.
 						}});
 	} else if (GAME_BG && obj->get_shapenum() == 863 && obj->get_framenum() == 0) {
-		acts.push_back({"Pour Flour", use});
+		acts.push_back({Qotc_msg(qm::pour_flour), use});
 	} else if (Friend_is_keyring(obj)) {
 		Friend_keyring_actions(acts, wearer, thing);
 	} else if (obj->as_container()) {
-		acts.push_back({"Open", use});
+		acts.push_back({Qotc_msg(qm::open), use});
 	} else if (mine ? obj->usecode_exists() : Friend_window_use(member, obj)) {
 		acts.push_back({Friend_use_word(obj), use});
 		// Something worn with a use of its own (a torch: Light) is readied
 		// too (2026-11-25: torches had no Ready); a wand not in hand, first.
 		if (Friend_is_wearable(wearer, obj) || Friend_is_hand_light(obj)) {
-			const Friend_menu_choice ready{wearer->find_readied(obj) >= 0 ? "Put away" : "Ready",
+			const Friend_menu_choice ready{wearer->find_readied(obj) >= 0 ? Qotc_msg(qm::put_away) : Qotc_msg(qm::ready),
 					[thing, wearer, window]() {
 						Friend_mode_equip(wearer, thing.get(), window());
 					}};
@@ -12212,7 +12296,7 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 			}
 		}
 	} else if (Friend_is_wearable(wearer, obj)) {
-		acts.push_back({wearer->find_readied(obj) >= 0 ? "Put away" : "Ready", [thing, wearer, window]() {
+		acts.push_back({wearer->find_readied(obj) >= 0 ? Qotc_msg(qm::put_away) : Qotc_msg(qm::ready), [thing, wearer, window]() {
 							Friend_mode_equip(wearer, thing.get(), window());
 						}});
 	}
@@ -12220,11 +12304,11 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 	if (GAME_BG && obj->get_shapenum() == friend_key_shape) {
 		if (Game_object* ring = Friend_lock_tool(own, friend_keyring_shape, c_any_qual)) {
 			const Game_object_shared ring_shared = ring->shared_from_this();
-			acts.push_back({"Add to keyring", [thing, ring_shared]() {
+			acts.push_back({Qotc_msg(qm::add_to_keyring), [thing, ring_shared]() {
 								if (Friend_mode_is_guest()) {
 									Friend_keyring_request(friend_keyring_add_one, ring_shared.get(), thing.get());
 								} else if (Friend_keyring_add(thing.get(), true)) {
-									Friend_mode_target_notice("Added to the keyring");
+									Friend_mode_target_notice(Qotc_msg(qm::added_to_keyring));
 								}
 							}});
 		}
@@ -12240,12 +12324,12 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 			Friend_mode_pick_next_in_window(index);
 		}
 	};
-	acts.push_back({"Drop", [thing, drop]() {
+	acts.push_back({Qotc_msg(qm::drop), [thing, drop]() {
 						drop(thing->get_quantity(), {});
 					}});
 	if (obj->get_quantity() > 1) {
 		// Some of it: put away from a worn stack, else dropped.
-		acts.push_back({"Split", [thing, wearer, window, drop]() {
+		acts.push_back({Qotc_msg(qm::split), [thing, wearer, window, drop]() {
 							if (wearer->find_readied(thing.get()) >= 0) {
 								Friend_mode_put_some_away(wearer, thing.get(), window());
 							} else {
@@ -12254,7 +12338,7 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 						}});
 	}
 	if (mine || !guest) {    // A guest gives its own (2026-11-19).
-		acts.push_back({"Give", [thing]() {
+		acts.push_back({Qotc_msg(qm::give), [thing]() {
 							Friend_mode_give(thing.get());
 						}});
 	}
@@ -12276,12 +12360,12 @@ static std::vector<Friend_menu_choice> Friend_inventory_actions(Actor* own, cons
 				}
 				return left;
 			};
-			const std::string all = " all (" + std::to_string(total) + ")";
-			acts.push_back({"Drop" + all, [thing, still, drop]() {
+			const std::string all = std::to_string(total);
+			acts.push_back({Qotc_msg(qm::drop_all, all), [thing, still, drop]() {
 								drop(thing->get_quantity(), still());
 							}});
 			if (mine || !guest) {
-				acts.push_back({"Give" + all + " to...", [thing, still]() {
+				acts.push_back({Qotc_msg(qm::give_all, all), [thing, still]() {
 									Friend_mode_give_all(thing.get(), still());
 								}});
 			}
@@ -12302,12 +12386,11 @@ static std::vector<Friend_menu_choice> Friend_item_menu_choices(Actor* own, cons
 	const bool   guest  = Friend_mode_is_guest();
 	std::vector<Friend_menu_choice> choices;
 	// What Space would do, by its hint ("Ready (Space)  Take (Shift+Space)").
+	// (Its action, not cut from the line's words: "Locked" before it is no
+	// choice, and a translation words the line its own way.)
 	Friend_hint_parts parts;
-	std::string       hint = Friend_space_hint_line(parts);
-	if (hint.rfind("Locked", 0) == 0) {
-		hint = hint.substr(std::min(hint.size(), std::string("Locked  ").size()));    // Not a choice.
-	}
-	const std::string first = hint.substr(0, hint.find(" ("));
+	Friend_space_hint_line(parts);
+	const std::string first = parts.space;
 	if (!first.empty()) {
 		choices.push_back({first, []() {
 							   Friend_mode_space(false, false);
@@ -12315,7 +12398,7 @@ static std::vector<Friend_menu_choice> Friend_item_menu_choices(Actor* own, cons
 	}
 	// Take, when Space reads, opens or uses it instead: as Alt+Space (in a
 	// party member's window, Shift+Space).  Not one's own.
-	const std::string take = Friend_is_theft(obj) ? "Steal" : "Take";
+	const std::string take = Friend_is_theft(obj) ? Qotc_msg(qm::steal) : Qotc_msg(qm::take);
 	if (first != take && obj->is_dragable() && outer != own && !party) {    // The party's: Give (2026-11-14).
 		const bool member = Friend_window_member(own, obj, friend_object_in_window) != nullptr;
 		choices.push_back({take, [member]() {
@@ -12323,17 +12406,17 @@ static std::vector<Friend_menu_choice> Friend_item_menu_choices(Actor* own, cons
 						   }});
 	}
 	if (party && (!guest || outer == own) && obj->is_dragable()) {
-		choices.push_back({"Give to...", [thing]() {
+		choices.push_back({Qotc_msg(qm::give_to), [thing]() {
 							   Friend_mode_give(thing.get());
 						   }});
 	}
 	if (obj->get_quantity() > 1 && (!party || outer == own)) {    // Not between party members.
-		choices.push_back({"Split", []() {
+		choices.push_back({Qotc_msg(qm::split), []() {
 							   Friend_mode_space(false, true);    // As Alt+Space: how many.
 						   }});
 	}
 	if (party && obj->is_dragable()) {
-		choices.push_back({"Drop", [thing]() {
+		choices.push_back({Qotc_msg(qm::drop), [thing]() {
 							   Game_object* item = thing.get();
 							   Friend_mode_drop_where(item, item->get_quantity());
 						   }});
@@ -12346,7 +12429,7 @@ static std::vector<Friend_menu_choice> Friend_item_menu_choices(Actor* own, cons
 			for (Game_object* each : same) {
 				total += each->get_quantity();
 			}
-			const std::string all = " all (" + std::to_string(total) + ")";
+			const std::string all = std::to_string(total);
 			std::vector<Game_object_weak> others;
 			for (Game_object* each : same) {
 				others.push_back(weak_from_obj(each));
@@ -12361,11 +12444,11 @@ static std::vector<Friend_menu_choice> Friend_item_menu_choices(Actor* own, cons
 				return left;
 			};
 			if (!guest || outer == own) {
-				choices.push_back({"Give" + all + " to...", [thing, still]() {
+				choices.push_back({Qotc_msg(qm::give_all, all), [thing, still]() {
 									   Friend_mode_give_all(thing.get(), still());
 								   }});
 			}
-			choices.push_back({"Drop" + all, [thing, still]() {
+			choices.push_back({Qotc_msg(qm::drop_all, all), [thing, still]() {
 								   Game_object* item = thing.get();
 								   Friend_mode_drop_where(item, item->get_quantity(), still());
 							   }});
@@ -12400,7 +12483,7 @@ static void Friend_mode_item_menu() {
 	Actor*                   own   = gwin->get_controlled_actor();
 	const Game_object_shared thing = friend_object_target.lock();
 	if (!own || !thing) {
-		Friend_mode_target_notice("Pick a thing first");
+		Friend_mode_target_notice(Qotc_msg(qm::pick_first));
 		return;
 	}
 	const std::vector<Friend_menu_choice> choices = Friend_item_menu_choices(own, thing);
@@ -12526,7 +12609,7 @@ bool Friend_mode_choose_food() {
 		for (const Kind& kind : kinds) {
 			labels.push_back(Friend_thing_name(kind.obj) + " (" + std::to_string(kind.total) + ")");
 		}
-		const int picked = Controller_choose("Eat what?", labels);
+		const int picked = Controller_choose(Qotc_msg(qm::eat_what), labels);
 		if (picked < 0) {
 			return true;    // There is food; the player changed their mind.
 		}
@@ -12539,7 +12622,7 @@ bool Friend_mode_choose_food() {
 	// Who eats (2026-11-14: a list like Give's, not the crosshair), Auto
 	// first: the hungriest, as the ring's Eat did.
 	std::vector<Actor*>      eaters;
-	std::vector<std::string> names{"Auto (hungriest)"};
+	std::vector<std::string> names{Qotc_msg(qm::auto_hungriest)};
 	Actor*                   hungriest = nullptr;
 	int                      least     = 0;
 	for (int i = 0; i <= gwin->get_party_man()->get_count(); ++i) {
@@ -12558,7 +12641,7 @@ bool Friend_mode_choose_food() {
 	if (!hungriest) {
 		return true;
 	}
-	const int picked = Controller_choose("Feed " + Friend_thing_name(food) + " to", names);
+	const int picked = Controller_choose(Qotc_msg(qm::feed_to, Friend_thing_name(food)), names);
 	if (picked < 0) {
 		return true;
 	}
@@ -12595,7 +12678,7 @@ static std::vector<Controller_ring_entry> Controller_utility_entries() {
 		return [shape]() {
 			Game_object* pick = Friend_mode_object_target();
 			if (!pick) {
-				Friend_mode_target_notice("Select a target first");
+				Friend_mode_target_notice(Qotc_msg(qm::select_first));
 				return;
 			}
 			Usecode_machine* usecode = gwin->get_usecode();
@@ -12608,25 +12691,25 @@ static std::vector<Controller_ring_entry> Controller_utility_entries() {
 		};
 	};
 	// Unavailable: say why, at the top, where the pick's line shows.
-	auto or_say = [](bool available, const char* why, std::function<void()> use) {
+	auto or_say = [](bool available, unsigned why, std::function<void()> use) {
 		return [available, why, use]() {
 			if (available) {
 				use();
 			} else {
-				Friend_mode_target_notice(why);
+				Friend_mode_target_notice(Qotc_msg(why));
 			}
 		};
 	};
 	std::vector<Controller_ring_entry> entries;
 	const bool food = has(377) || has(616);
-	entries.push_back({"Eat", Controller_bar_picture(8), {}, food, or_say(food, "No food", []() {
+	entries.push_back({Qotc_msg(qm::ring_eat), Controller_bar_picture(8), {}, food, or_say(food, qm::no_food, []() {
 						   Friend_mode_choose_food();
 					   })});
 	// The watch: anyone's in the party (a guest's runs on its own copy, as
 	// the abacus below; 2026-11-08: a guest's ring found Shamino's watch but
 	// used only its own companion's).
-	entries.push_back({"Watch", Controller_shape_picture(159, 0, SF_SHAPES_VGA), {}, has(159),
-					   or_say(has(159), "No watch", []() {
+	entries.push_back({Qotc_msg(qm::ring_watch), Controller_shape_picture(159, 0, SF_SHAPES_VGA), {}, has(159),
+					   or_say(has(159), qm::no_watch, []() {
 						   Game_object* found = is_party_item(159);
 						   if (!found) {
 							   return;
@@ -12637,25 +12720,25 @@ static std::vector<Controller_ring_entry> Controller_utility_entries() {
 							   found->activate();
 						   }
 					   })});
-	entries.push_back({"Map", Controller_bar_picture(2), {}, has(178, 0), or_say(has(178, 0), "No map", item(178, 0))});
-	entries.push_back({"Journal", Controller_bar_picture(6), {}, true, action("NOTEBOOK")});
-	entries.push_back({"Lockpick", Controller_shape_picture(627, 7, SF_SHAPES_VGA), {}, has(627),
-					   or_say(has(627), "No lockpick", on_pick(627))});
+	entries.push_back({Qotc_msg(qm::ring_map), Controller_bar_picture(2), {}, has(178, 0), or_say(has(178, 0), qm::no_map, item(178, 0))});
+	entries.push_back({Qotc_msg(qm::ring_journal), Controller_bar_picture(6), {}, true, action("NOTEBOOK")});
+	entries.push_back({Qotc_msg(qm::ring_lockpick), Controller_shape_picture(627, 7, SF_SHAPES_VGA), {}, has(627),
+					   or_say(has(627), qm::no_lockpick, on_pick(627))});
 	// Keys, or the keyring (whose keys Try_keys_on uses too).
 	const bool keys = has(641) || (GAME_BG && has(1100));
-	entries.push_back({"Keys", Controller_bar_picture(5), {}, keys, or_say(keys, "No keys", []() {
+	entries.push_back({Qotc_msg(qm::ring_keys), Controller_bar_picture(5), {}, keys, or_say(keys, qm::no_keys, []() {
 						   Game_object* pick = Friend_mode_object_target();
 						   if (!pick) {
-							   Friend_mode_target_notice("Select a target first");
+							   Friend_mode_target_notice(Qotc_msg(qm::select_first));
 						   } else if (!Try_keys_on(pick)) {
-							   Friend_mode_target_notice("No key fits");
+							   Friend_mode_target_notice(Qotc_msg(qm::no_key_fits));
 						   }
 					   })});
 	// The abacus (desk items, frame 11) says the party's gold, whoever in
 	// the party carries it (2026-11-01).  A guest runs it on its own copy.
 	const bool abacus = has(675, 11);
-	entries.push_back({"Abacus", Controller_shape_picture(675, 11, SF_SHAPES_VGA), {}, abacus,
-					   or_say(abacus, "No abacus", []() {
+	entries.push_back({Qotc_msg(qm::ring_abacus), Controller_shape_picture(675, 11, SF_SHAPES_VGA), {}, abacus,
+					   or_say(abacus, qm::no_abacus, []() {
 						   Game_object* found = is_party_item(675, 11);
 						   if (!found) {
 							   return;
@@ -12668,7 +12751,7 @@ static std::vector<Controller_ring_entry> Controller_utility_entries() {
 					   })});
 	// The party's order (its formation), the host's or one's alone.
 	if (!Friend_mode_is_guest()) {
-		entries.push_back({"Party order", {}, {}, true, []() {
+		entries.push_back({Qotc_msg(qm::ring_party_order), {}, {}, true, []() {
 							   Friend_party_order_start();
 						   }});
 	}
@@ -12678,8 +12761,8 @@ static std::vector<Controller_ring_entry> Controller_utility_entries() {
 	if (!Friend_mode_is_guest()) {
 		const bool avatar   = gwin->get_controlled_actor() == gwin->get_main_actor();
 		const bool can_cast = avatar && has(761);
-		entries.push_back({"Spellbook", Controller_bar_picture(3), {}, can_cast,
-						   or_say(can_cast, avatar ? "No spellbook" : "Avatar only", item(761, c_any_framenum))});
+		entries.push_back({Qotc_msg(qm::ring_spellbook), Controller_bar_picture(3), {}, can_cast,
+						   or_say(can_cast, avatar ? qm::no_spellbook : qm::avatar_only, item(761, c_any_framenum))});
 	}
 	return entries;
 }
@@ -12709,7 +12792,7 @@ static bool Controller_spellbook_key(SDL_Keycode key, bool down) {
 	if (key == SDLK_SPACE) {
 		const int spell = book->bookmarked_spell();
 		if (spell < 0) {
-			Friend_mode_target_notice("Choose a spell first");
+			Friend_mode_target_notice(Qotc_msg(qm::choose_spell_first));
 			return true;
 		}
 		gwin->get_gump_man()->close_gump(book);
@@ -14523,12 +14606,7 @@ static void Main_loop_pass(bool input) {
 				} else if (blob_kind == Friend_mode_session::Blob_kind::guest_follow) {
 					Friend_mode_apply_follow(blob);
 				} else if (blob_kind == Friend_mode_session::Blob_kind::notice) {
-					std::string text;
-					for (const unsigned char chr : blob) {
-						if (chr >= 32 && chr < 127) {
-							text += static_cast<char>(chr);
-						}
-					}
+					const std::string text = Friend_mode_notice_text(blob);
 					if (!text.empty()) {
 						Friend_mode_session_notice(text);
 					}

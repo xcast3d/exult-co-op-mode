@@ -1267,3 +1267,183 @@
 # Clearing, by night, 0x1250-0x125F
 0x1250:What a clear night!
 0x1251:Look at the stars!
+
+# Target System (exult.cc), 0x1300-0x15FF.
+# What the player can do with the pick: the hint line under "Targeting ...",
+# the item menu (Ctrl+Space, or the pad's button held) and the notices.
+# Action words, 0x1300-0x137F: one word or a few, shown as "Take (Space)".
+0x1300:Talk
+0x1301:Attack
+0x1302:View Character
+0x1303:Pause
+0x1304:Use
+0x1305:Open
+0x1306:Read
+0x1307:Take
+0x1308:Take all
+0x1309:Steal
+0x130A:Steal all
+0x130B:Ready
+0x130C:Put away
+0x130D:Put some away
+0x130E:Give
+0x130F:Give to...
+0x1310:Drop
+0x1311:Drop some
+0x1312:Split
+0x1313:Drink
+0x1314:Pour Flour
+0x1315:Sleep
+0x1316:Play
+0x1317:Inspect
+0x1318:Sit
+0x1319:Unlock
+0x131A:Pick Lock
+0x131B:Add keys
+0x131C:Remove keys
+0x131D:Add to keyring
+0x131E:Keep
+0x131F:Drop here
+# %s: how many in all
+0x1320:Drop all (%s)
+0x1321:Give all (%s) to...
+0x1322:More
+# Vehicles: what Space does with the gangplank, sails, carriage, carpet
+0x1328:Raise Gangplank
+0x1329:Lower Gangplank
+0x132A:Set Sail
+0x132B:Furl Sails
+0x132C:Drive
+0x132D:Stop
+0x132E:Fly
+0x132F:Land
+# Tools used on what's picked (an anvil, a loom), and what's missing
+0x1330:Use Pick
+0x1331:Needs a Pick
+0x1332:Use Sword Blank
+0x1333:Needs a Sword Blank
+0x1334:Use Soul Cage
+0x1335:Needs a Soul Cage
+0x1336:Use Bale of Wool
+0x1337:Needs a Bale of Wool
+0x1338:Use Spindle of Thread
+0x1339:Needs a Spindle of Thread
+0x133A:Use Dough
+0x133B:Needs some Dough
+0x133C:Use Shears
+0x133D:Needs Shears
+# The hint line's pieces, 0x1380-0x13BF.  0x1380 puts a key after an action:
+# "Take (Space)"; the key names themselves stay English.  The drop lines show
+# while aiming where to drop (%s: a person or a thing).
+0x1380:%s (%s)
+0x1381:At your feet
+0x1382:Aim (%s)
+0x1383:R stick, D-pad
+0x1384:E, Q, mouse
+0x1385:Drop by %s
+0x1386:Give to %s
+0x1387:Put in %s
+0x1388:Drop on %s
+0x1389:hold %s
+0x138A:Switch Character (%s)
+# The controller's Utilities ring, 0x13C0-0x13FF: its entries, then why one
+# is dimmed (0x13D0 on, in the same order)
+0x13C0:Eat
+0x13C1:Watch
+0x13C2:Map
+0x13C3:Journal
+0x13C4:Lockpick
+0x13C5:Keys
+0x13C6:Abacus
+0x13C7:Party order
+0x13C8:Spellbook
+0x13D0:No food
+0x13D1:No watch
+0x13D2:No map
+0x13D4:No lockpick
+0x13D5:No keys
+0x13D6:No abacus
+0x13D8:No spellbook
+0x13D9:Avatar only
+# Notices near the top, 0x1400-0x14FF.  %s is a name from the game's own
+# text ("Iolo", "sword", "10 gold coins"), or a key, or a number.
+# The pick
+0x1400:Targeting %s
+0x1401:Attacking %s
+0x1402:No target
+0x1403:No target in range
+0x1404:Pick a thing first
+0x1405:Select a target first
+0x1406:Choose a spell first
+0x1407:Can't see %s
+0x1408:Too far away
+0x1409:Empty
+0x140A:No container open
+0x140B:No backpack
+0x140C:%s has no backpack
+0x140D:No room
+0x140E:Windows arranged
+# Asked first; the same press again goes ahead (%s: a name, or a key)
+0x1410:Attack %s? Again to attack
+0x1411:Attack %s? Again
+0x1412:Steal? %s again
+0x1413:Not all yours: %s again to take all
+0x1414:Not all yours: click again to take all
+# Taking
+0x1418:Took %s
+0x1419:Took 1 thing
+0x141A:Took %s things
+0x141B:Nothing to take
+0x141C:Nothing taken
+0x141D:Can't take that
+0x141E:Taken
+0x141F:Not yours
+# Readying
+0x1420:Readied %s
+0x1421:Put away %s
+0x1422:Can't ready that
+# Dropping
+0x1424:Drop %s where?
+0x1425:Not dropped
+0x1426:Too far away to drop there
+0x1427:Can't drop that there
+0x1428:Dropped %s
+0x1429:Dropped some; %s didn't fit
+0x142A:Won't fit
+0x142B:Too heavy
+0x142C:Couldn't move that
+# Giving (0x1430 heads the list of who; %1 the thing, %2 who)
+0x1430:Give %s to
+0x1431:Gave %1 to %2
+0x1432:Gave some to %s; the rest didn't fit
+# Eating (0x1434 and 0x1436 head lists)
+0x1434:Eat what?
+0x1435:Auto (hungriest)
+0x1436:Feed %s to
+# Locks and the keyring
+0x1438:Locked
+0x1439:Not locked
+0x143A:No key fits
+0x143B:Added 1 key
+0x143C:Added %s keys
+0x143D:No keys to add
+0x143E:Removed 1 key
+0x143F:Removed %s keys
+0x1440:No keys on the keyring
+0x1441:No room for the keys
+0x1442:Added to the keyring
+0x1443:The innkeeper wants that key back
+0x1444:That key goes back to Alagner
+# A guest's companion, where only the Avatar may
+0x1446:The Avatar must do this
+# Names, 0x1448-0x144F: for someone or something without one, a rock (the
+# game calls it a tree), a wand's charges, and how many of a stack
+# ("3 of arrows": 0x144E is part of one, 0x144F several stacks at once)
+0x1448:someone
+0x1449:something
+0x144A:stone
+0x144B:%s (no charges)
+0x144C:%s (1 charge)
+0x144D:%1 (%2 charges)
+0x144E:%1 of %2
+0x144F:%1 %2

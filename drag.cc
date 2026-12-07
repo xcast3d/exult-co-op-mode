@@ -45,6 +45,7 @@
 #include "ignore_unused_variable_warning.h"
 #include "mouse.h"
 #include "paths.h"
+#include "qotcmsg.h"
 #include "ucmachine.h"
 
 #include <cstdlib>
@@ -216,7 +217,7 @@ bool Dragging_info::start(
 		if (Friend_mode_is_guest() && owner != obj.get() && owner->as_actor()
 			&& owner != gwin->get_controlled_actor()) {
 			Mouse::mouse()->flash_shape(Mouse::redx);
-			gwin->get_effects()->add_text("Not yours", owner);
+			gwin->get_effects()->add_text(Qotc_msg(qm::not_yours), owner);
 			obj  = nullptr;
 			gump = nullptr;
 			okay = false;
@@ -1020,10 +1021,10 @@ bool Dragging_info::place(Container_game_object* dest, int spot, int count) {
 			placed        = spot >= 0 ? holder && holder->add_readied(to_drop, spot) : dest->add(to_drop, false, true);
 			if (!placed) {
 				Mouse::mouse()->flash_shape(Mouse::wontfit);
-				gwin->move_refused = "Won't fit";
+				gwin->move_refused = qm::wont_fit;
 			}
 		} else {
-			gwin->move_refused = "Too heavy";
+			gwin->move_refused = qm::too_heavy;
 		}
 	} else {
 		Actor*           actor = gwin->get_controlled_actor();
@@ -1077,7 +1078,7 @@ bool Game_window::move_object(Game_object* object, Gump* from, Container_game_ob
 	if (!object || (dragging && dragging->has_object())) {
 		return false;
 	}
-	move_refused = nullptr;
+	move_refused = 0;
 	Dragging_info info(object, from);
 	return info.lift() && info.place(dest, spot, count);
 }

@@ -38,6 +38,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "gumpinf.h"
 #include "misc_buttons.h"
 #include "objiter.h"
+#include "qotcmsg.h"
 #include "utils.h"
 
 #include <algorithm>
@@ -485,7 +486,7 @@ namespace {
 		bool activate(MouseButton button) override {
 			auto* gump = dynamic_cast<Gump*>(parent);
 			if (button == MouseButton::Left && gump && gump->get_container()) {
-				Friend_mode_take_all(gump->get_container(), gump->get_container(), "Not all yours: click again to take all");
+				Friend_mode_take_all(gump->get_container(), gump->get_container(), Qotc_msg(qm::take_all_click));
 				return true;
 			}
 			return false;
