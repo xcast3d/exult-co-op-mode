@@ -143,6 +143,7 @@ EXULTSOURCES =	\
 	version.cc	\
 	version.h	\
 	qotcversion.cc	\
+	qotcmsg.h	\
 	qotcversion.h	\
 	qotcservices.h
 

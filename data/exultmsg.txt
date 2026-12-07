@@ -1140,3 +1140,25 @@
 0xB18:Lightning
 0xB19:Single light
 0xB1A:Many lights
+
+# Quest of the Companions: its own messages, 0x1000-0x1FFF (qotcmsg.h).
+# A translation replaces them with its own <PATCH>/exultmsg.txt, as with
+# Exult's above.  Each group starts at its own base; never renumber.
+
+# Game Display (GameDisplayOptions_gump.cc), 0x1000-0x100F
+0x1000:Smooth walking:
+0x1001:Enemy health bars:
+0x1002:Show shields:
+0x1003:Corner minimap:
+0x1004:Minimap size:
+0x1005:Small
+0x1006:Large
+
+# Combat System page (friendbattle.cc), 0x1010-0x102F
+0x1010:Battle orders:
+0x1011:Enemy tactics:
+0x1012:Positional damage:
+0x1013:Friendly fire:
+0x1014:Shield blocking:
+0x1015:Walking pace:
+0x1016:The host sets the rest.

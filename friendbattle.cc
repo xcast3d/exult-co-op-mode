@@ -35,6 +35,7 @@
 #include "font.h"
 #include "ibuf8.h"
 #include "items.h"
+#include "qotcmsg.h"
 #include "mouse.h"
 #include "actors.h"
 #include "chunks.h"
@@ -1080,9 +1081,9 @@ class Combat_options_gump : public Modal_gump {
 	std::array<std::unique_ptr<Gump_button>, id_count> buttons;
 
 	static const char* label(int setting) {
-		static const char* const labels[set_count] = {"Battle orders:", "Enemy tactics:", "Positional damage:",
-													  "Friendly fire:", "Shield blocking:", "Walking pace:"};
-		return labels[setting];
+		// "Battle orders:", "Enemy tactics:", "Positional damage:", "Friendly
+		// fire:", "Shield blocking:", "Walking pace:" (exultmsg.txt).
+		return get_text_msg(qotc_msg_combat + setting - msg_file_start);
 	}
 
 	// Guests: the game rules are the host's.
@@ -1164,7 +1165,7 @@ public:
 			}
 		}
 		if (Friend_mode_is_guest()) {
-			font->paint_text(iwin->get_ib8(), "The host sets the rest.", x + label_margin,
+			font->paint_text(iwin->get_ib8(), get_text_msg(qotc_msg_combat + 6 - msg_file_start), x + label_margin,
 							 y + yForRow(set_count) + 1);
 		}
 		paint_focus();    // Controller support: the highlight.

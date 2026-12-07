@@ -54,6 +54,7 @@
 #include "game.h"
 #include "gamewin.h"
 #include "items.h"
+#include "qotcmsg.h"
 
 using std::string;
 
@@ -180,7 +181,7 @@ public:
 	}
 
 	static auto SmoothWalking_() {
-		return "Smooth walking:";
+		return get_text_msg(qotc_msg_game_display + 0 - msg_file_start);    // "Smooth walking:"
 	}
 
 	static auto Skipintro_() {
@@ -236,19 +237,19 @@ public:
 	}
 
 	static auto EnemyHealthBars_() {
-		return "Enemy health bars:";
+		return get_text_msg(qotc_msg_game_display + 1 - msg_file_start);    // "Enemy health bars:"
 	}
 
 	static auto ShowShields_() {
-		return "Show shields:";
+		return get_text_msg(qotc_msg_game_display + 2 - msg_file_start);    // "Show shields:"
 	}
 
 	static auto CornerMinimap_() {
-		return "Corner minimap:";
+		return get_text_msg(qotc_msg_game_display + 3 - msg_file_start);    // "Corner minimap:"
 	}
 
 	static auto MinimapSize_() {
-		return "Minimap size:";
+		return get_text_msg(qotc_msg_game_display + 4 - msg_file_start);    // "Minimap size:"
 	}
 };
 
@@ -392,7 +393,8 @@ void GameDisplayOptions_gump::build_buttons() {
 void GameDisplayOptions_gump::update_minimap_buttons() {
 	if (minimap) {
 		buttons[id_minimap_size] = std::make_unique<GameDisplayTextToggle>(
-				this, &GameDisplayOptions_gump::toggle_minimap_size, std::vector<std::string>{"Small", "Large"},
+				this, &GameDisplayOptions_gump::toggle_minimap_size, std::vector<std::string>{get_text_msg(qotc_msg_game_display + 5 - msg_file_start),
+								 get_text_msg(qotc_msg_game_display + 6 - msg_file_start)},
 				minimap_large, get_button_pos_for_label(Strings::MinimapSize_()), yForRow(minimap_row + 1), 44);
 	} else {
 		buttons[id_minimap_size].reset();
