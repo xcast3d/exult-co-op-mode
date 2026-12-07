@@ -1692,3 +1692,190 @@
 0x1909:Chat phrases: not built yet
 0x190A:Chat Log Disabled
 0x190B:Chat Log Enabled
+
+# Co-Op (exult.cc, game.cc, Gamemenu_gump.cc), 0x1A00-0x1BFF.
+# The game menu's own entries (Exult's are translated by Exult), 0x1A00-0x1A0F
+0x1A00:Lighting
+0x1A01:Target System
+0x1A02:Class System
+0x1A03:Combat System
+0x1A04:Controller
+0x1A05:Co-Op Mode
+0x1A06:Check Updates
+0x1A07:Main Menu
+0x1A08:Return to the main menu?
+# The game menu's Co-Op Mode page, 0x1A10-0x1A1F
+0x1A10:Hosting:
+0x1A11:Type:
+0x1A12:New players:
+0x1A13:Password:
+0x1A14:Off
+0x1A15:On
+0x1A16:Lobby code
+0x1A17:IP address
+0x1A18:Closed
+0x1A19:Open
+0x1A1A:Copy
+0x1A1B:Set (click)
+0x1A1C:None (click)
+# The title menu's Co-Op entries, 0x1A20-0x1A2F.  In capitals, as the menu
+# shows them (0x1A2B is in the menu's own font)
+0x1A20:CO-OP MODE
+0x1A21:CO-OP MODE: HOSTING
+0x1A22:HOST GAME
+0x1A23:HOST: DESKTOP APP ONLY
+0x1A24:JOIN GAME
+0x1A25:BACK
+0x1A26:TYPE: LOBBY CODE
+0x1A27:TYPE: IP ADDRESS
+0x1A28:PASSWORD: SET
+0x1A29:PASSWORD: NONE
+0x1A2A:JOURNEY ONWARD
+0x1A2B:Connect to Host
+# The Join screen (0x1A30-0x1A35; 0x1A32 in a browser, which joins by
+# code only) and the host's password screen (0x1A38-0x1A3B)
+0x1A30:Join a Game
+0x1A31:Your Name
+0x1A32:Code
+0x1A33:Code/IP
+0x1A34:Password
+0x1A38:Co-Op Password
+0x1A39:Password
+0x1A3A:Guests type it to join. Empty for none.
+0x1A3B:Enter sets   Esc cancels
+# Hosting, 0x1A40-0x1A5F (%s: a code, a port, an address, or what went
+# wrong, from the lobby).  0x1A40 is the host's name when the Avatar has none
+0x1A40:Host
+0x1A41:Could not open to Co-Op
+0x1A42:Could not open to Co-Op: %s
+0x1A43:Could not open on port %s
+0x1A44:Open on port %s
+0x1A45:Co-Op Mode is off
+0x1A46:Open to Code %s
+0x1A47:No Co-Op code: %s
+0x1A48:Closed to new players
+0x1A49:Code: %s
+0x1A4A:Code: getting one...
+0x1A4B:No code: %s
+0x1A4C:IP: %s
+0x1A4D:unknown (no lobby?)
+0x1A4E:finding...
+0x1A4F:Home network: %s
+0x1A50:Port: %s
+0x1A51:Copied %s
+# Joining, 0x1A60-0x1A7F: two lines each on the screen while connecting.
+# 0x1A60 is a player's name when none was typed
+0x1A60:Player
+0x1A61:Could not connect to host
+0x1A62:Could not store the host's world
+0x1A63:Could not make room for the host's world
+0x1A64:Check free disk space
+0x1A65:This game needs a password
+0x1A66:Wrong password
+0x1A67:Ask the host, then type it under Password
+0x1A68:The host removed you from this game
+0x1A69:The host's game is full
+0x1A6A:The host did not respond
+0x1A6B:The host refused the connection
+0x1A6C:Every companion already has a player
+0x1A6D:Check that both use the same Exult build and game
+0x1A6E:Downloading the host's world
+0x1A6F:%s KB to go
+0x1A70:Waiting for the host's world
+0x1A71:Connecting through the lobby
+0x1A72:Connecting to host
+0x1A73:The host may be in a menu
+0x1A74:Esc cancels
+0x1A78:Co-Op Autosave
+0x1A79:Autosaved
+0x1A7A:Autosave failed
+0x1A7C:Watching %s
+0x1A7D:Watching %1 (%2)
+0x1A7E:the Avatar
+# The bar at the bottom while a guest waits or watches, 0x1A80-0x1A9F: a range
+# of four each: the whole line, then the same in two lines for a narrow
+# window
+0x1A80:Someone is writing in the party journal.
+0x1A81:Someone is writing in
+0x1A82:the party journal.
+0x1A84:The Avatar is having a conversation. Please wait.
+0x1A85:The Avatar is having a conversation.
+0x1A86:Please wait.
+0x1A88:The host has paused the game.
+0x1A89:The host has paused
+0x1A8A:the game.
+0x1A8C:Watching a scene with the Avatar. Please wait.
+0x1A8D:Watching a scene
+0x1A8E:with the Avatar. Please wait.
+0x1A90:Following the Avatar. Move to take over.
+0x1A91:Following the Avatar.
+0x1A92:Move to take over.
+0x1A94:Spectating. J: choose a companion. X: watch another player.
+0x1A95:Spectating. J: choose a companion.
+0x1A96:X: watch another player.
+# Who plays whom (Tab held), 0x1AA0-0x1AAF; 0x1AA6/0x1AA7 ask the host
+# before a player is removed.  0x1AA4 is the Avatar's name for guests,
+# over the Avatar and in this list
+0x1AA0:Player
+0x1AA1:Character
+0x1AA2:Health
+0x1AA3:Spectating
+0x1AA4:Avatar
+0x1AA5:%s (following)
+0x1AA6:Remove %s from the game?
+0x1AA7:this player
+0x1AA8:Removed %s
+0x1AA9:a player
+0x1AAA:%1 (%2)
+# Choosing a companion, 0x1AB0-0x1ADF.  Each companion's card has two
+# lines, by NPC number (0x1AC0 + 2 * npc; Iolo 1 to Tseramed 10), the
+# second may be empty; with none, 0x1AB5
+0x1AB0:Select Your Character
+0x1AB1:1 travel companion available
+0x1AB2:%s travel companions available
+0x1AB3:Spectate
+0x1AB4:a companion
+0x1AB5:Available party companion
+0x1AC2:Bard and archer
+0x1AC3:Longtime friend of the Avatar
+0x1AC4:Young adventurer from Trinsic
+0x1AC5:
+0x1AC6:Ranger and tracker
+0x1AC7:Trusted companion
+0x1AC8:Knight and swordsman
+0x1AC9:Loyal friend
+0x1ACA:Healer
+0x1ACB:Devoted companion
+0x1ACE:Trainer
+0x1ACF:Accomplished fighter
+0x1AD0:Tinker and skilled mechanic
+0x1AD1:
+0x1AD2:Shepherd
+0x1AD3:Steadfast ally
+# What happens in the session, 0x1B00-0x1B3F.  The host sends these to
+# every player, each reading them in their own language.  %1 is a
+# player's name, %2 a companion's
+0x1B00:%1 is back as %2
+0x1B01:%s has joined
+0x1B02:%1 has left; %2 follows the party until they return
+0x1B03:%s has left
+0x1B04:%s is free again
+0x1B05:%2 is not in the party in this save; %1 is now spectating
+0x1B06:%1 is now spectating; %2 rejoins the party
+0x1B07:%1 switches to %2
+0x1B08:%1 enters the world as %2
+0x1B09:%2 has fallen; %1 is now spectating
+0x1B0A:%2 has left the party; %1 is now spectating
+0x1B10:Joined %s's world
+0x1B11:The host loaded a saved game
+0x1B12:The host removed you. Exult will close.
+0x1B13:The host stopped hosting. Exult will close.
+0x1B14:Host disconnected. Exult will close.
+0x1B15:That companion
+0x1B16:%s is another player's
+0x1B17:%s isn't free
+0x1B18:No other companion is free
+0x1B19:That companion is taken
+0x1B1A:Could not take control; spectating
+0x1B1B:You are beckoned by the Avatar
+0x1B1C:You must return to the Avatar

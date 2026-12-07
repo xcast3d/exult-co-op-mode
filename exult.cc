@@ -565,19 +565,19 @@ static void Friend_mode_session_notice(const std::string& text) {
 }
 
 // Host: a notice every player sees, except 'except' (a newcomer has its
-// own welcome).
-static void Friend_mode_announce(const std::string& text, int except = -1) {
-	Friend_mode_session_notice(text);
+// own welcome).  Sent as a note: each player reads it in their own
+// language.
+static void Friend_mode_announce(const Qotc_note& note, int except = -1) {
+	Friend_mode_session_notice(note.text());
 	if (friend_session.connected()) {
-		const size_t length = std::min<size_t>(text.size(), 120);
-		friend_session.send_blob(Friend_mode_session::Blob_kind::notice,
-				std::vector<unsigned char>(text.begin(), text.begin() + length), Friend_mode_session::everyone, except);
+		friend_session.send_blob(Friend_mode_session::Blob_kind::notice, Qotc_note_bytes(note),
+				Friend_mode_session::everyone, except);
 	}
 }
 
 static std::string Friend_mode_actor_name(int npc_num) {
 	Actor* actor = gwin->get_npc(npc_num);
-	return actor ? actor->get_name() : std::string("a companion");
+	return actor ? actor->get_name() : std::string(Qotc_msg(qm::a_companion));
 }
 
 struct Friend_emote_pose {
@@ -9247,7 +9247,7 @@ static std::string friend_lobby_problem_shown;    // Host: the lobby problem las
 static bool Friend_mode_start_hosting() {
 	friend_player_name = gwin->get_main_actor()->get_name();
 	if (friend_player_name.empty()) {
-		friend_player_name = "Host";
+		friend_player_name = Qotc_msg(qm::host_name);
 	}
 	friend_session.set_local_player_name(friend_player_name);
 	friend_session.set_password(Friend_mode_password());
@@ -9261,13 +9261,14 @@ static bool Friend_mode_start_hosting() {
 	if (!started) {
 		arg_friend_host = false;
 		const std::string problem = friend_session.lobby_problem();
-		Friend_mode_notice(by_lobby ? "Could not open to Co-Op" + (problem.empty() ? "" : ": " + problem)
-									: "Could not open on port " + std::to_string(arg_friend_port));
+		Friend_mode_notice(!by_lobby        ? Qotc_msg(qm::cant_open_port, std::to_string(arg_friend_port))
+						   : problem.empty() ? std::string(Qotc_msg(qm::cant_open))
+											 : Qotc_msg(qm::cant_open_why, problem));
 		return false;
 	}
 	if (!by_lobby) {
 		Friend_ask_public_ip(Friend_mode_lobby_url());
-		Friend_mode_notice("Open on port " + std::to_string(arg_friend_port));
+		Friend_mode_notice(Qotc_msg(qm::open_on_port, std::to_string(arg_friend_port)));
 	}
 	return true;
 }
@@ -9281,7 +9282,7 @@ static void Friend_mode_stop_hosting() {
 	}
 	friend_stopping_host = true;
 	friend_session.end_hosting();
-	Friend_mode_notice("Co-Op Mode is off");
+	Friend_mode_notice(Qotc_msg(qm::coop_is_off));
 }
 
 static void Friend_mode_finish_stopping() {
@@ -9309,14 +9310,14 @@ static void Friend_mode_watch_lobby() {
 	if (!code.empty() && code != friend_lobby_code_shown) {
 		friend_lobby_code_shown = code;
 		friend_lobby_problem_shown.clear();
-		Friend_mode_notice("Open to Code " + code);
+		Friend_mode_notice(Qotc_msg(qm::open_to_code, code));
 		return;
 	}
 	const std::string problem = friend_session.lobby_problem();
 	if (code.empty() && !problem.empty() && problem != friend_lobby_problem_shown) {
 		friend_lobby_problem_shown = problem;
 		friend_lobby_code_shown.clear();
-		Friend_mode_notice("No Co-Op code: " + problem);
+		Friend_mode_notice(Qotc_msg(qm::no_coop_code, problem));
 	}
 }
 
@@ -9328,28 +9329,27 @@ std::vector<std::string> Friend_mode_coop_detail_rows() {
 		return {};
 	}
 	if (friend_joining_closed) {
-		return {"Closed to new players"};
+		return {Qotc_msg(qm::closed_to_new)};
 	}
 	if (Friend_mode_coop_by_lobby()) {
 		const std::string code = friend_session.lobby_code();
 		if (!code.empty()) {
-			return {"Code: " + code};
+			return {Qotc_msg(qm::code_is, code)};
 		}
 		const std::string problem = friend_session.lobby_problem();
-		return {problem.empty() ? std::string("Code: getting one...") : "No code: " + problem};
+		return {problem.empty() ? std::string(Qotc_msg(qm::code_getting)) : Qotc_msg(qm::no_code, problem)};
 	}
 	// The internet (IPv4) address: what port forwarding uses.
 	const std::string ipv4      = Friend_public_ip();
 	const auto        addresses = Friend_local_addresses();
 	std::vector<std::string> rows;
-	rows.push_back("IP: "
-				   + (!ipv4.empty()               ? ipv4
-					  : Friend_public_ip_done() ? std::string("unknown (no lobby?)")
-												: std::string("finding...")));
+	rows.push_back(Qotc_msg(qm::ip_is, !ipv4.empty()               ? ipv4
+										: Friend_public_ip_done() ? std::string(Qotc_msg(qm::ip_unknown))
+																  : std::string(Qotc_msg(qm::ip_finding))));
 	if (!addresses.empty()) {
-		rows.push_back("Home network: " + addresses.front());
+		rows.push_back(Qotc_msg(qm::home_network, addresses.front()));
 	}
-	rows.push_back("Port: " + std::to_string(arg_friend_port));
+	rows.push_back(Qotc_msg(qm::port_is, std::to_string(arg_friend_port)));
 	return rows;
 }
 
@@ -9367,7 +9367,7 @@ void Friend_mode_copy_coop_details() {
 	}
 	if (!text.empty()) {
 		SDL_SetClipboardText(text.c_str());
-		Friend_mode_notice("Copied " + text);
+		Friend_mode_notice(Qotc_msg(qm::copied, text));
 	}
 }
 
@@ -9390,7 +9390,7 @@ void Friend_mode_set_coop_by_lobby(bool by_lobby) {
 		friend_session.close_lobby();
 		Friend_ask_public_ip(Friend_mode_lobby_url());
 		if (friend_session.open_tcp(arg_friend_port)) {
-			Friend_mode_notice("Open on port " + std::to_string(arg_friend_port));
+			Friend_mode_notice(Qotc_msg(qm::open_on_port, std::to_string(arg_friend_port)));
 		}
 	}
 }
@@ -9411,11 +9411,11 @@ void Friend_mode_set_coop_joining_open(bool open) {
 	if (!open) {
 		friend_session.close_lobby();
 		friend_session.close_tcp();
-		Friend_mode_notice("Closed to new players");
+		Friend_mode_notice(Qotc_msg(qm::closed_to_new));
 	} else if (Friend_mode_coop_by_lobby()) {
 		friend_session.open_lobby(Friend_mode_lobby_url());
 	} else if (friend_session.open_tcp(arg_friend_port)) {
-		Friend_mode_notice("Open on port " + std::to_string(arg_friend_port));
+		Friend_mode_notice(Qotc_msg(qm::open_on_port, std::to_string(arg_friend_port)));
 	}
 }
 
@@ -9479,8 +9479,8 @@ static void Friend_mode_watch_next() {
 	gwin->set_camera_actor(actor);
 	gwin->center_view(actor->get_tile());
 	const std::string who = next >= 0 ? Friend_player_with_actor(actor) : friend_session.remote_player_name_value();
-	Friend_mode_notice("Watching " + (next >= 0 ? actor->get_name() : std::string("the Avatar"))
-					   + (who.empty() ? std::string() : " (" + who + ")"));
+	const std::string watched = next >= 0 ? actor->get_name() : std::string(Qotc_msg(qm::the_avatar));
+	Friend_mode_notice(who.empty() ? Qotc_msg(qm::watching, watched) : Qotc_msg(qm::watching_player, {watched, who}));
 }
 
 
@@ -9624,7 +9624,7 @@ static void Friend_mode_show_status(const std::string& line1, const std::string&
 	if (!line2.empty()) {
 		font->center_text(buffer, centerx, top + 18, line2.c_str());
 	}
-	font->center_text(buffer, centerx, top + 50, "Esc cancels");
+	font->center_text(buffer, centerx, top + 50, Qotc_msg(qm::esc_cancels));
 	gwin->show(true);
 }
 
@@ -9660,15 +9660,15 @@ static void Friend_mode_autosave() {
 	}
 	try {
 		gwin->write(true);
-		gwin->save_gamedat(slot, "Co-Op Autosave");
+		gwin->save_gamedat(slot, Qotc_msg(qm::autosave_name));
 		cout << "Friend Mode: autosaved to slot " << slot << endl;
 		if (friend_chat_log_hidden) {
-			Friend_mode_top_line("Autosaved");
+			Friend_mode_top_line(Qotc_msg(qm::autosaved));
 		} else {
-			Friend_mode_log("Autosaved");
+			Friend_mode_log(Qotc_msg(qm::autosaved));
 		}
 	} catch (exult_exception& /*e*/) {
-		Friend_mode_notice("Autosave failed");
+		Friend_mode_notice(Qotc_msg(qm::autosave_failed));
 	}
 }
 
@@ -9695,12 +9695,12 @@ void Friend_mode_background_poll() {
 
 bool Friend_mode_download_world() {
 	const Friend_title_scene scene;
-	friend_session.set_local_player_name(friend_player_name.empty() ? "Player" : friend_player_name);
+	friend_session.set_local_player_name(friend_player_name.empty() ? std::string(Qotc_msg(qm::player_name)) : friend_player_name);
 	friend_session.set_password(friend_join_password);
 	const bool by_code = Friend_is_lobby_code(arg_friend_join);
 	if (!friend_session.start_guest(
 				arg_friend_join, arg_friend_port, Game::Get_unique_gamecode(), Friend_mode_lobby_url())) {
-		Friend_mode_show_status("Could not connect to host",
+		Friend_mode_show_status(Qotc_msg(qm::cant_connect),
 				friend_session.connection_problem().empty() ? arg_friend_join : friend_session.connection_problem());
 		SDL_Delay(2500);
 		return false;
@@ -9718,7 +9718,7 @@ bool Friend_mode_download_world() {
 		if (friend_session.take_blob(kind, data) && kind == Friend_mode_session::Blob_kind::world_save) {
 			auto out = U7open_out(friend_world_file);
 			if (!out) {
-				Friend_mode_show_status("Could not store the host's world", "");
+				Friend_mode_show_status(Qotc_msg(qm::cant_store), "");
 				SDL_Delay(2500);
 				friend_session.stop();
 				return false;
@@ -9728,7 +9728,7 @@ bool Friend_mode_download_world() {
 			cout << "Friend Mode: received world (" << data.size() << " bytes)" << endl;
 			if (!Friend_mode_use_coop_world()) {
 				U7remove(friend_world_file);
-				Friend_mode_show_status("Could not make room for the host's world", "Check free disk space");
+				Friend_mode_show_status(Qotc_msg(qm::cant_make_room), Qotc_msg(qm::check_disk));
 				SDL_Delay(3000);
 				friend_session.stop();
 				return false;
@@ -9740,43 +9740,42 @@ bool Friend_mode_download_world() {
 		}
 		if (!friend_session.peer_open() && !friend_session.connection_problem().empty()) {
 			// Through the lobby: what went wrong ("No game with that code").
-			Friend_mode_show_status("Could not connect to host", friend_session.connection_problem());
+			Friend_mode_show_status(Qotc_msg(qm::cant_connect), friend_session.connection_problem());
 			SDL_Delay(3000);
 			friend_session.stop();
 			return false;
 		}
 		if (!friend_session.peer_open() && friend_session.rejected_password()) {
-			Friend_mode_show_status(friend_join_password.empty() ? "This game needs a password" : "Wrong password",
-					"Ask the host, then type it under Password");
+			Friend_mode_show_status(Qotc_msg(friend_join_password.empty() ? qm::needs_password : qm::wrong_password),
+					Qotc_msg(qm::ask_the_host));
 			SDL_Delay(3000);
 			friend_session.stop();
 			return false;
 		}
 		if (!friend_session.peer_open() && friend_session.was_kicked()) {
-			Friend_mode_show_status("The host removed you from this game", "");
+			Friend_mode_show_status(Qotc_msg(qm::host_removed_you), "");
 			SDL_Delay(3000);
 			friend_session.stop();
 			return false;
 		}
 		if (!friend_session.peer_open() || SDL_GetTicks() > deadline) {
 			Friend_mode_show_status(
-					friend_session.rejected_full() ? "The host's game is full"
-					: friend_session.peer_open()   ? "The host did not respond"
-												   : "The host refused the connection",
-					friend_session.rejected_full() ? "Every companion already has a player"
-												   : "Check that both use the same Exult build and game");
+					Qotc_msg(friend_session.rejected_full() ? qm::game_full
+							 : friend_session.peer_open()   ? qm::host_no_answer
+															: qm::host_refused),
+					Qotc_msg(friend_session.rejected_full() ? qm::all_taken : qm::same_build));
 			SDL_Delay(3000);
 			friend_session.stop();
 			return false;
 		}
 		const uint32 remaining = friend_session.blob_bytes_remaining();
 		if (remaining > 0) {
-			Friend_mode_show_status("Downloading the host's world", std::to_string(remaining / 1024) + " KB to go");
+			Friend_mode_show_status(Qotc_msg(qm::downloading), Qotc_msg(qm::kb_to_go, std::to_string(remaining / 1024)));
 		} else {
-			Friend_mode_show_status(friend_session.connected() ? "Waiting for the host's world"
-									: by_code                    ? "Connecting through the lobby"
-																 : "Connecting to host",
-					friend_session.connected() ? "The host may be in a menu" : arg_friend_join);
+			Friend_mode_show_status(Qotc_msg(friend_session.connected() ? qm::waiting_world
+											 : by_code                    ? qm::connecting_lobby
+																		  : qm::connecting_host),
+					friend_session.connected() ? std::string(Qotc_msg(qm::host_in_menu)) : arg_friend_join);
 		}
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -9883,28 +9882,31 @@ static void Friend_mode_paint_dialogue_wait() {
 		return;
 	}
 	const bool guest = friend_session.mode() == Friend_mode_session::Mode::guest;
-	std::vector<std::string> lines;
+	// The bar's message: its whole line, then the same in two halves.
+	unsigned bar = 0;
 	if (!guest) {
 		if (!friend_peer_journal_open || !friend_session.connected()) {
 			return;
 		}
-		lines = {"Someone is writing in the party journal.", "Someone is writing in", "the party journal."};
+		bar = qm::bar_journal;
 	} else if (gwin->is_network_dialogue_paused()) {
-		lines = {"The Avatar is having a conversation. Please wait.", "The Avatar is having a conversation.",
-				 "Please wait."};
+		bar = qm::bar_conversation;
 	} else if (gwin->is_network_host_paused()) {
-		lines = {"The host has paused the game.", "The host has paused", "the game."};
+		bar = qm::bar_paused;
 	} else if (friend_host_scene && friend_session.connected()) {
-		lines = {"Watching a scene with the Avatar. Please wait.", "Watching a scene", "with the Avatar. Please wait."};
+		bar = qm::bar_scene;
 	} else if (friend_following && friend_session.connected()) {
-		lines = {"Following the Avatar. Move to take over.", "Following the Avatar.", "Move to take over."};
+		bar = qm::bar_following;
 	} else if (gwin->is_network_spectating() && friend_session.connected()) {
-		lines = {"Spectating. J: choose a companion. X: watch another player.", "Spectating. J: choose a companion.",
-				 "X: watch another player."};
+		bar = qm::bar_spectating;
 	} else if (friend_peer_journal_open && friend_session.connected()) {
-		lines = {"Someone is writing in the party journal.", "Someone is writing in", "the party journal."};
+		bar = qm::bar_journal;
 	} else {
 		return;
+	}
+	std::vector<std::string> lines{Qotc_msg(bar), Qotc_msg(bar + 1), Qotc_msg(bar + 2)};
+	if (lines[2].empty()) {
+		lines.pop_back();    // A translation's short line needs no second half.
 	}
 	auto font = fontManager.get_font("MENU_FONT");
 	if (!font) {
@@ -10501,18 +10503,18 @@ static void Friend_mode_paint_player_list() {
 		int         guest = -1;    // Host: the guest's player number, for the X.
 	};
 	auto row_for = [](const std::string& player, int npc, bool following) {
-		Row row{player.empty() ? std::string("Player") : player, "Spectating", "-"};
+		Row row{player.empty() ? std::string(Qotc_msg(qm::player_name)) : player, Qotc_msg(qm::list_spectating), "-"};
 		if (Actor* actor = npc >= 0 ? gwin->get_npc(npc) : nullptr) {
-			row.character = actor == gwin->get_main_actor() ? std::string("Avatar") : actor->get_npc_name();
+			row.character = actor == gwin->get_main_actor() ? std::string(Qotc_msg(qm::avatar)) : actor->get_npc_name();
 			if (following) {
-				row.character += " (following)";
+				row.character = Qotc_msg(qm::list_following, row.character);
 			}
 			row.health = std::to_string(actor->get_property(Actor::health)) + "/"
 						 + std::to_string(actor->get_property(Actor::strength));
 		}
 		return row;
 	};
-	std::vector<Row> rows = {{"Player", "Character", "Health"}};
+	std::vector<Row> rows = {{Qotc_msg(qm::list_player), Qotc_msg(qm::list_character), Qotc_msg(qm::list_health)}};
 	if (friend_session.mode() == Friend_mode_session::Mode::host) {
 		const Actor* led = Friend_mode_led_companion();
 		rows.push_back(row_for(friend_player_name, led ? led->get_npc_num() : 0, false));
@@ -10575,9 +10577,9 @@ static bool Friend_mode_kick_click(float screen_x, float screen_y) {
 		const std::string name = friend_session.player_name(kick.player);
 		friend_player_list_shown = false;    // Tab's key-up goes to the question.
 		gwin->set_all_dirty();
-		if (Yesno_gump::ask(("Remove " + (name.empty() ? std::string("this player") : name) + " from the game?").c_str())) {
+		if (Yesno_gump::ask(Qotc_msg(qm::ask_remove, name.empty() ? std::string(Qotc_msg(qm::this_player)) : name).c_str())) {
 			friend_session.kick(kick.player);
-			Friend_mode_notice("Removed " + (name.empty() ? std::string("a player") : name));
+			Friend_mode_notice(Qotc_msg(qm::removed_player, name.empty() ? std::string(Qotc_msg(qm::a_player)) : name));
 		}
 		return true;
 	}
@@ -10593,7 +10595,7 @@ std::string Friend_mode_display_name(const Game_object* object, const std::strin
 	// Guests see the host's Avatar by role, not as "yourself".
 	const bool  guest_sees_avatar = friend_session.mode() == Friend_mode_session::Mode::guest
 								   && actor == gwin->get_main_actor();
-	const std::string shown_name = guest_sees_avatar ? std::string("Avatar") : character_name;
+	const std::string shown_name = guest_sees_avatar ? std::string(Qotc_msg(qm::avatar)) : character_name;
 
 	std::string player_name;
 	if (friend_session.mode() == Friend_mode_session::Mode::host) {
@@ -10612,7 +10614,7 @@ std::string Friend_mode_display_name(const Game_object* object, const std::strin
 		}
 	}
 
-	return player_name.empty() ? shown_name : shown_name + " (" + player_name + ")";
+	return player_name.empty() ? shown_name : Qotc_msg(qm::name_and_player, {shown_name, player_name});
 }
 
 // Host: the Co-Op password, typed on its own screen (title menu).  Empty
@@ -10631,15 +10633,15 @@ bool Friend_mode_edit_password() {
 		Image_buffer8* buffer  = gwin->get_win()->get_ib8();
 		const int      centerx = gwin->get_width() / 2;
 		const int      top     = std::max(20, gwin->get_height() / 4);
-		font->center_text(buffer, centerx, top, "Co-Op Password");
+		font->center_text(buffer, centerx, top, Qotc_msg(qm::password_title));
 		const int y = top + 28;
-		font->draw_text(buffer, centerx - 120, y, "Password");
+		font->draw_text(buffer, centerx - 120, y, Qotc_msg(qm::password_label));
 		buffer->draw_box(centerx - 25, y - 4, 145, 20, 1, 138, 15);
 		const std::string shown(password.size(), '*');
 		font->draw_text(buffer, centerx - 18, y, shown.c_str());
 		buffer->fill8(15, 1, font->get_text_height(), centerx - 17 + font->get_text_width(shown.c_str()), y);
-		font->center_text(buffer, centerx, top + 54, "Guests type it to join. Empty for none.");
-		font->center_text(buffer, centerx, top + 68, "Enter sets   Esc cancels");
+		font->center_text(buffer, centerx, top + 54, Qotc_msg(qm::password_help));
+		font->center_text(buffer, centerx, top + 68, Qotc_msg(qm::password_keys));
 		gwin->show(true);
 
 		SDL_Event event;
@@ -10697,16 +10699,16 @@ bool Friend_mode_collect_connection_details() {
 	// Fields, then Join Game and Back as the title menu's own text entries
 	// (its fonts: plain, and lit under the mouse); game-view coordinates.
 #ifdef __EMSCRIPTEN__
-	const std::array<const char*, 3> labels{"Your Name", "Code", "Password"};    // No IP in a browser.
+	const std::array<unsigned, 3> labels{qm::join_name, qm::join_code, qm::join_password};    // No IP in a browser.
 #else
-	const std::array<const char*, 3> labels{"Your Name", "Code/IP", "Password"};
+	const std::array<unsigned, 3> labels{qm::join_name, qm::join_code_ip, qm::join_password};
 #endif
 	auto entry_font = fontManager.get_font("CREDITS_FONT");
 	auto entry_lit  = fontManager.get_font("HOT_FONT");
 	if (!entry_font || !entry_lit) {
 		entry_font = entry_lit = font;
 	}
-	const std::array<const char*, 2> entries{"JOIN GAME", "BACK"};
+	const std::array<const char*, 2> entries{Qotc_msg(qm::title_join), Qotc_msg(qm::title_back)};
 	auto field_box = [&](int i) {
 		const int top = std::max(20, gwin->get_height() / 4);
 		return TileRect(gwin->get_width() / 2 - 25, top + 24 + i * 36, 145, 20);
@@ -10743,10 +10745,10 @@ bool Friend_mode_collect_connection_details() {
 		Image_buffer8* buffer  = gwin->get_win()->get_ib8();
 		const int      centerx = gwin->get_width() / 2;
 		const int      top     = std::max(20, gwin->get_height() / 4);
-		font->center_text(buffer, centerx, top, "Join a Game");
+		font->center_text(buffer, centerx, top, Qotc_msg(qm::join_title));
 		for (int i = 0; i < 3; ++i) {
 			const TileRect box = field_box(i);
-			font->draw_text(buffer, centerx - 120, box.y + 4, labels[i]);
+			font->draw_text(buffer, centerx - 120, box.y + 4, Qotc_msg(labels[i]));
 			buffer->draw_box(box.x, box.y, box.w, box.h, 1, i == active ? 138 : 142, i == active ? 15 : 0);
 			const std::string shown = i == 2 ? std::string(values[i].size(), '*') : values[i];
 			font->draw_text(buffer, box.x + 7, box.y + 4, shown.c_str());
@@ -11135,7 +11137,7 @@ static void Friend_mode_send_roster(int player) {
 
 // Host: a guest's companion is lost (dead, out of the party, or missing
 // after a load): the guest spectates, and its picker opens with what is free.
-static void Friend_mode_drop_companion(int player, Friend_guest& guest, const std::string& notice) {
+static void Friend_mode_drop_companion(int player, Friend_guest& guest, const Qotc_note& notice) {
 	if (guest.actor < 0) {
 		return;
 	}
@@ -11197,36 +11199,19 @@ static void Friend_mode_apply_player_list(const std::vector<unsigned char>& data
 	gwin->set_all_dirty();    // Name labels.
 }
 
+// A companion's card: two lines by NPC number (Black Gate; the name
+// changes in a translation), else "Available party companion".
 static std::string Friend_actor_description(const Actor* actor) {
-	if (!actor) {
-		return "Available party companion";
+	const int npc = actor ? actor->get_npc_num() : -1;
+	if (GAME_BG && npc > 0 && npc < 16) {
+		const unsigned    first = qotc_msg_cards + 2 * static_cast<unsigned>(npc);
+		const std::string line  = Qotc_msg(first);
+		if (!line.empty() && line != "Missing String") {
+			const std::string second = Qotc_msg(first + 1);
+			return second.empty() || second == "Missing String" ? line : line + "\n" + second;
+		}
 	}
-	const std::string& name = actor->get_name();
-	if (name == "Iolo") {
-		return "Bard and archer\nLongtime friend of the Avatar";
-	}
-	if (name == "Shamino") {
-		return "Ranger and tracker\nTrusted companion";
-	}
-	if (name == "Dupre") {
-		return "Knight and swordsman\nLoyal friend";
-	}
-	if (name == "Jaana") {
-		return "Healer\nDevoted companion";
-	}
-	if (name == "Julia") {
-		return "Tinker and skilled mechanic";
-	}
-	if (name == "Katrina") {
-		return "Shepherd\nSteadfast ally";
-	}
-	if (name == "Sentri") {
-		return "Trainer\nAccomplished fighter";
-	}
-	if (name == "Spark") {
-		return "Young adventurer from Trinsic";
-	}
-	return "Available party companion";
+	return Qotc_msg(qm::pick_any);
 }
 
 class Friend_actor_card final : public MenuObject {
@@ -11345,9 +11330,9 @@ static int Select_friend_actor(const std::vector<uint32>& roster, bool offer_wat
 			return -1;
 		}
 		gwin->clear_screen(false);
-		font->center_text(gwin->get_win()->get_ib8(), centerx, title_y, "Select Your Character");
-		const std::string availability = std::to_string(choices.size()) + " travel companion"
-				+ (choices.size() == 1 ? " available" : "s available");
+		font->center_text(gwin->get_win()->get_ib8(), centerx, title_y, Qotc_msg(qm::pick_title));
+		const std::string availability = choices.size() == 1 ? std::string(Qotc_msg(qm::pick_one))
+															  : Qotc_msg(qm::pick_count, std::to_string(choices.size()));
 		font->center_text(gwin->get_win()->get_ib8(), centerx, title_y + 14, availability.c_str());
 
 		MenuList menu;
@@ -11367,7 +11352,7 @@ static int Select_friend_actor(const std::vector<uint32>& roster, bool offer_wat
 		next->set_id(-3);
 		menu.add_entry(next);
 		if (offer_watch) {
-			auto* spectate = new MenuTextEntry(hot_font, font, "Spectate", centerx, title_y + 36 + card_height + 12);
+			auto* spectate = new MenuTextEntry(hot_font, font, Qotc_msg(qm::pick_spectate), centerx, title_y + 36 + card_height + 12);
 			spectate->set_id(friend_pick_spectate);
 			menu.add_entry(spectate);
 		}
@@ -13727,7 +13712,7 @@ static void Init() {
 	} else if (!arg_friend_join.empty() && friend_session.mode() == Friend_mode_session::Mode::off) {
 		// Normally already connected from the title menu while downloading
 		// the host's world.
-		friend_session.set_local_player_name(friend_player_name.empty() ? "Player" : friend_player_name);
+		friend_session.set_local_player_name(friend_player_name.empty() ? std::string(Qotc_msg(qm::player_name)) : friend_player_name);
 		friend_session.set_password(friend_join_password);
 		friend_session.start_guest(
 				arg_friend_join, arg_friend_port, Game::Get_unique_gamecode(), Friend_mode_lobby_url());
@@ -14016,9 +14001,9 @@ static void Main_loop_pass(bool input) {
 					guest.last_frame = actor->get_framenum();
 					friend_session.send_actor_state(
 							guest.last_state.tx, guest.last_state.ty, guest.last_state.tz, guest.last_frame, joined);
-					Friend_mode_announce(guest.name + " is back as " + Friend_mode_actor_name(kept), joined);
+					Friend_mode_announce({qm::back_as, {guest.name, Friend_mode_actor_name(kept)}}, joined);
 				} else {
-					Friend_mode_announce(guest.name + " has joined", joined);
+					Friend_mode_announce({qm::has_joined, {guest.name}}, joined);
 				}
 				if (friend_host_paused_sent) {
 					friend_session.send_host_paused(true, joined);    // We're in a menu.
@@ -14048,10 +14033,9 @@ static void Main_loop_pass(bool input) {
 					gwin->release_remote_friend_mode_actor(guest->actor);
 					friend_rejoin_holds[left_name]
 							= {guest->actor, static_cast<uint32>(SDL_GetTicks()) + friend_rejoin_hold_ms};
-					Friend_mode_announce(left_name + " has left; " + Friend_mode_actor_name(guest->actor)
-										 + " follows the party until they return");
+					Friend_mode_announce({qm::left_follows, {left_name, Friend_mode_actor_name(guest->actor)}});
 				} else {
-					Friend_mode_announce(left_name + " has left");
+					Friend_mode_announce({qm::has_left, {left_name}});
 				}
 				friend_guests.erase(left);
 			}
@@ -14071,7 +14055,7 @@ static void Main_loop_pass(bool input) {
 			}
 			for (auto it = friend_rejoin_holds.begin(); it != friend_rejoin_holds.end();) {
 				if (static_cast<sint32>(static_cast<uint32>(SDL_GetTicks()) - it->second.until) >= 0) {
-					Friend_mode_announce(Friend_mode_actor_name(it->second.actor) + " is free again");
+					Friend_mode_announce({qm::free_again, {Friend_mode_actor_name(it->second.actor)}});
 					it = friend_rejoin_holds.erase(it);
 				} else {
 					++it;
@@ -14108,9 +14092,8 @@ static void Main_loop_pass(bool input) {
 							friend_session.send_actor_state(guest.last_state.tx, guest.last_state.ty,
 									guest.last_state.tz, guest.last_frame, player);
 						} else {
-							Friend_mode_drop_companion(player, guest,
-									Friend_mode_actor_name(guest.actor) + " is not in the party in this save; " + guest.name
-											+ " is now spectating");
+							Friend_mode_drop_companion(
+									player, guest, {qm::not_in_save, {guest.name, Friend_mode_actor_name(guest.actor)}});
 						}
 					}
 				}
@@ -14202,8 +14185,7 @@ static void Main_loop_pass(bool input) {
 						guest->following = false;
 						Friend_return_held_item(guest->held);
 						gwin->release_remote_friend_mode_actor(guest->actor);
-						Friend_mode_announce(guest->name + " is now spectating; " + Friend_mode_actor_name(guest->actor)
-											 + " rejoins the party");
+						Friend_mode_announce({qm::spectating_rejoins, {guest->name, Friend_mode_actor_name(guest->actor)}});
 						guest->actor = -1;
 					}
 					friend_session.accept_actor(requested_actor, requester);
@@ -14227,8 +14209,7 @@ static void Main_loop_pass(bool input) {
 					guest->actor = static_cast<int>(requested_actor);
 					friend_session.accept_actor(requested_actor, requester);
 					Friend_mode_announce(
-							guest->name + (previous >= 0 ? " switches to " : " enters the world as ")
-							+ Friend_mode_actor_name(guest->actor));
+							{previous >= 0 ? qm::switches_to : qm::enters_as, {guest->name, Friend_mode_actor_name(guest->actor)}});
 					Actor* actor      = gwin->get_npc(guest->actor);
 					guest->last_state = actor->get_tile();
 					guest->last_frame = actor->get_framenum();
@@ -14371,8 +14352,8 @@ static void Main_loop_pass(bool input) {
 					// Asleep or paralyzed passes; dead or gone does not.
 					const std::string companion = Friend_mode_actor_name(guest.actor);
 					Friend_mode_drop_companion(player, guest,
-							companion + (actor && actor->is_dead() ? " has fallen; " : " has left the party; ")
-									+ guest.name + " is now spectating");
+							{actor && actor->is_dead() ? qm::fallen_spectating : qm::left_party_spectating,
+									{guest.name, companion}});
 					continue;
 				}
 				if (!actor) {
@@ -14468,7 +14449,7 @@ static void Main_loop_pass(bool input) {
 		} else if (!arg_friend_join.empty()) {
 			Friend_mode_end_emotes();
 			if (friend_session.take_peer_joined()) {
-				Friend_mode_notice("Joined " + friend_session.remote_player_name_value() + "'s world");
+				Friend_mode_notice(Qotc_msg(qm::joined_world, friend_session.remote_player_name_value()));
 			}
 			bool host_paused = false;
 			if (friend_session.take_host_paused(host_paused)) {
@@ -14492,7 +14473,7 @@ static void Main_loop_pass(bool input) {
 				if (Friend_mode_load_world(save)) {
 					guest_frozen_npcs.clear();
 					last_guest_request = Tile_coord(-1, -1, -1);
-					Friend_mode_notice("The host loaded a saved game");
+					Friend_mode_notice(Qotc_msg(qm::host_loaded));
 				}
 			};
 			if (input && !friend_deferred_world.empty()) {
@@ -14616,9 +14597,9 @@ static void Main_loop_pass(bool input) {
 				gwin->release_friend_mode_control();
 				guest_assigned_actor = -1;
 				// Exult cannot return to the title menu mid-game, so close.
-				Friend_mode_notice(friend_session.was_kicked()     ? "The host removed you. Exult will close."
-								   : friend_session.host_stopped() ? "The host stopped hosting. Exult will close."
-																   : "Host disconnected. Exult will close.");
+				Friend_mode_notice(Qotc_msg(friend_session.was_kicked()     ? qm::removed_closing
+											: friend_session.host_stopped() ? qm::host_stopped
+																			: qm::host_gone));
 				guest_close_at = SDL_GetTicks() + 4000;
 			}
 			if (guest_close_at != 0 && SDL_GetTicks() >= guest_close_at) {
@@ -14640,8 +14621,8 @@ static void Main_loop_pass(bool input) {
 					next  = wanted;
 					if (!found) {
 						Actor*            npc  = gwin->get_npc(friend_cycle_wanted);
-						const std::string name = npc ? npc->get_npc_name() : std::string("That companion");
-						Friend_mode_notice(name + (npc && gwin->is_remote_friend(npc) ? " is another player's" : " isn't free"));
+						const std::string name = npc ? npc->get_npc_name() : std::string(Qotc_msg(qm::that_companion));
+						Friend_mode_notice(Qotc_msg(npc && gwin->is_remote_friend(npc) ? qm::is_another_players : qm::isnt_free, name));
 					}
 				} else if (mine == roster.end()) {
 					found = !roster.empty();    // Spectating: the first free one.
@@ -14653,7 +14634,7 @@ static void Main_loop_pass(bool input) {
 				if (found) {
 					friend_session.request_actor(next);
 				} else if (friend_cycle_wanted < 0) {
-					Friend_mode_notice("No other companion is free");
+					Friend_mode_notice(Qotc_msg(qm::none_free));
 				}
 				friend_cycle_wanted = -1;
 			}
@@ -14693,7 +14674,7 @@ static void Main_loop_pass(bool input) {
 			if (friend_session.take_actor_rejected()) {
 				// Taken by another guest (or the host is busy): pick again from
 				// what is free now; the host has sent a fresh list.
-				Friend_mode_notice("That companion is taken");
+				Friend_mode_notice(Qotc_msg(qm::companion_taken));
 				friend_picker_requested = true;
 			}
 			uint32 assigned_actor = 0;
@@ -14713,7 +14694,7 @@ static void Main_loop_pass(bool input) {
 					friend_spectate_requested = false;
 				} else if (!gwin->take_friend_mode_control(static_cast<int>(assigned_actor), true)) {
 					cerr << "Friend Mode: assigned companion is unavailable in the local world" << endl;
-					Friend_mode_notice("Could not take control; spectating");
+					Friend_mode_notice(Qotc_msg(qm::cant_take_control));
 				} else {
 					guest_assigned_actor = static_cast<int>(assigned_actor);
 					last_guest_request = gwin->get_controlled_actor()->get_tile();
@@ -14771,7 +14752,7 @@ static void Main_loop_pass(bool input) {
 						gwin->set_camera_actor(actor);
 					}
 					if (beckoned) {
-						gwin->get_effects()->add_chat_text("You are beckoned by the Avatar", actor);
+						gwin->get_effects()->add_chat_text(Qotc_msg(qm::beckoned), actor);
 					}
 				}
 				if (!echo && actor && actor->get_framenum() != frame) {
@@ -14916,7 +14897,7 @@ static void Main_loop_pass(bool input) {
 				const uint32 now = SDL_GetTicks();
 				if (gwin->take_friend_leash_blocked() && actor && now - guest_leash_notice_at > 3000) {
 					guest_leash_notice_at = now;
-					gwin->get_effects()->add_chat_text("You must return to the Avatar", actor);
+					gwin->get_effects()->add_chat_text(Qotc_msg(qm::return_to_avatar), actor);
 				}
 			}
 			if (guest_assigned_actor >= 0 && !gwin->is_network_dialogue_paused()) {
@@ -15339,7 +15320,7 @@ static void Main_loop_pass(bool input) {
 			const uint32  now                  = SDL_GetTicks();
 			if (gwin->take_friend_leash_blocked() && led && now - lead_leash_notice_at > 3000) {
 				lead_leash_notice_at = now;
-				gwin->get_effects()->add_chat_text("You must return to the Avatar", led);
+				gwin->get_effects()->add_chat_text(Qotc_msg(qm::return_to_avatar), led);
 			}
 		}
 		Friend_mode_paint_target_arrow();

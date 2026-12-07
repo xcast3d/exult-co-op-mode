@@ -49,6 +49,7 @@
 #include "mouse.h"
 #include "palette.h"
 #include "playscene.h"
+#include "qotcmsg.h"
 #include "scene_layer.h"
 #include "shapeid.h"
 #include "shapes/miscinf.h"
@@ -695,27 +696,27 @@ bool Game::show_menu(bool skip, bool friend_guest) {
 			int offset = 0;
 			if (friend_guest) {
 				std::shared_ptr<Font> font = fontManager.get_font("MENU_FONT");
-				auto* entry = new MenuTextEntry(font, font, "Connect to Host", centerx, menuy + offset);
+				auto* entry = new MenuTextEntry(font, font, Qotc_msg(qm::title_connect), centerx, menuy + offset);
 				entry->set_id(7);
 				menu->add_entry(entry);
 			} else if (host_menu) {
 				// Host Game: how guests join and the password, then into
 				// the game (the code comes once it has started).
-				add_coop_entry(Friend_mode_coop_by_lobby() ? "TYPE: LOBBY CODE" : "TYPE: IP ADDRESS", 11, offset);
-				add_coop_entry(Friend_mode_has_password() ? "PASSWORD: SET" : "PASSWORD: NONE", 13, offset);
-				add_coop_entry("JOURNEY ONWARD", 9, offset);
-				add_coop_entry("BACK", 12, offset);
+				add_coop_entry(Qotc_msg(Friend_mode_coop_by_lobby() ? qm::title_type_lobby : qm::title_type_ip), 11, offset);
+				add_coop_entry(Qotc_msg(Friend_mode_has_password() ? qm::title_password_set : qm::title_password_none), 13, offset);
+				add_coop_entry(Qotc_msg(qm::title_journey), 9, offset);
+				add_coop_entry(Qotc_msg(qm::title_back), 12, offset);
 			} else if (coop_menu) {
 #ifdef __EMSCRIPTEN__
 				// Hosting stays with the Mac and Windows apps: browsers slow
 				// down hidden tabs, which would slow every player.  Shown,
 				// but not chosen.
-				add_coop_entry("HOST: DESKTOP APP ONLY", 14, offset)->set_enabled(false);
+				add_coop_entry(Qotc_msg(qm::title_host_desktop), 14, offset)->set_enabled(false);
 #else
-				add_coop_entry("HOST GAME", 14, offset);
+				add_coop_entry(Qotc_msg(qm::title_host), 14, offset);
 #endif
-				add_coop_entry("JOIN GAME", 7, offset);
-				add_coop_entry("BACK", 10, offset);
+				add_coop_entry(Qotc_msg(qm::title_join), 7, offset);
+				add_coop_entry(Qotc_msg(qm::title_back), 10, offset);
 			} else {
 				for (size_t i = 0; i < menuchoices.size(); i++) {
 				// Skip menu options based on mod settings
@@ -746,7 +747,7 @@ bool Game::show_menu(bool skip, bool friend_guest) {
 					offset += f1->get_ybelow() + 3;
 				}
 				if (i == 2) {    // After Journey Onward.
-					add_coop_entry(Friend_mode_hosting() ? "CO-OP MODE: HOSTING" : "CO-OP MODE", 8, offset);
+					add_coop_entry(Qotc_msg(Friend_mode_hosting() ? qm::title_coop_hosting : qm::title_coop), 8, offset);
 				}
 			}
 			}

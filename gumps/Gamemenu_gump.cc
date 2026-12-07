@@ -44,6 +44,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "gamewin.h"
 #include "items.h"
 #include "mouse.h"
+#include "qotcmsg.h"
 #include "qotcupdates.h"
 
 #include <algorithm>
@@ -180,15 +181,15 @@ public:
 		SetProceduralBackground(TileRect(0, 0, width, yForRow(row_details + 3)), -1);
 		buttons[id_ok]      = std::make_unique<Button>(this, &Coop_options_gump::close, GumpStrings::OK(), 0, 0, 50);
 		buttons[id_hosting] = std::make_unique<Toggle>(this, &Coop_options_gump::set_hosting,
-				std::vector<std::string>{"Off", "On"}, Friend_mode_coop_hosting_now() ? 1 : 0, field_x,
+				std::vector<std::string>{Qotc_msg(qm::coop_off), Qotc_msg(qm::coop_on)}, Friend_mode_coop_hosting_now() ? 1 : 0, field_x,
 				yForRow(row_hosting), field_width);
 		buttons[id_type]    = std::make_unique<Toggle>(this, &Coop_options_gump::set_type,
-                std::vector<std::string>{"Lobby code", "IP address"}, Friend_mode_coop_by_lobby() ? 0 : 1, field_x,
+                std::vector<std::string>{Qotc_msg(qm::coop_lobby_code), Qotc_msg(qm::coop_ip_address)}, Friend_mode_coop_by_lobby() ? 0 : 1, field_x,
                 yForRow(row_type), field_width);
 		buttons[id_joining] = std::make_unique<Toggle>(this, &Coop_options_gump::set_joining,
-				std::vector<std::string>{"Closed", "Open"}, Friend_mode_coop_joining_open() ? 1 : 0, field_x,
+				std::vector<std::string>{Qotc_msg(qm::coop_closed), Qotc_msg(qm::coop_open)}, Friend_mode_coop_joining_open() ? 1 : 0, field_x,
 				yForRow(row_joining), field_width);
-		buttons[id_copy]    = std::make_unique<Button>(this, &Coop_options_gump::copy, "Copy", 0, 0, 40);
+		buttons[id_copy]    = std::make_unique<Button>(this, &Coop_options_gump::copy, Qotc_msg(qm::coop_copy), 0, 0, 40);
 		layout();
 		set_pos();    // Centred.
 	}
@@ -257,17 +258,17 @@ public:
 		auto           label = [&](int row, const std::string& text) {
             font->paint_text(iwin->get_ib8(), text.c_str(), x + label_margin, y + yForRow(row) + 1);
 		};
-		label(row_hosting, "Hosting:");
-		label(row_type, "Type:");
+		label(row_hosting, Qotc_msg(qm::coop_hosting));
+		label(row_type, Qotc_msg(qm::coop_type));
 		if (Friend_mode_coop_hosting_now()) {
-			label(row_joining, "New players:");
+			label(row_joining, Qotc_msg(qm::coop_new_players));
 		}
-		label(row_password, "Password:");
+		label(row_password, Qotc_msg(qm::coop_password));
 		const TileRect box = password_box();
 		iwin->get_ib8()->draw_box(box.x, box.y, box.w, box.h, 1, editing ? 138 : 142, editing ? 15 : 0);
 		const std::string shown_password
 				= editing ? std::string(password.size(), '*')
-						  : (Friend_mode_has_password() ? std::string("Set (click)") : std::string("None (click)"));
+						  : std::string(Qotc_msg(Friend_mode_has_password() ? qm::coop_password_set : qm::coop_password_none));
 		font->paint_text(iwin->get_ib8(), shown_password.c_str(), box.x + 3, box.y + 2);
 		if (editing) {
 			iwin->get_ib8()->fill8(
@@ -458,36 +459,36 @@ void Gamemenu_gump::createButtons() {
 	buttons[id_game_display_options] = std::make_unique<Gamemenu_button>(
 			this, &Gamemenu_gump::game_display_options, Strings::GameDisplay(), margin, yForRow(y++), preferred_button_width, 11);
 	buttons[id_lighting] = std::make_unique<Gamemenu_button>(
-			this, &Gamemenu_gump::lighting_options, "Lighting", margin, yForRow(y++), preferred_button_width, 11);
+			this, &Gamemenu_gump::lighting_options, Qotc_msg(qm::menu_lighting), margin, yForRow(y++), preferred_button_width, 11);
 	buttons[id_input] = std::make_unique<Gamemenu_button>(
 			this, &Gamemenu_gump::input_options, Strings::GameInput(), margin, yForRow(y++), preferred_button_width, 11);
 	buttons[id_targeting] = std::make_unique<Gamemenu_button>(
-			this, &Gamemenu_gump::targeting_options, "Target System", margin, yForRow(y++), preferred_button_width, 11);
+			this, &Gamemenu_gump::targeting_options, Qotc_msg(qm::menu_targeting), margin, yForRow(y++), preferred_button_width, 11);
 	buttons[id_class_system] = std::make_unique<Gamemenu_button>(
-			this, &Gamemenu_gump::class_options, "Class System", margin, yForRow(y++), preferred_button_width, 11);
+			this, &Gamemenu_gump::class_options, Qotc_msg(qm::menu_classes), margin, yForRow(y++), preferred_button_width, 11);
 	buttons[id_combat_system] = std::make_unique<Gamemenu_button>(
-			this, &Gamemenu_gump::combat_options, "Combat System", margin, yForRow(y++), preferred_button_width, 11);
+			this, &Gamemenu_gump::combat_options, Qotc_msg(qm::menu_combat), margin, yForRow(y++), preferred_button_width, 11);
 	buttons[id_controller] = std::make_unique<Gamemenu_button>(
-			this, &Gamemenu_gump::controller_page, "Controller", margin, yForRow(y++), preferred_button_width, 11);
+			this, &Gamemenu_gump::controller_page, Qotc_msg(qm::menu_controller), margin, yForRow(y++), preferred_button_width, 11);
 
 	// The host's page; a browser only joins (from the title menu).
 #ifndef __EMSCRIPTEN__
 	if (!gwin->is_in_exult_menu() && !Friend_mode_is_guest()) {
 		buttons[id_open_coop] = std::make_unique<Gamemenu_button>(
-				this, &Gamemenu_gump::open_coop, "Co-Op Mode", margin, yForRow(y++), preferred_button_width, 11);
+				this, &Gamemenu_gump::open_coop, Qotc_msg(qm::menu_coop), margin, yForRow(y++), preferred_button_width, 11);
 	}
 #endif
 #ifdef QOTC_UPDATES
 	if (QOTC_updates_on()) {
 		buttons[id_updates] = std::make_unique<Gamemenu_button>(
-				this, &Gamemenu_gump::check_for_updates, "Check Updates", margin, yForRow(y++),
+				this, &Gamemenu_gump::check_for_updates, Qotc_msg(qm::menu_updates), margin, yForRow(y++),
 				preferred_button_width, 11);
 	}
 #endif
 #if !defined(SDL_PLATFORM_IOS) && !defined(ANDROID)
 	if (!gwin->is_in_exult_menu()) {
 		buttons[id_main_menu] = std::make_unique<Gamemenu_button>(
-				this, &Gamemenu_gump::quit_to_menu, "Main Menu", margin, yForRow(y++), preferred_button_width, 11);
+				this, &Gamemenu_gump::quit_to_menu, Qotc_msg(qm::menu_main_menu), margin, yForRow(y++), preferred_button_width, 11);
 		buttons[id_quit] = std::make_unique<Gamemenu_button>(
 				this, &Gamemenu_gump::quit_exult, Strings::Quit(), margin, yForRow(y++), preferred_button_width, 11);
 	}
@@ -513,7 +514,7 @@ void Gamemenu_gump::quit(bool return_to_menu) {
 #ifdef __EMSCRIPTEN__
 	return_to_menu = true;    // In a browser, Quit goes back to the title menu too.
 #endif
-	if (!Yesno_gump::ask(return_to_menu ? "Return to the main menu?" : Strings::Doyoureallywanttoquit_())) {
+	if (!Yesno_gump::ask(return_to_menu ? Qotc_msg(qm::ask_main_menu) : Strings::Doyoureallywanttoquit_())) {
 		return;
 	}
 	if (return_to_menu) {
