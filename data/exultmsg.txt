@@ -1447,3 +1447,231 @@
 0x144D:%1 (%2 charges)
 0x144E:%1 of %2
 0x144F:%1 %2
+
+# Class skills (friendclass.cc), 0x1600-0x18FF.
+# Skills: name, then a line for the skill bar on what it does, 0x1600-0x16FF
+# (0x1600 + 2 * the skill's id; the gaps are ids no skill has)
+0x1614:Battle Hymn
+0x1615:The whole party hits harder and has more health
+0x1616:Song of Warding
+0x1617:Protection for the whole party
+0x1618:Song of Peace
+0x1619:Hostiles in the circle drowse a few seconds
+0x1628:Volley
+0x1629:Arrows at the three nearest hostiles
+0x162A:Aimed Shot
+0x162B:One careful shot that hits harder
+0x162C:Vanish
+0x162D:Invisible for a moment; foes lose him
+0x163C:Restoration
+0x163D:Heals the whole party
+0x163E:Mass Cure
+0x163F:Cures poison, paralysis and curses on the whole party
+0x1642:Greater Heal
+0x1643:Fully heals the most hurt in the party
+0x1652:Lay on Hands
+0x1653:A big heal on the most hurt in the party
+0x1654:Challenge
+0x1655:Hostiles in the circle turn on Dupre
+0x1656:Shield Ally
+0x1657:Takes the melee blows meant for an ally
+0x1664:Stun Shot
+0x1665:A stone that stops the target for three seconds
+0x1666:Trick Shot
+0x1667:Stones at the two nearest hostiles
+0x1668:Dirty Trick
+0x1669:Mud in their eyes: hostiles nearby stop attacking
+0x1678:Riposte
+0x1679:For ten seconds, answers every melee miss
+0x167A:Blade Dance
+0x167B:Darts to every foe nearby, striking each
+0x167C:Master's Strike
+0x167D:Lunges at the target: a precise blow that ignores some armour
+0x168C:Sleep Arrow
+0x168D:An arrow that puts the target to sleep
+0x168E:Crippling Shot
+0x168F:An arrow that makes the target attack less
+0x1690:Hunter's Mark
+0x1691:The party's hits on the target do more
+0x16A0:Quick Fix
+0x16A1:Much more armour for the weakest ally
+0x16A2:Flashbang
+0x16A3:Thrown; hostiles where it lands are stunned
+0x16A6:Set Trap
+0x16A7:Caltrops at her feet hurt hostiles who come
+0x16B6:Summon Dogs
+0x16B7:Her sheepdogs fight beside you a while
+0x16BA:Summon Wolf
+0x16BB:A wolf fights beside you a while
+0x16BC:Summon Bee
+0x16BD:A giant bee fights beside you a while
+# Classes by companion, 0x1700-0x177F (0x1700 + 4 * the NPC number): the
+# class, then what a class with an item says without it, and with it not
+# readied (Iolo 1, Spark 2, Shamino 3, Dupre 4, Jaana 5, Sentri 7,
+# Julia 8, Katrina 9, Tseramed 10)
+0x1704:Bard
+0x1705:Needs a lute
+0x1706:Needs a lute readied
+0x1708:Boy with a sling
+0x1709:Needs a sling
+0x170A:Needs a sling readied
+0x170C:Ranger
+0x170D:Needs a bow
+0x170E:Needs a bow readied
+0x1710:Paladin
+0x1714:Druid
+0x171C:Swordmaster
+0x1720:Tinker
+0x1724:Shepherd
+0x1728:Huntsman
+0x1729:Needs a bow
+0x172A:Needs a bow readied
+# Why a skill can't be used now, and the rest of the skill bar, 0x1780-0x17BF.
+# %s or %1/%2: a companion's or a foe's name, a skill's or spell's name, or
+# a number
+0x1780:The Class System is off
+0x1781:Wait for the Avatar
+0x1782:%1: level %2
+0x1783:%s can't now
+0x1784:%s: 1 second
+0x1785:%1: %2 seconds
+0x1786:All skills: 1 second
+0x1787:All skills: %s seconds
+0x1788:%s isn't hurt
+0x1789:Nobody needs healing
+0x178A:Nobody needs curing
+0x178B:%1 is out of range (%2 tiles)
+0x178C:Can't use %1 on %2
+0x178D:No hostile in range
+0x178E:Nobody in range
+0x178F:Needs a weapon in hand
+0x1790:%s needs a bow, crossbow or sling readied
+0x1791:%1 is out of reach of %2's weapon
+0x1792:Needs a bow, crossbow or sling, and ammunition
+0x1793:No room
+0x1794:%s needs a shield readied
+0x1795:That skill isn't yours
+0x1796:Not now: the game is waiting
+0x1797:Not a foe
+0x1798:No target
+0x1799:%1 on %2? Click again
+0x179A:%1 on %2? Again
+# The Avatar's spells on the bar
+0x17A0:No spellbook
+0x17A1:You don't know %s
+0x17A2:%s: not enough mana, reagents or experience
+0x17A3:Empty Slot
+0x17A4:Drag a spell here from spellbook
+0x17A5:Empty
+0x17A6:Locked
+0x17A7:Not Learned
+0x17A8:Use Spell
+0x17A9:Use Skill
+0x17AA:%1 (Ctrl+%2)
+0x17AB:%1 on slot %2
+0x17AC:%s taken off the bar
+0x17AD:At the Q or E pick, else the crosshair
+0x17AE:Cast at once
+0x17AF:Spell
+# The spellbook open with a controller: its hint (%1, %2: buttons), and
+# the slot picker (%1: the slot's number, %2: its spell)
+0x17B0:Cast (%1)  Put on a slot (%2 held)
+0x17B1:Choose a spell (D-pad)
+0x17B2:%1: %2
+0x17B3:Put %s in...
+# Class System page (Game menu), 0x17C0-0x17FF: its rows, then their
+# choices.  For a guest, the line under them is 0x1016 (Combat System's).
+0x17C0:Enable:
+0x17C1:Skill bar:
+0x17C2:Skill icons:
+0x17C3:Show skill ranges:
+0x17C4:Skills on a foe:
+0x17C5:Class AI:
+0x17C6:Experience:
+0x17D0:Above status bar
+0x17D1:Bottom left
+0x17D2:Bottom right
+0x17D3:Top left
+0x17D4:Top right
+0x17D5:Left side
+0x17D6:Right side
+0x17D8:Colour
+0x17D9:Parchment
+0x17DA:Ask
+0x17DB:Auto
+0x17DC:Killing blow
+0x17DD:Shared
+# Black Gate's spells by number, 0x1800-0x1847 (circle * 8 + place), as
+# on the skill bar; the translation's spellbook names are best here
+0x1800:Awaken
+0x1801:Weather
+0x1802:Douse
+0x1803:Fireworks
+0x1804:Glimmer
+0x1805:Help
+0x1806:Ignite
+0x1807:Thunder
+0x1808:Create Food
+0x1809:Cure
+0x180A:Detect Trap
+0x180B:Great Douse
+0x180C:Great Ignite
+0x180D:Light
+0x180E:Locate
+0x180F:Mass Awaken
+0x1810:Destroy Trap
+0x1811:Enchant
+0x1812:Fire Blast
+0x1813:Great Light
+0x1814:Mass Cure
+0x1815:Protection
+0x1816:Telekinesis
+0x1817:Wizard Eye
+0x1818:Curse
+0x1819:Heal
+0x181A:Swarm
+0x181B:Protect All
+0x181C:Paralyze
+0x181D:Peer
+0x181E:Poison
+0x181F:Sleep
+0x1820:Conjure
+0x1821:Lightning
+0x1822:Mark
+0x1823:Mass Curse
+0x1824:Recall
+0x1825:Reveal
+0x1826:Seance
+0x1827:Unlock Magic
+0x1828:Charm
+0x1829:Dance
+0x182A:Dispel Field
+0x182B:Explosion
+0x182C:Great Heal
+0x182D:Invisibility
+0x182E:Fire Field
+0x182F:Mass Sleep
+0x1830:Cause Fear
+0x1831:Clone
+0x1832:Fire Ring
+0x1833:Flame Strike
+0x1834:Magic Storm
+0x1835:Poison Field
+0x1836:Sleep Field
+0x1837:Tremor
+0x1838:Create Gold
+0x1839:Death Bolt
+0x183A:Delayed Blast
+0x183B:Energy Field
+0x183C:Energy Mist
+0x183D:Mass Charm
+0x183E:Mass Might
+0x183F:Restoration
+0x1840:Armageddon
+0x1841:Death Vortex
+0x1842:Mass Death
+0x1843:Invisibility All
+0x1844:Resurrect
+0x1845:Summon
+0x1846:Swordstrike
+0x1847:Time Stop

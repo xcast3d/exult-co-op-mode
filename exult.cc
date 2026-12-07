@@ -3048,68 +3048,12 @@ constexpr int friend_guest_drop_tiles = 16;
 // Host: tell one guest why its move was refused (2026-11-14: an item that
 // went back into the pack said nothing).
 //
-// A notice goes as its message number and the names in it, not the text,
-// so each player reads it in their own language: a first byte of
-// friend_notice_message, the number (two bytes), then each name ended by a
-// zero byte (Friend_mode_notice_text reads it).
-constexpr unsigned char friend_notice_message   = 1;      // Never a printable character.
-constexpr std::size_t   friend_notice_names_max = 4;
-constexpr std::size_t   friend_notice_bytes_max = 120;
-
-static std::vector<unsigned char> Friend_notice_blob(unsigned msg, const std::vector<std::string>& names) {
-	std::vector<unsigned char> blob{friend_notice_message, static_cast<unsigned char>(msg >> 8),
-									static_cast<unsigned char>(msg & 0xFF)};
-	for (std::size_t i = 0; i < names.size() && i < friend_notice_names_max; ++i) {
-		for (const char chr : names[i]) {
-			if (blob.size() + 1 >= friend_notice_bytes_max) {
-				break;
-			}
-			blob.push_back(static_cast<unsigned char>(chr));
-		}
-		blob.push_back(0);
-	}
-	return blob;
-}
-
+// It goes as a note (qotcmsg.h), so each player reads it in their own
+// language.
 static void Friend_mode_tell_guest(int player, unsigned msg, const std::vector<std::string>& names = {}) {
 	if (player >= 0 && friend_session.connected()) {
-		friend_session.send_blob(Friend_mode_session::Blob_kind::notice, Friend_notice_blob(msg, names), player);
+		friend_session.send_blob(Friend_mode_session::Blob_kind::notice, Qotc_note_bytes(Qotc_note(msg, names)), player);
 	}
-}
-
-// A guest: the text of a notice from the host, in this player's language.
-// Only QotC's own messages, and only printable names; empty if neither.
-// (A notice in plain text, as the co-op ones still are, is shown as it
-// is, printable characters only.)
-static std::string Friend_mode_notice_text(const std::vector<unsigned char>& blob) {
-	auto printable = [](unsigned char chr) {
-		return chr >= 32 && chr < 127;
-	};
-	std::string text;
-	if (!blob.empty() && blob[0] == friend_notice_message) {
-		const unsigned msg = blob.size() >= 3 ? (unsigned{blob[1]} << 8) | blob[2] : 0;
-		if (msg < qotc_msg_first || msg >= qotc_msg_end) {
-			return text;
-		}
-		std::vector<std::string> names(1);
-		for (std::size_t i = 3; i < blob.size(); ++i) {
-			if (blob[i] == 0) {
-				if (names.size() >= friend_notice_names_max) {
-					break;
-				}
-				names.emplace_back();
-			} else if (printable(blob[i])) {
-				names.back() += static_cast<char>(blob[i]);
-			}
-		}
-		return Qotc_msg(msg, names);
-	}
-	for (const unsigned char chr : blob) {
-		if (printable(chr)) {
-			text += static_cast<char>(chr);
-		}
-	}
-	return text;
 }
 
 static void Friend_mode_guest_lift(
@@ -13030,8 +12974,8 @@ static void Controller_spellbook_hint() {
 	shown_at                = now;
 	const std::string cast  = Friend_pad_glyph(Controller_label(Controller_action::target_act));
 	const std::string slot  = Friend_pad_glyph(Controller_label(Controller_action::skills_ring));
-	Friend_mode_context_line(spell >= 0 ? Friend_class_spell_name(spell) : "Spellbook");
-	friend_hint_shown   = spell >= 0 ? "Cast (" + cast + ")  Put on a slot (" + slot + " held)" : "Choose a spell (D-pad)";
+	Friend_mode_context_line(spell >= 0 ? Friend_class_spell_name(spell) : std::string(Qotc_msg(qm::ring_spellbook)));
+	friend_hint_shown   = spell >= 0 ? Qotc_msg(qm::pad_cast, {cast, slot}) : std::string(Qotc_msg(qm::pad_choose_spell));
 	friend_hint_at      = now;
 	friend_hint_changed = true;
 }
@@ -13049,7 +12993,7 @@ static bool Controller_open_slot_picker() {
 		std::vector<Controller_ring_entry> slots;
 		for (int i = 0; i < 3; ++i) {
 			const int         now  = Friend_class_avatar_slot(i);
-			const std::string name = std::to_string(i + 1) + ": " + (now >= 0 ? Friend_class_spell_name(now) : "empty");
+			const std::string name = Qotc_msg(qm::pad_slot, {std::to_string(i + 1), Friend_class_spell_name(now)});
 			slots.push_back({name, {}, {}, true,
 							 [i, spell]() {
 								 Friend_class_set_avatar_slot(i, spell);
@@ -13058,7 +13002,7 @@ static bool Controller_open_slot_picker() {
 		}
 		return slots;
 	};
-	Controller_ring_open("Put " + Friend_class_spell_name(spell) + " in...", entries(), entries);
+	Controller_ring_open(Qotc_msg(qm::pad_put_in, Friend_class_spell_name(spell)), entries(), entries);
 	return true;
 }
 
@@ -14606,7 +14550,7 @@ static void Main_loop_pass(bool input) {
 				} else if (blob_kind == Friend_mode_session::Blob_kind::guest_follow) {
 					Friend_mode_apply_follow(blob);
 				} else if (blob_kind == Friend_mode_session::Blob_kind::notice) {
-					const std::string text = Friend_mode_notice_text(blob);
+					const std::string text = Qotc_note_text(blob);
 					if (!text.empty()) {
 						Friend_mode_session_notice(text);
 					}

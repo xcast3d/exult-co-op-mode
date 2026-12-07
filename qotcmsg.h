@@ -21,8 +21,10 @@
 
 #include "items.h"
 
+#include <cstdio>
 #include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 // QotC's text lives in data/exultmsg.txt from 0x1000 on, clear of Exult's
@@ -219,7 +221,85 @@ constexpr unsigned one_charge           = 0x144C;    // %s (1 charge)
 constexpr unsigned charges              = 0x144D;    // %1 (%2 charges)
 constexpr unsigned count_of             = 0x144E;    // %1 of %2
 constexpr unsigned count                = 0x144F;    // %1 %2
+// Class skills (0x1780-0x17FF; skills, classes and spells by number above).
+constexpr unsigned class_off            = 0x1780;    // The Class System is off
+constexpr unsigned wait_for_avatar      = 0x1781;    // Wait for the Avatar
+constexpr unsigned skill_level          = 0x1782;    // %1: level %2
+constexpr unsigned cant_now             = 0x1783;    // %s can't now
+constexpr unsigned skill_one_second     = 0x1784;    // %s: 1 second
+constexpr unsigned skill_seconds        = 0x1785;    // %1: %2 seconds
+constexpr unsigned all_one_second       = 0x1786;    // All skills: 1 second
+constexpr unsigned all_seconds          = 0x1787;    // All skills: %s seconds
+constexpr unsigned isnt_hurt            = 0x1788;    // %s isn't hurt
+constexpr unsigned nobody_hurt          = 0x1789;    // Nobody needs healing
+constexpr unsigned nobody_cursed        = 0x178A;    // Nobody needs curing
+constexpr unsigned out_of_range         = 0x178B;    // %1 is out of range (%2 tiles)
+constexpr unsigned cant_use_on          = 0x178C;    // Can't use %1 on %2
+constexpr unsigned no_hostile           = 0x178D;    // No hostile in range
+constexpr unsigned nobody_in_range      = 0x178E;    // Nobody in range
+constexpr unsigned needs_weapon         = 0x178F;    // Needs a weapon in hand
+constexpr unsigned needs_ranged         = 0x1790;    // %s needs a bow, crossbow or sling readied
+constexpr unsigned out_of_reach         = 0x1791;    // %1 is out of reach of %2's weapon
+constexpr unsigned needs_ranged_ammo    = 0x1792;    // Needs a bow, crossbow or sling, and ammunition
+constexpr unsigned no_room_summon       = 0x1793;    // No room
+constexpr unsigned needs_shield         = 0x1794;    // %s needs a shield readied
+constexpr unsigned not_your_skill       = 0x1795;    // That skill isn't yours
+constexpr unsigned game_waiting         = 0x1796;    // Not now: the game is waiting
+constexpr unsigned not_a_foe            = 0x1797;    // Not a foe
+constexpr unsigned skill_no_target      = 0x1798;    // No target
+constexpr unsigned skill_click_again    = 0x1799;    // %1 on %2? Click again
+constexpr unsigned skill_again          = 0x179A;    // %1 on %2? Again
+constexpr unsigned no_spellbook_bar     = 0x17A0;    // No spellbook
+constexpr unsigned dont_know            = 0x17A1;    // You don't know %s
+constexpr unsigned no_mana              = 0x17A2;    // %s: not enough mana, reagents or experience
+constexpr unsigned empty_slot           = 0x17A3;    // Empty Slot
+constexpr unsigned drag_spell           = 0x17A4;    // Drag a spell here from spellbook
+constexpr unsigned slot_empty           = 0x17A5;    // Empty
+constexpr unsigned slot_locked          = 0x17A6;    // Locked
+constexpr unsigned not_learned          = 0x17A7;    // Not Learned
+constexpr unsigned use_spell            = 0x17A8;    // Use Spell
+constexpr unsigned use_skill            = 0x17A9;    // Use Skill
+constexpr unsigned with_ctrl            = 0x17AA;    // %1 (Ctrl+%2)
+constexpr unsigned on_slot              = 0x17AB;    // %1 on slot %2
+constexpr unsigned off_the_bar          = 0x17AC;    // %s taken off the bar
+constexpr unsigned spell_at_pick        = 0x17AD;    // At the Q or E pick, else the crosshair
+constexpr unsigned spell_at_once        = 0x17AE;    // Cast at once
+constexpr unsigned spell                = 0x17AF;    // Spell
+constexpr unsigned pad_cast             = 0x17B0;    // Cast (%1)  Put on a slot (%2 held)
+constexpr unsigned pad_choose_spell     = 0x17B1;    // Choose a spell (D-pad)
+constexpr unsigned pad_slot             = 0x17B2;    // %1: %2
+constexpr unsigned pad_put_in           = 0x17B3;    // Put %s in...
+constexpr unsigned class_enable         = 0x17C0;    // Enable:
+constexpr unsigned class_bar            = 0x17C1;    // Skill bar:
+constexpr unsigned class_icons          = 0x17C2;    // Skill icons:
+constexpr unsigned class_ranges         = 0x17C3;    // Show skill ranges:
+constexpr unsigned class_foe            = 0x17C4;    // Skills on a foe:
+constexpr unsigned class_ai             = 0x17C5;    // Class AI:
+constexpr unsigned class_exp            = 0x17C6;    // Experience:
+constexpr unsigned bar_above_status     = 0x17D0;    // Above status bar
+constexpr unsigned bar_bottom_left      = 0x17D1;    // Bottom left
+constexpr unsigned bar_bottom_right     = 0x17D2;    // Bottom right
+constexpr unsigned bar_top_left         = 0x17D3;    // Top left
+constexpr unsigned bar_top_right        = 0x17D4;    // Top right
+constexpr unsigned bar_left             = 0x17D5;    // Left side
+constexpr unsigned bar_right            = 0x17D6;    // Right side
+constexpr unsigned icons_colour         = 0x17D8;    // Colour
+constexpr unsigned icons_parchment      = 0x17D9;    // Parchment
+constexpr unsigned foe_ask              = 0x17DA;    // Ask
+constexpr unsigned foe_auto             = 0x17DB;    // Auto
+constexpr unsigned exp_killing_blow     = 0x17DC;    // Killing blow
+constexpr unsigned exp_shared           = 0x17DD;    // Shared
 }
+
+// Class skills.  A skill's name and description come from its id (the one
+// sent over the network, 0-127): name 0x1600 + 2 * id, description one
+// after.  A class from its companion's NPC number (Black Gate: Iolo 1 to
+// Tseramed 10): its name 0x1700 + 4 * npc, then "Needs a lute" and "Needs
+// a lute readied" (none for a class without an item).  Black Gate's 72
+// spells by number (circle * 8 + place) from 0x1800.
+constexpr unsigned qotc_msg_skills  = 0x1600;
+constexpr unsigned qotc_msg_classes = 0x1700;
+constexpr unsigned qotc_msg_spells  = 0x1800;
 
 constexpr unsigned qotc_msg_end = 0x2000;    // The block ends before this.
 
@@ -272,6 +352,100 @@ inline std::string Qotc_msg(unsigned id, std::initializer_list<std::string> args
 
 inline std::string Qotc_msg(unsigned id, const std::string& arg) {
 	return Qotc_msg(id, {arg});
+}
+
+// A name that is itself one of our messages (a skill's name): kept as its
+// number, so a note sent to another player is read in their language.
+constexpr char qotc_ref_mark = '\x02';
+
+inline std::string Qotc_ref(unsigned id) {
+	char digits[8];
+	std::snprintf(digits, sizeof(digits), "%04X", id & 0xFFFF);
+	return qotc_ref_mark + std::string(digits);
+}
+
+// A message and its names, read only when shown: "Iolo can't now".
+struct Qotc_note {
+	unsigned                 msg = 0;    // 0: nothing to say.
+	std::vector<std::string> names;
+
+	Qotc_note() = default;
+
+	Qotc_note(unsigned m, std::vector<std::string> n = {}) : msg(m), names(std::move(n)) {}
+
+	explicit operator bool() const {
+		return msg != 0;
+	}
+
+	std::string text() const {
+		std::vector<std::string> shown;
+		for (const std::string& name : names) {
+			unsigned ref = 0;
+			if (name.size() == 5 && name[0] == qotc_ref_mark && std::sscanf(name.c_str() + 1, "%4x", &ref) == 1
+				&& ref >= qotc_msg_first && ref < qotc_msg_end) {
+				shown.emplace_back(Qotc_msg(ref));
+			} else {
+				shown.push_back(name);
+			}
+		}
+		return msg ? Qotc_msg(msg, shown) : std::string();
+	}
+};
+
+// A note for the network (notices, a refused skill): a first byte that is
+// never printable, the number (two bytes), then each name ended by a zero
+// byte; at most 4 names and 120 bytes.
+constexpr unsigned char qotc_note_byte      = 1;
+constexpr std::size_t   qotc_note_names_max = 4;
+constexpr std::size_t   qotc_note_bytes_max = 120;
+
+inline std::vector<unsigned char> Qotc_note_bytes(const Qotc_note& note) {
+	std::vector<unsigned char> bytes{
+			qotc_note_byte, static_cast<unsigned char>(note.msg >> 8), static_cast<unsigned char>(note.msg & 0xFF)};
+	for (std::size_t i = 0; i < note.names.size() && i < qotc_note_names_max; ++i) {
+		for (const char chr : note.names[i]) {
+			if (bytes.size() + 1 >= qotc_note_bytes_max) {
+				break;
+			}
+			bytes.push_back(static_cast<unsigned char>(chr));
+		}
+		bytes.push_back(0);
+	}
+	return bytes;
+}
+
+// The text of what came from another player, in this one's language: only
+// our own messages, names of printable characters (and message
+// references); empty if none.  Bytes that aren't a note are plain text,
+// printable characters only.
+inline std::string Qotc_note_text(const std::vector<unsigned char>& bytes) {
+	auto printable = [](unsigned char chr) {
+		return chr >= 32 && chr < 127;
+	};
+	if (!bytes.empty() && bytes[0] == qotc_note_byte) {
+		Qotc_note note(bytes.size() >= 3 ? (unsigned{bytes[1]} << 8) | bytes[2] : 0, {std::string()});
+		if (note.msg < qotc_msg_first || note.msg >= qotc_msg_end) {
+			return {};
+		}
+		for (std::size_t i = 3; i < bytes.size(); ++i) {
+			if (bytes[i] == 0) {
+				if (note.names.size() >= qotc_note_names_max) {
+					break;
+				}
+				note.names.emplace_back();
+			} else if (printable(bytes[i]) || (bytes[i] == static_cast<unsigned char>(qotc_ref_mark) && note.names.back().empty())) {
+				note.names.back() += static_cast<char>(bytes[i]);
+			}
+		}
+		return note.text();
+	}
+	std::string text;
+	for (const unsigned char chr : bytes) {
+		if (printable(chr)) {
+			text += static_cast<char>(chr);
+		}
+	}
+	return text;
 }
 
 #endif

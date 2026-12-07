@@ -176,8 +176,7 @@ struct Skill_look {
 // One skill.  Written as a chain of named settings (see Classes()); what
 // isn't set keeps the default here.
 struct Class_skill {
-	int          id;                                 // Unique; used on the wire.
-	const char*  name;
+	int          id;                                 // Unique, under 128; used on the wire, and for its text.
 	int          icon        = 0;                    // A spellbook picture: the spell's number.
 	int          cooldown    = cooldown_standard;    // Seconds.
 	Skill_type   type        = Skill_type::self;
@@ -206,9 +205,21 @@ struct Class_skill {
 	unsigned     reaction     = 0;    // Message over each foe it lands on ("*stunned*"); 0: by effect.
 	Skill_look   look;
 	unsigned     words = 0;     // Message over the user (qotcmsg.h); 0: none.
-	const char*  description = "";    // For the bar.
 
-	Class_skill(int i, const char* n) : id(i), name(n) {}
+	explicit Class_skill(int i) : id(i) {}
+
+	// Its name and, for the bar, what it does: messages by its id.
+	unsigned name_msg() const {
+		return qotc_msg_skills + 2 * static_cast<unsigned>(id);
+	}
+
+	std::string name() const {
+		return Qotc_msg(name_msg());
+	}
+
+	std::string description() const {
+		return Qotc_msg(name_msg() + 1);
+	}
 
 	// What it is and whom it touches.
 	Class_skill& icon_spell(int spell_number) {
@@ -426,12 +437,6 @@ struct Class_skill {
 		return *this;
 	}
 
-	// One line for the bar, under the name: what it does.
-	Class_skill& describe(const char* text) {
-		description = text;
-		return *this;
-	}
-
 	Class_skill& says(unsigned msg) {
 		words = msg;
 		return *this;
@@ -439,14 +444,13 @@ struct Class_skill {
 };
 
 struct Companion_class {
-	const char*              npc_name;      // As Black Gate names them.
-	const char*              class_name;
+	int                      npc;    // Black Gate's NPC number (its name changes in a translation).
 	Placement                placement;
 	// The class item (2026-11-12): any of these shapes, anywhere in the
 	// companion's inventory, lights the bar; its shots need one readied.
-	// Empty: nothing needed.
+	// Empty: nothing needed.  "Needs a lute" and "Needs a lute readied" are
+	// messages by 'npc' (qotcmsg.h).
 	std::vector<int>         item_shapes;
-	const char*              item_name;     // "a lute", for "Needs a lute".
 	std::vector<Class_skill> skills;
 };
 
@@ -514,16 +518,13 @@ const std::vector<Companion_class>& Classes() {
 	// (Shoot); slings (Spark) keep 16, the sling's own.
 	constexpr int bow_range = 24;
 	static const std::vector<Companion_class> classes = {
-			{"Iolo",
-			 "Bard",
+			{1,    // Iolo: Bard
 			 Placement::ranged,
 			 {692},
-			 "a lute",
 			 {
 					 // Hostiles in the circle drowse for a few seconds (each
 					 // rolls).  First since 2026-10-22, Warding second.
-					 Class_skill(12, "Song of Peace")
-							 .describe("Hostiles in the circle drowse a few seconds")
+					 Class_skill(12)    /* Song of Peace */
 							 .recharge(30)
 							 .icon_spell(spell_dance)
 							 .kind(T::control)
@@ -534,8 +535,7 @@ const std::vector<Companion_class>& Classes() {
 							 .on_user(sprite_music)
 							 .on_targets(sprite_music)
 							 .says(qotc_msg_skill_words + 0)    /* "*plays a song of peace*" */,
-					 Class_skill(11, "Song of Warding")
-							 .describe("Protection for the whole party")
+					 Class_skill(11)    /* Song of Warding */
 							 .icon_spell(spell_protect_all)
 							 .kind(T::support)
 							 .aim(G::party_area)
@@ -544,8 +544,7 @@ const std::vector<Companion_class>& Classes() {
 							 .targets(2)
 							 .on_targets(sprite_music)
 							 .says(qotc_msg_skill_words + 1)    /* "*sings a song of warding*" */,
-					 Class_skill(10, "Battle Hymn")
-							 .describe("The whole party hits harder and has more health")
+					 Class_skill(10)    /* Battle Hymn */
 							 .recharge(90)
 							 .icon_spell(spell_mass_might)
 							 .kind(T::support)
@@ -556,30 +555,25 @@ const std::vector<Companion_class>& Classes() {
 							 .on_targets(sprite_music)
 							 .says(qotc_msg_skill_words + 2)    /* "*plays a battle hymn*" */,
 			 }},
-			{"Shamino",
-			 "Ranger",
+			{3,    // Shamino: Ranger
 			 Placement::ranged,
 			 {597, 606},
-			 "a bow",
 			 {
-					 Class_skill(22, "Vanish")
-							 .describe("Invisible for a moment; foes lose him")
+					 Class_skill(22)    /* Vanish */
 							 .recharge(30)
 							 .icon_spell(spell_invisibility)
 							 .kind(T::self)
 							 .set_flag(Obj_flags::invisible)
 							 .on_targets(sprite_poof)
 							 .says(qotc_msg_skill_words + 3)    /* "*melts into the shadows*" */,
-					 Class_skill(21, "Aimed Shot")
-							 .describe("One careful shot that hits harder")
+					 Class_skill(21)    /* Aimed Shot */
 							 .icon_spell(spell_death_bolt)
 							 .kind(T::attack)
 							 .aim(G::pick, bow_range)
 							 .unlock(level_second)
 							 .volley(6, 3000)
 							 .says(qotc_msg_skill_words + 4)    /* "*takes careful aim*" */,
-					 Class_skill(20, "Volley")
-							 .describe("Arrows at the three nearest hostiles")
+					 Class_skill(20)    /* Volley */
 							 .recharge(90)
 							 .icon_spell(spell_swordstrike)
 							 .kind(T::attack)
@@ -589,15 +583,12 @@ const std::vector<Companion_class>& Classes() {
 							 .targets(3)
 							 .says(qotc_msg_skill_words + 5)    /* "*looses a volley*" */,
 			 }},
-			{"Jaana",
-			 "Druid",
+			{5,    // Jaana: Druid
 			 Placement::support,
 			 {},
-			 nullptr,
 			 {
 					 // A full heal on one: the most hurt in the party.
-					 Class_skill(33, "Greater Heal")
-							 .describe("Fully heals the most hurt in the party")
+					 Class_skill(33)    /* Greater Heal */
 							 .recharge(30)
 							 .icon_spell(spell_great_heal)
 							 .kind(T::heal)
@@ -607,8 +598,7 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 6)    /* "Vas Mani" */,    // Her skills say U7's words of power, as she casts.
 					 // U7's spells, the whole party as theirs do (2026-10-23: Mass
 					 // Cure was Purify, Restoration was Mending Circle).
-					 Class_skill(31, "Mass Cure")
-							 .describe("Cures poison, paralysis and curses on the whole party")
+					 Class_skill(31)    /* Mass Cure */
 							 .icon_spell(spell_mass_cure)
 							 .kind(T::cure)
 							 .aim(G::party_area)
@@ -616,8 +606,7 @@ const std::vector<Companion_class>& Classes() {
 							 .cure()
 							 .on_targets(sprite_bubbles)
 							 .says(qotc_msg_skill_words + 7)    /* "Vas An Nox" */,
-					 Class_skill(30, "Restoration")
-							 .describe("Heals the whole party")
+					 Class_skill(30)    /* Restoration */
 							 .recharge(90)
 							 .icon_spell(spell_restoration)
 							 .kind(T::heal)
@@ -628,18 +617,15 @@ const std::vector<Companion_class>& Classes() {
 							 .on_targets(sprite_sparkles)
 							 .says(qotc_msg_skill_words + 8)    /* "Vas Mani Hur" */,
 			 }},
-			{"Dupre",
-			 "Paladin",
+			{4,    // Dupre: Paladin
 			 Placement::front,
 			 {},
-			 nullptr,
 			 {
 					 // Shield Ally first, the heal second (2026-10-25).
 					 // Blows on the ward land on Dupre while he stays within
 					 // 'guard_reach' (the Class AI keeps him there) with a shield
 					 // readied.
-					 Class_skill(43, "Shield Ally")
-							 .describe("Takes the melee blows meant for an ally")
+					 Class_skill(43)    /* Shield Ally */
 							 .recharge(30)
 							 .icon_spell(spell_protection)
 							 .kind(T::support)
@@ -647,8 +633,7 @@ const std::vector<Companion_class>& Classes() {
 							 .guard(15000)
 							 .on_targets(sprite_barrier)
 							 .says(qotc_msg_skill_words + 9)    /* "*raises a shield*" */,
-					 Class_skill(41, "Lay on Hands")
-							 .describe("A big heal on the most hurt in the party")
+					 Class_skill(41)    /* Lay on Hands */
 							 .icon_spell(spell_heal)
 							 .kind(T::heal)
 							 .aim(G::hurt_party)
@@ -656,8 +641,7 @@ const std::vector<Companion_class>& Classes() {
 							 .heal(25)
 							 .on_targets(sprite_sparkles)
 							 .says(qotc_msg_skill_words + 10)    /* "*lays on hands*" */,
-					 Class_skill(42, "Challenge")
-							 .describe("Hostiles in the circle turn on Dupre")
+					 Class_skill(42)    /* Challenge */
 							 .recharge(90)
 							 .icon_spell(spell_cause_fear)
 							 .kind(T::control)
@@ -667,15 +651,12 @@ const std::vector<Companion_class>& Classes() {
 							 .targets(8)
 							 .says(qotc_msg_skill_words + 11)    /* "*issues a challenge*" */,
 			 }},
-			{"Spark",
-			 "Boy with a sling",
+			{2,    // Spark: Boy with a sling
 			 Placement::ranged,
 			 {474},
-			 "a sling",
 			 {
 					 // A stone that stops the target in its tracks (decided 2026-10-20).
-					 Class_skill(50, "Stun Shot")
-							 .describe("A stone that stops the target for three seconds")
+					 Class_skill(50)    /* Stun Shot */
 							 .recharge(30)
 							 .icon_spell(spell_paralyze)
 							 .kind(T::control)
@@ -683,8 +664,7 @@ const std::vector<Companion_class>& Classes() {
 							 .volley()
 							 .then_hinder(Obj_flags::paralyzed, 3000)
 							 .says(qotc_msg_skill_words + 12)    /* "*lets fly a stone*" */,
-					 Class_skill(51, "Trick Shot")
-							 .describe("Stones at the two nearest hostiles")
+					 Class_skill(51)    /* Trick Shot */
 							 .icon_spell(spell_fireworks)
 							 .kind(T::attack)
 							 .aim(G::hostiles_nearest, 14)
@@ -694,8 +674,7 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 13)    /* "*tries a trick shot*" */,
 					 // Mud in the eyes: hostiles in the circle don't attack for a
 					 // moment (each rolls).  No mud picture in U7 yet: the words.
-					 Class_skill(52, "Dirty Trick")
-							 .describe("Mud in their eyes: hostiles nearby stop attacking")
+					 Class_skill(52)    /* Dirty Trick */
 							 .recharge(90)
 							 .icon_spell(spell_mass_curse)
 							 .kind(T::control)
@@ -707,14 +686,11 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 14)    /* "*throws mud*" */,
 			 }},
 			// Agile melee duelist: counterattacks, speed, precision.
-			{"Sentri",
-			 "Swordmaster",
+			{7,    // Sentri: Swordmaster
 			 Placement::front,
 			 {},
-			 nullptr,
 			 {
-					 Class_skill(60, "Riposte")
-							 .describe("For ten seconds, answers every melee miss")
+					 Class_skill(60)    /* Riposte */
 							 .recharge(30)
 							 .icon_spell(spell_swordstrike)
 							 .kind(T::self)
@@ -724,8 +700,7 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 15)    /* "*takes a dueling stance*" */,
 					 // A lunge: he darts beside the pick and strikes, since U7's
 					 // melee often stands a tile or more off (2026-10-22).
-					 Class_skill(62, "Master's Strike")
-							 .describe("Lunges at the target: a precise blow that ignores some armour")
+					 Class_skill(62)    /* Master's Strike */
 							 .icon_spell(spell_flame_strike)
 							 .kind(T::attack)
 							 .aim(G::pick, 4)
@@ -737,8 +712,7 @@ const std::vector<Companion_class>& Classes() {
 							 .on_targets(sprite_fireworks)
 							 .says(qotc_msg_skill_words + 16)    /* "*strikes with perfect precision*" */,
 					 // He darts to each foe in turn, striking as he passes.
-					 Class_skill(61, "Blade Dance")
-							 .describe("Darts to every foe nearby, striking each")
+					 Class_skill(61)    /* Blade Dance */
 							 .recharge(90)
 							 .icon_spell(spell_tremor)
 							 .kind(T::attack)
@@ -751,14 +725,11 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 17)    /* "*whirls into a blade dance*" */,
 			 }},
 			// Tactical archer: disabling foes and weakening priority targets.
-			{"Tseramed",
-			 "Huntsman",
+			{10,    // Tseramed: Huntsman
 			 Placement::ranged,
 			 {597, 606},
-			 "a bow",
 			 {
-					 Class_skill(70, "Sleep Arrow")
-							 .describe("An arrow that puts the target to sleep")
+					 Class_skill(70)    /* Sleep Arrow */
 							 .recharge(30)
 							 .icon_spell(spell_sleep)
 							 .kind(T::control)
@@ -768,8 +739,7 @@ const std::vector<Companion_class>& Classes() {
 							 .then_hinder(Obj_flags::asleep, 5000)
 							 .says(qotc_msg_skill_words + 18)    /* "*nocks a sleeping arrow*" */,
 					 // U7 has no slowed walking: the target attacks less often.
-					 Class_skill(71, "Crippling Shot")
-							 .describe("An arrow that makes the target attack less")
+					 Class_skill(71)    /* Crippling Shot */
 							 .recharge(30)
 							 .icon_spell(spell_curse)
 							 .kind(T::control)
@@ -780,8 +750,7 @@ const std::vector<Companion_class>& Classes() {
 							 .then_weaken(Actor::dexterity, -10, 10000)
 							 .on_targets(sprite_burst_arrow)
 							 .says(qotc_msg_skill_words + 19)    /* "*aims for the legs*" */,
-					 Class_skill(72, "Hunter's Mark")
-							 .describe("The party's hits on the target do more")
+					 Class_skill(72)    /* Hunter's Mark */
 							 .recharge(90)
 							 .icon_spell(spell_mass_curse)
 							 .kind(T::attack)
@@ -793,15 +762,12 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 20)    /* "*marks the quarry*" */,
 			 }},
 			// Combat engineer: gadgets and traps.
-			{"Julia",
-			 "Tinker",
+			{8,    // Julia: Tinker
 			 Placement::ranged,
 			 {},
-			 nullptr,
 			 {
 					 // Caltrops at her feet, for whoever chases her; the party is spared.
-					 Class_skill(83, "Set Trap")
-							 .describe("Caltrops at her feet hurt hostiles who come")
+					 Class_skill(83)    /* Set Trap */
 							 .recharge(30)
 							 .icon_spell(spell_tremor)
 							 .kind(T::attack)
@@ -809,8 +775,7 @@ const std::vector<Companion_class>& Classes() {
 							 .trap(3, 5000)
 							 .says(qotc_msg_skill_words + 21)    /* "*scatters caltrops*" */,
 					 // One ally, a strong boost.
-					 Class_skill(80, "Quick Fix")
-							 .describe("Much more armour for the weakest ally")
+					 Class_skill(80)    /* Quick Fix */
 							 .icon_spell(spell_protect)
 							 .kind(T::support)
 							 .aim(G::ally)
@@ -819,8 +784,7 @@ const std::vector<Companion_class>& Classes() {
 							 .targets(1)
 							 .on_targets(sprite_barrier)
 							 .says(qotc_msg_skill_words + 22)    /* "*tightens a few straps*" */,
-					 Class_skill(81, "Flashbang")
-							 .describe("Thrown; hostiles where it lands are stunned")
+					 Class_skill(81)    /* Flashbang */
 							 .icon_spell(spell_explosion)
 							 .kind(T::control)
 							 .aim(G::pick, 12)
@@ -832,22 +796,18 @@ const std::vector<Companion_class>& Classes() {
 							 .says(qotc_msg_skill_words + 23)    /* "*throws a flashbang*" */,
 			 }},
 			// Gentle support: friends of the field who fight for her.
-			{"Katrina",
-			 "Shepherd",
+			{9,    // Katrina: Shepherd
 			 Placement::support,
 			 {},
-			 nullptr,
 			 {
-					 Class_skill(91, "Summon Dogs")
-							 .describe("Her sheepdogs fight beside you a while")
+					 Class_skill(91)    /* Summon Dogs */
 							 .icon_spell(spell_summon)
 							 .kind(T::support)
 							 .summon(shape_dog, 30000, 2)
 							 .targets(2)
 							 .on_targets(sprite_teleport)
 							 .says(qotc_msg_skill_words + 24)    /* "*whistles for the dogs*" */,
-					 Class_skill(93, "Summon Wolf")
-							 .describe("A wolf fights beside you a while")
+					 Class_skill(93)    /* Summon Wolf */
 							 .icon_spell(spell_summon)
 							 .kind(T::support)
 							 .unlock(level_second)
@@ -855,8 +815,7 @@ const std::vector<Companion_class>& Classes() {
 							 .targets(2)
 							 .on_targets(sprite_teleport)
 							 .says(qotc_msg_skill_words + 25)    /* "*calls a wolf from the wild*" */,
-					 Class_skill(94, "Summon Bee")
-							 .describe("A giant bee fights beside you a while")
+					 Class_skill(94)    /* Summon Bee */
 							 .recharge(90)
 							 .icon_spell(spell_summon)
 							 .kind(T::support)
@@ -874,9 +833,9 @@ const Companion_class* Class_of(const Actor* actor) {
 	if (!actor || !GAME_BG || actor == Gwin()->get_main_actor()) {
 		return nullptr;
 	}
-	const std::string name = actor->get_npc_name();
+	const int npc = actor->get_npc_num();
 	for (const auto& each : Classes()) {
-		if (name == each.npc_name) {
+		if (npc == each.npc) {
 			return &each;
 		}
 	}
@@ -1170,21 +1129,21 @@ bool Has_shield(const Actor* user) {
 
 // Whether 'skill' may be used by 'user' at all now (not who it would
 // touch).  'why' says why not.
-bool May_use(const Actor* user, const Companion_class& cls, const Class_skill& skill, std::string& why) {
+bool May_use(const Actor* user, const Companion_class& cls, const Class_skill& skill, Qotc_note& why) {
 	if (!Friend_class_active()) {
-		why = "The Class System is off";
+		why = {qm::class_off};
 		return false;
 	}
 	if (Is_guest() && Gwin()->network_input_blocked()) {
-		why = "Wait for the Avatar";
+		why = {qm::wait_for_avatar};
 		return false;
 	}
 	if (user->get_level() < skill.level) {
-		why = std::string(skill.name) + ": level " + std::to_string(skill.level);
+		why = {qm::skill_level, {Qotc_ref(skill.name_msg()), std::to_string(skill.level)}};
 		return false;
 	}
 	if (!Has_class_item(user, cls)) {
-		why = std::string("Needs ") + cls.item_name;
+		why = {qotc_msg_classes + 4 * static_cast<unsigned>(cls.npc) + 1};
 		return false;
 	}
 	if (Friend_class_require_items && !cls.item_shapes.empty() && skill.effect == Skill_effect::volley
@@ -1194,20 +1153,20 @@ bool May_use(const Actor* user, const Companion_class& cls, const Class_skill& s
 		if (!held
 			|| std::find(cls.item_shapes.begin(), cls.item_shapes.end(), held->get_shapenum())
 					   == cls.item_shapes.end()) {
-			why = std::string("Needs ") + cls.item_name + " readied";
+			why = {qotc_msg_classes + 4 * static_cast<unsigned>(cls.npc) + 2};
 			return false;
 		}
 	}
 	if (!Able(user)) {
-		why = std::string(user->get_npc_name()) + " can't now";
+		why = {qm::cant_now, {user->get_npc_name()}};
 		return false;
 	}
 	if (const uint32 left = Seconds_left(user->get_npc_num(), skill.id)) {
-		why = std::string(skill.name) + ": " + std::to_string(left) + (left == 1 ? " second" : " seconds");
+		why = {left == 1 ? qm::skill_one_second : qm::skill_seconds, {Qotc_ref(skill.name_msg()), std::to_string(left)}};
 		return false;
 	}
 	if (const uint32 left = Global_wait_left(user->get_npc_num())) {
-		why = "All skills: " + std::to_string(left) + (left == 1 ? " second" : " seconds");
+		why = {left == 1 ? qm::all_one_second : qm::all_seconds, {std::to_string(left)}};
 		return false;
 	}
 	return true;
@@ -1499,7 +1458,7 @@ void Sprite_at(const Tile_coord& spot, int sprite) {
 }
 
 // Carry the skill out.  'why' says why not.
-bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, std::string& why) {
+bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, Qotc_note& why) {
 	if (!May_use(user, cls, skill, why)) {
 		return false;
 	}
@@ -1508,13 +1467,13 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 		switch (skill.type) {
 		case Skill_type::heal:
 			if (const Actor* member = Is_one_ally(skill) ? Chosen_member(user, false) : nullptr) {
-				why = member->get_npc_name() + " isn't hurt";
+				why = {qm::isnt_hurt, {member->get_npc_name()}};
 			} else {
-				why = "Nobody needs healing";
+				why = {qm::nobody_hurt};
 			}
 			break;
 		case Skill_type::cure:
-			why = "Nobody needs curing";
+			why = {qm::nobody_cursed};
 			break;
 		case Skill_type::attack:
 		case Skill_type::control: {
@@ -1522,16 +1481,16 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 			const Game_object_shared chosen = chosen_pick.lock();
 			Actor*                   foe    = chosen ? chosen->as_actor() : nullptr;
 			if (foe && skill.target == Skill_target::pick && user->distance(foe) > skill.range) {
-				why = foe->get_name() + " is out of range (" + std::to_string(skill.range) + " tiles)";
+				why = {qm::out_of_range, {foe->get_name(), std::to_string(skill.range)}};
 			} else if (foe && skill.target == Skill_target::pick) {
-				why = std::string("Can't use ") + skill.name + " on " + foe->get_name();
+				why = {qm::cant_use_on, {Qotc_ref(skill.name_msg()), foe->get_name()}};
 			} else {
-				why = "No hostile in range";
+				why = {qm::no_hostile};
 			}
 			break;
 		}
 		default:
-			why = "Nobody in range";
+			why = {qm::nobody_in_range};
 			break;
 		}
 		return false;
@@ -1580,7 +1539,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 			Game_object*       obj    = nullptr;
 			const Weapon_info* winf   = user->get_weapon(points, weapon, obj);
 			if (!winf || weapon < 0) {
-				why = "Needs a weapon in hand";
+				why = {qm::needs_weapon};
 				return false;
 			}
 			const Game_object_weak user_ref = weak_from_obj(user);
@@ -1657,11 +1616,11 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 			const int reach = winf ? user->get_effective_range(winf, winf->get_range()) : 1;
 			if (skill.range > 1 && reach <= 2) {
 				// A sword or nothing: a shot needs a bow, crossbow or sling.
-				why = user->get_npc_name() + " needs a bow, crossbow or sling readied";
+				why = {qm::needs_ranged, {user->get_npc_name()}};
 			} else if (winf && foe && user->distance(foe) > std::max(reach, skill.range)) {
-				why = foe->get_name() + " is out of reach of " + user->get_npc_name() + "'s weapon";
+				why = {qm::out_of_reach, {foe->get_name(), user->get_npc_name()}};
 			} else {
-				why = skill.range <= 1 ? "Needs a weapon in hand" : "Needs a bow, crossbow or sling, and ammunition";
+				why = {skill.range <= 1 ? qm::needs_weapon : qm::needs_ranged_ammo};
 			}
 			return false;
 		}
@@ -1723,7 +1682,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 									 ? 1
 									 : 0;
 				}
-				cout << "Friend Class: " << what->name << " dazed " << dazed << endl;
+				cout << "Friend Class: skill " << what->id << " dazed " << dazed << endl;
 			});
 		} else {
 			// A few sparks while the fuse burns, then the blast.
@@ -1753,7 +1712,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 					}
 					++hit;
 				}
-				cout << "Friend Class: " << what->name << " hit " << hit << endl;
+				cout << "Friend Class: skill " << what->id << " hit " << hit << endl;
 			});
 		}
 		done = 1;
@@ -1809,7 +1768,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 			++done;
 		}
 		if (done == 0) {
-			why = "No room";
+			why = {qm::no_room_summon};
 			return false;
 		}
 		break;
@@ -1828,7 +1787,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 		break;
 	case Skill_effect::guard:
 		if (!Has_shield(user)) {
-			why = std::string(user->get_npc_name()) + " needs a shield readied";
+			why = {qm::needs_shield, {user->get_npc_name()}};
 			return false;
 		}
 		// One ward at a time: a new one replaces the last.
@@ -1864,7 +1823,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 					}
 				}
 				if (hurt) {
-					cout << "Friend Class: " << what->name << " hurt " << hurt << endl;
+					cout << "Friend Class: skill " << what->id << " hurt " << hurt << endl;
 				}
 			});
 		}
@@ -1908,7 +1867,7 @@ bool Perform(Actor* user, const Companion_class& cls, const Class_skill& skill, 
 		event.push_back(static_cast<unsigned char>(skill.id >> 8));
 		Friend_mode_get_session().send_blob(Friend_mode_session::Blob_kind::class_event, event);
 	}
-	cout << "Friend Class: " << user->get_npc_name() << " uses " << skill.name << " on " << targets.size()
+	cout << "Friend Class: " << user->get_npc_name() << " uses skill " << skill.id << " on " << targets.size()
 		 << (targets.size() == 1 ? " target" : " targets");
 	if (skill.effect == Skill_effect::heal) {
 		cout << " (+" << done << " health)";
@@ -2148,7 +2107,7 @@ void Class_ai() {
 			return a->effect == Skill_effect::summon && b->effect == Skill_effect::summon && a->level > b->level;
 		});
 		for (const Class_skill* skill : order) {
-			std::string why;
+			Qotc_note why;
 			if (May_use(member, *cls, *skill, why) && Ai_wants(member, *skill) && Perform(member, *cls, *skill, why)) {
 				break;    // One at a time.
 			}
@@ -2421,22 +2380,13 @@ std::array<int, 3> avatar_slots      = {-1, -1, -1};
 constexpr int      first_spell_usecode = 0x640;    // Spell n's script.
 constexpr int      click_on_item_intrinsic = 0x33;
 
-// Black Gate's spells by number (circle * 8 + place), checked against the
-// words of power in each spell's script (0x640 + number).
-const std::array<const char*, 72> spell_names = {
-		"Awaken", "Weather", "Douse", "Fireworks", "Glimmer", "Help", "Ignite", "Thunder",
-		"Create Food", "Cure", "Detect Trap", "Great Douse", "Great Ignite", "Light", "Locate", "Mass Awaken",
-		"Destroy Trap", "Enchant", "Fire Blast", "Great Light", "Mass Cure", "Protection", "Telekinesis", "Wizard Eye",
-		"Curse", "Heal", "Swarm", "Protect All", "Paralyze", "Peer", "Poison", "Sleep",
-		"Conjure", "Lightning", "Mark", "Mass Curse", "Recall", "Reveal", "Seance", "Unlock Magic",
-		"Charm", "Dance", "Dispel Field", "Explosion", "Great Heal", "Invisibility", "Fire Field", "Mass Sleep",
-		"Cause Fear", "Clone", "Fire Ring", "Flame Strike", "Magic Storm", "Poison Field", "Sleep Field", "Tremor",
-		"Create Gold", "Death Bolt", "Delayed Blast", "Energy Field", "Energy Mist", "Mass Charm", "Mass Might", "Restoration",
-		"Armageddon", "Death Vortex", "Mass Death", "Invisibility All", "Resurrect", "Summon", "Swordstrike", "Time Stop",
-};
+// Black Gate's spells by number (circle * 8 + place): their names are
+// messages from 0x1800 (data/exultmsg.txt, checked against the words of
+// power in each spell's script, 0x640 + number).
+constexpr int spell_count = 72;
 
 const char* Spell_name(int spell) {
-	return spell >= 0 && spell < static_cast<int>(spell_names.size()) ? spell_names[spell] : "Spell";
+	return Qotc_msg(spell >= 0 && spell < spell_count ? qotc_msg_spells + static_cast<unsigned>(spell) : qm::spell);
 }
 
 // Whether a spell asks for a target: its script calls click_on_item (read
@@ -2460,7 +2410,7 @@ bool Spell_wants_target(int spell) {
 }
 
 const char* Spell_description(int spell) {
-	return Spell_wants_target(spell) ? "At the Q or E pick, else the crosshair" : "Cast at once";
+	return Qotc_msg(Spell_wants_target(spell) ? qm::spell_at_pick : qm::spell_at_once);
 }
 
 // Kept in gamedat, so Exult saves it with the game (gamedat.cc's lists).
@@ -2491,7 +2441,7 @@ void Load_avatar_slots() {
 		if (!(*in >> value)) {
 			break;
 		}
-		spell = value >= 0 && value < static_cast<int>(spell_names.size()) ? value : -1;
+		spell = value >= 0 && value < spell_count ? value : -1;
 	}
 }
 
@@ -2522,7 +2472,7 @@ struct Bar_slot {
 	bool unlearned = false;    // A spell the Avatar doesn't know.
 	bool empty     = false;    // An empty slot of the Avatar's bar.
 	std::string name;
-	std::string why;     // Why not usable.
+	Qotc_note   why;     // Why not usable.
 	std::string description;
 };
 
@@ -2556,12 +2506,12 @@ Bar_slot Spell_slot(Actor* actor, Spellbook_object* book, int spell) {
 	slot.name        = Spell_name(spell);
 	slot.description = Spell_description(spell);
 	if (!book) {
-		slot.why = "No spellbook";
+		slot.why = {qm::no_spellbook_bar};
 	} else if (!book->has_spell(spell)) {
-		slot.why       = std::string("You don't know ") + slot.name;
+		slot.why       = {qm::dont_know, {slot.name}};
 		slot.unlearned = true;
 	} else if (!book->can_do_spell(actor, spell)) {
-		slot.why = slot.name + ": not enough mana, reagents or experience";
+		slot.why = {qm::no_mana, {slot.name}};
 	} else {
 		slot.usable = true;
 	}
@@ -2579,9 +2529,9 @@ std::vector<Bar_slot> Bar_slots(Actor* actor) {
 			if (spell < 0) {
 				Bar_slot slot;
 				slot.empty       = true;
-				slot.name        = "Empty Slot";
-				slot.why         = "Drag a spell here from spellbook";
-				slot.description = slot.why;
+				slot.name        = Qotc_msg(qm::empty_slot);
+				slot.why         = {qm::drag_spell};
+				slot.description = slot.why.text();
 				slots.push_back(slot);
 				continue;
 			}
@@ -2597,8 +2547,8 @@ std::vector<Bar_slot> Bar_slots(Actor* actor) {
 		Bar_slot slot;
 		slot.skill   = skill.id;
 		slot.icon    = skill.icon;
-		slot.name    = skill.name;
-		slot.description = skill.description;
+		slot.name    = skill.name();
+		slot.description = skill.description();
 		slot.seconds = static_cast<int>(std::max(Seconds_left(actor->get_npc_num(), skill.id),
 												 Global_wait_left(actor->get_npc_num())));
 		slot.level   = actor->get_level() < skill.level ? skill.level : 0;
@@ -2639,7 +2589,7 @@ bool Ready_to_fight(Actor* user, Actor* pick, const std::string& what, int index
 			confirm_slot  = index;
 			confirm_pick  = weak_from_obj(pick);
 			confirm_until = Now() + 4000;
-			Friend_mode_class_notice(what + " on " + pick->get_name() + "? Click again");
+			Friend_mode_class_notice(Qotc_msg(qm::skill_click_again, {what, pick->get_name()}));
 			return false;
 		}
 	}
@@ -2687,12 +2637,12 @@ void Use_slot(const Bar_slot& slot, int index) {
 // A slot used by 'actor' (the bar's, or the Avatar casting from the book).
 void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 	Game_window* gwin = Gwin();
-	cout << "Friend Class: bar click on " << slot.name << (slot.usable ? "" : " (not usable: " + slot.why + ")") << endl;
+	cout << "Friend Class: bar click on " << slot.name << (slot.usable ? "" : " (not usable: " + slot.why.text() + ")") << endl;
 	if (!actor) {
 		return;
 	}
 	if (slot.empty) {
-		Friend_mode_class_notice(slot.why);
+		Friend_mode_class_notice(slot.why.text());
 		return;
 	}
 	if (slot.spell >= 0) {
@@ -2700,7 +2650,7 @@ void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 		// of power); the Target System's pick answers the crosshair.
 		Spellbook_object* book = Avatar_spellbook();
 		if (!slot.usable || !book) {
-			Friend_mode_class_notice(slot.why);
+			Friend_mode_class_notice(slot.why.text());
 			return;
 		}
 		// A spell that asks for a target takes the Target System's pick, Q's
@@ -2722,7 +2672,7 @@ void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 						confirm_slot  = index;
 						confirm_pick  = weak_from_obj(pick);
 						confirm_until = Now() + 4000;
-						Friend_mode_class_notice(slot.name + " on " + pick->get_name() + "? Again");
+						Friend_mode_class_notice(Qotc_msg(qm::skill_again, {slot.name, pick->get_name()}));
 						return;
 					}
 				}
@@ -2747,9 +2697,9 @@ void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 	if (!skill) {
 		return;
 	}
-	std::string why;
+	Qotc_note why;
 	if (!May_use(actor, *cls, *skill, why)) {
-		Friend_mode_class_notice(why);
+		Friend_mode_class_notice(why.text());
 		return;
 	}
 	Actor* engage = nullptr;    // A pick to fight after the skill, as Space would.
@@ -2766,7 +2716,7 @@ void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 		if (!pick && skill->target == Skill_target::pick && Friend_class_auto_foe) {
 			pick = Auto_foe(actor, *skill);
 			if (!pick) {
-				Friend_mode_class_notice("No hostile in range");
+				Friend_mode_class_notice(Qotc_msg(qm::no_hostile));
 				return;
 			}
 		} else if (!pick && skill->target == Skill_target::pick) {
@@ -2774,11 +2724,11 @@ void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 			pick                 = clicked ? clicked->as_actor() : nullptr;
 			const std::vector<Actor*> party = Party();
 			if (!pick || pick->is_dead() || std::find(party.begin(), party.end(), pick) != party.end()) {
-				Friend_mode_class_notice(clicked ? std::string("Not a foe") : std::string("No target"));
+				Friend_mode_class_notice(Qotc_msg(clicked ? qm::not_a_foe : qm::skill_no_target));
 				return;
 			}
 		}
-		if (!Ready_to_fight(actor, pick, skill->name, index)) {
+		if (!Ready_to_fight(actor, pick, skill->name(), index)) {
 			return;
 		}
 		engage = pick;
@@ -2825,7 +2775,7 @@ void Use_slot_as(const Bar_slot& slot, int index, Actor* actor) {
 	chosen_pick.reset();
 	chosen_peaceful = false;
 	if (!done) {
-		Friend_mode_class_notice(why);
+		Friend_mode_class_notice(why.text());
 	} else if (engage) {
 		Friend_mode_attack_target(engage, true);
 	}
@@ -3237,7 +3187,7 @@ void Skill_button::paint() {
 		// name slots, on the button's usual colour (2026-10-23: Exult's
 		// small fonts are black, so the dark button didn't show them).
 		if (!spell && font) {
-			const char* empty = "Empty";
+			const char* empty = Qotc_msg(qm::slot_empty);
 			font->paint_text(buf, empty, px + (slot_w - font->get_text_width(empty)) / 2,
 							 py + (slot_h - font->get_text_height()) / 2);
 		}
@@ -3298,15 +3248,15 @@ void Skill_bar::paint() {
 void Hover_hint(const Bar_slot& slot, int index) {
 	std::string hint;
 	if (slot.empty) {
-		hint = slot.why;    // "Drag a spell here from spellbook".
+		hint = slot.why.text();    // "Drag a spell here from spellbook".
 	} else if (slot.level > 0) {
-		hint = "Locked";
+		hint = Qotc_msg(qm::slot_locked);
 	} else if (slot.unlearned) {
-		hint = "Not Learned";
+		hint = Qotc_msg(qm::not_learned);
 	} else {
-		hint = slot.spell >= 0 ? "Use Spell" : "Use Skill";
+		hint = Qotc_msg(slot.spell >= 0 ? qm::use_spell : qm::use_skill);
 		if (index < 3) {
-			hint += " (Ctrl+" + std::to_string(index + 1) + ")";
+			hint = Qotc_msg(qm::with_ctrl, {hint, std::to_string(index + 1)});
 		}
 	}
 	Friend_mode_class_hint(slot.name, hint);
@@ -3662,10 +3612,7 @@ class Class_options_gump : public Modal_gump {
 	std::array<std::unique_ptr<Gump_button>, id_count> buttons;
 
 	static const char* label(int setting) {
-		static const char* const labels[set_count]
-				= {"Enable:", "Skill bar:", "Skill icons:", "Show skill ranges:", "Skills on a foe:", "Class AI:",
-				   "Experience:"};
-		return labels[setting];
+		return Qotc_msg(qm::class_enable + static_cast<unsigned>(setting));    // "Enable:" and on.
 	}
 
 	// Guests: the game rules are the host's.
@@ -3707,15 +3654,17 @@ public:
 		buttons[id_cancel] = std::make_unique<Button>(this, &Class_options_gump::cancel, GumpStrings::CANCEL(), 75,
 													  yForRow(set_count + 1), 50);
 		const std::vector<std::string> yesNo = {GumpStrings::No(), GumpStrings::Yes()};
-		const std::vector<std::string> places
-				= {"Above status bar", "Bottom left", "Bottom right", "Top left", "Top right", "Left side", "Right side"};
+		std::vector<std::string> places;
+		for (unsigned i = qm::bar_above_status; i <= qm::bar_right; ++i) {
+			places.emplace_back(Qotc_msg(i));
+		}
 		// While both styles are being compared (2026-10-21); one may go.
 		// The page's choice is the style less one (names aren't offered).
-		const std::vector<std::string> styles = {"Colour", "Parchment"};
+		const std::vector<std::string> styles = {Qotc_msg(qm::icons_colour), Qotc_msg(qm::icons_parchment)};
 		// With nothing picked: the crosshair, or chosen as the Class AI does.
-		const std::vector<std::string> foes = {"Ask", "Auto"};
+		const std::vector<std::string> foes = {Qotc_msg(qm::foe_ask), Qotc_msg(qm::foe_auto)};
 		// Who a kill's experience goes to: as in Exult, or the party near it.
-		const std::vector<std::string> experience = {"Killing blow", "Shared"};
+		const std::vector<std::string> experience = {Qotc_msg(qm::exp_killing_blow), Qotc_msg(qm::exp_shared)};
 		using Callback          = void (Class_options_gump::*)(int);
 		Callback toggles[set_count] = {&Class_options_gump::toggle<0>, &Class_options_gump::toggle<1>,
 				&Class_options_gump::toggle<2>, &Class_options_gump::toggle<3>, &Class_options_gump::toggle<4>,
@@ -3775,7 +3724,7 @@ public:
 			}
 		}
 		if (Is_guest()) {
-			font->paint_text(iwin->get_ib8(), "The host sets the rest.", x + label_margin,
+			font->paint_text(iwin->get_ib8(), Qotc_msg(qotc_msg_combat + 6), x + label_margin,
 							 y + yForRow(set_count) + 1);
 		}
 		paint_focus();    // Controller support: the highlight.
@@ -3928,7 +3877,7 @@ void Friend_class_drop_spell(Gump_button* button, int spell, int x, int y) {
 			return;
 		}
 		avatar_slots[to] = spell;
-		Friend_mode_class_notice(std::string(Spell_name(spell)) + " on slot " + std::to_string(to + 1));
+		Friend_mode_class_notice(Qotc_msg(qm::on_slot, {Spell_name(spell), std::to_string(to + 1)}));
 	} else if (to >= 0) {    // Slot to slot: swap.
 		if (to == from) {
 			return;
@@ -3936,7 +3885,7 @@ void Friend_class_drop_spell(Gump_button* button, int spell, int x, int y) {
 		std::swap(avatar_slots[from], avatar_slots[to]);
 	} else if (!on_bar) {    // Off the bar: cleared.
 		avatar_slots[from] = -1;
-		Friend_mode_class_notice(std::string(Spell_name(spell)) + " taken off the bar");
+		Friend_mode_class_notice(Qotc_msg(qm::off_the_bar, Spell_name(spell)));
 	} else {
 		return;
 	}
@@ -3972,14 +3921,14 @@ void Friend_class_set_avatar_slot(int index, int spell) {
 		return;
 	}
 	avatar_slots[index] = spell;
-	Friend_mode_class_notice(std::string(Spell_name(spell)) + " on slot " + std::to_string(index + 1));
+	Friend_mode_class_notice(Qotc_msg(qm::on_slot, {Spell_name(spell), std::to_string(index + 1)}));
 	cout << "Friend Class: Avatar's bar now " << avatar_slots[0] << ' ' << avatar_slots[1] << ' ' << avatar_slots[2]
 		 << endl;
 	Save_avatar_slots();
 }
 
 std::string Friend_class_spell_name(int spell) {
-	return spell >= 0 ? Spell_name(spell) : "Empty";
+	return spell >= 0 ? Spell_name(spell) : Qotc_msg(qm::slot_empty);
 }
 
 void Friend_class_paint_spell(int spell, Image_buffer8* buf, int cx, int cy) {
@@ -4054,7 +4003,7 @@ void Friend_class_frame() {
 	if (pending_slot >= 0 && (paused || Friend_mode_in_live_pass())) {
 		if (Now() >= pending_slot_until) {
 			cout << "Friend Class: slot " << pending_slot << " dropped (the game was waiting)" << endl;
-			Friend_mode_class_notice("Not now: the game is waiting");
+			Friend_mode_class_notice(Qotc_msg(qm::game_waiting));
 			pending_slot = -1;
 		}
 	} else if (const int index = std::exchange(pending_slot, -1); index >= 0 && the_bar) {
@@ -4149,7 +4098,7 @@ bool Friend_class_host_blob(Friend_mode_session::Blob_kind kind, const std::vect
 	}
 	const Companion_class* cls   = Class_of(actor);
 	const Class_skill*     skill = Skill_by_id(cls, id);
-	std::string            why   = "That skill isn't yours";
+	Qotc_note              why{qm::not_your_skill};
 	if (data.size() >= 7 && data[2] < 2) {
 		const uint32 pick = data[3] | (data[4] << 8) | (data[5] << 16) | (static_cast<uint32>(data[6]) << 24);
 		chosen_pick       = weak_from_obj(Friend_mode_actor_by_net_id(data[2], pick));
@@ -4158,7 +4107,7 @@ bool Friend_class_host_blob(Friend_mode_session::Blob_kind kind, const std::vect
 	// Not while the Avatar talks or the host is in a menu.
 	const bool waiting = Gwin()->get_usecode()->in_usecode() || Gwin()->get_tqueue()->is_paused();
 	if (waiting) {
-		why = "Wait for the Avatar";
+		why = {qm::wait_for_avatar};
 	}
 	const bool done = !waiting && skill && Perform(actor, *cls, *skill, why);
 	chosen_pick.reset();
@@ -4166,9 +4115,9 @@ bool Friend_class_host_blob(Friend_mode_session::Blob_kind kind, const std::vect
 	if (done) {
 		return true;
 	}
-	cout << "Friend Class: refused a guest's skill (" << why << ')' << endl;
-	Friend_mode_get_session().send_blob(
-			Friend_mode_session::Blob_kind::class_refused, std::vector<unsigned char>(why.begin(), why.end()), player);
+	cout << "Friend Class: refused a guest's skill (" << why.text() << ')' << endl;
+	// As a note: the guest reads it in its own language.
+	Friend_mode_get_session().send_blob(Friend_mode_session::Blob_kind::class_refused, Qotc_note_bytes(why), player);
 	return true;
 }
 
@@ -4184,13 +4133,7 @@ bool Friend_class_guest_blob(Friend_mode_session::Blob_kind kind, const std::vec
 		Take_event(data);
 		return true;
 	case Friend_mode_session::Blob_kind::class_refused: {
-		std::string text;
-		for (const unsigned char chr : data) {
-			if (chr >= 32 && chr < 127) {
-				text += static_cast<char>(chr);
-			}
-		}
-		Friend_mode_class_notice(text);
+		Friend_mode_class_notice(Qotc_note_text(data));
 		return true;
 	}
 	default:
