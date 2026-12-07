@@ -121,6 +121,12 @@ TURN relay instead, which passes along the game traffic but can't read it.
   [playing over the internet](docs/friend-mode/internet-play.md) and
   [security](docs/friend-mode/security.md) cover the details.
 
+## Translating
+
+All of the project's own text (co-op, the Target System, class skills,
+options and notices) is in one file a translation replaces from its patch
+folder. See [TRANSLATING.md](TRANSLATING.md).
+
 ## Building
 
 - **Mac:** [macOS setup](docs/friend-mode/macos-setup.md).

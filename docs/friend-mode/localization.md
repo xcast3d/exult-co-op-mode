@@ -229,10 +229,19 @@ worktree (`./configure --with-optimization=normal`).
    played in English before the next.
 4. **The pseudo-locale script** and a pass for clipped text, fixing
    fixed-width boxes.
+
+   Done 2026-12-07 (`tools/friend-mode/pseudo_locale.py`). It found
+   notices, hints and the controller's note cutting off their last letter,
+   the Lighting page's fixed columns, and "Empty" running past its skill
+   slot; all fixed. The browser version now copies a PATCH folder next to
+   STATIC, so a translation reaches it too.
 5. **Docs:** a "Translating" section for translators in the README or on
    the site: the patch files (exultmsg.txt, autonotes.txt,
    font_map.txt), the font table above, the number block, and a guide to
    each group of messages (below).
+
+   Done 2026-12-07: [TRANSLATING.md](../../TRANSLATING.md), linked from the
+   README. The site could link to it too (website-notes.md).
 6. **Release** (the version after 0.9.0); tell the Polish translator. They
    test on Linux once that build exists.
 
