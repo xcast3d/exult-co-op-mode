@@ -11,6 +11,10 @@ Module['arguments'] = ['-c', qotc_config, '--bg', '--nocrc'];
 // Set while the page reloads itself back to the title menu.
 const qotc_to_menu = 'qotc-to-menu';
 const qotc_static = qotc_user + '/blackgate/static';
+// A translation's or mod's PATCH folder (exultmsg.txt, font_map.txt,
+// fonts_original.vga...), when the chosen folder has one beside STATIC:
+// Exult's default patch path, the game's folder plus "/patch".
+const qotc_patch = qotc_user + '/blackgate/patch';
 // Files every Black Gate has; Serpent Isle has no endgame.dat.
 const qotc_needed = ['u7chunks', 'u7map', 'shapes.vga', 'usecode', 'initgame.dat', 'endgame.dat'];
 
@@ -119,24 +123,37 @@ function qotc_show_exit_button(ms) {
 	}, ms);
 }
 
+// Empties one of the player's folders in the browser's storage.
+function qotc_clear(dir) {
+	for (const name of FS.readdir(dir)) {
+		if (name !== '.' && name !== '..' && FS.isFile(FS.stat(dir + '/' + name).mode)) {
+			FS.unlink(dir + '/' + name);
+		}
+	}
+}
+
 // files: [{path, file}], path relative to the chosen folder.  Finds the
-// Black Gate static folder anywhere in it, then copies that folder.
+// Black Gate static folder anywhere in it, then copies that folder, and
+// the PATCH folder beside it if there is one (its files only, not its
+// subfolders).
 async function qotc_use_files(files) {
-	const folders = new Map();
+	const folders = new Map();    // Each folder's path, lower case: its files.
 	for (const {path, file} of files) {
 		const parts = path.split('/');
-		if (parts.length < 2 || parts[parts.length - 2].toLowerCase() !== 'static') {
+		if (parts.length < 2) {
 			continue;
 		}
-		const folder = parts.slice(0, -1).join('/');
+		const folder = parts.slice(0, -1).join('/').toLowerCase();
 		if (!folders.has(folder)) {
 			folders.set(folder, []);
 		}
 		folders.get(folder).push(file);
 	}
 	const names = list => list.map(file => file.name.toLowerCase());
-	const game = [...folders.values()].find(
-		list => qotc_needed.every(name => names(list).includes(name)));
+	const found = [...folders.entries()].find(([folder, list]) =>
+		folder.split('/').pop() === 'static' && qotc_needed.every(name => names(list).includes(name)));
+	const game = found && found[1];
+	const patch = found ? folders.get(found[0].replace(/static$/, 'patch')) || [] : [];
 	if (!game) {
 		const si = [...folders.values()].some(list => names(list).includes('sispeech.spc'));
 		qotc_message(si ? 'That looks like Serpent Isle. For now only The Black Gate can be played here.'
@@ -144,19 +161,20 @@ async function qotc_use_files(files) {
 		return;
 	}
 	document.getElementById('start').disabled = true;
-	for (const name of FS.readdir(qotc_static)) {
-		if (name !== '.' && name !== '..') {
-			FS.unlink(qotc_static + '/' + name);
-		}
-	}
-	for (let i = 0; i < game.length; i++) {
-		qotc_message(`Copying the game files (${i + 1} of ${game.length})...`);
-		const data = new Uint8Array(await game[i].arrayBuffer());
-		FS.writeFile(qotc_static + '/' + game[i].name.toLowerCase(), data);
+	// A patch from earlier game files goes too: it belonged to those.
+	qotc_clear(qotc_static);
+	qotc_clear(qotc_patch);
+	const copies = [...game.map(file => [qotc_static, file]), ...patch.map(file => [qotc_patch, file])];
+	for (let i = 0; i < copies.length; i++) {
+		const [dir, file] = copies[i];
+		qotc_message(`Copying the game files (${i + 1} of ${copies.length})...`);
+		const data = new Uint8Array(await file.arrayBuffer());
+		FS.writeFile(dir + '/' + file.name.toLowerCase(), data);
 	}
 	qotc_message('Saving them in this browser...');
 	qotc_save(err => {
 		qotc_message(err ? 'Copied, but the browser wouldn\'t keep them: you\'ll need to choose the folder again next time.'
+		                 : patch.length ? `The Black Gate is ready, with its PATCH folder (${patch.length} ${patch.length === 1 ? 'file' : 'files'}).`
 		                 : 'The Black Gate is ready.');
 		document.getElementById('start').disabled = false;
 	});
@@ -179,7 +197,7 @@ Module['preRun'] = [].concat(Module['preRun'] || [], () => {
 		if (err) {
 			console.error('Reading browser storage failed', err);
 		}
-		for (const dir of [qotc_static, qotc_user + '/saves', qotc_user + '/gamedat']) {
+		for (const dir of [qotc_static, qotc_patch, qotc_user + '/saves', qotc_user + '/gamedat']) {
 			FS.mkdirTree(dir);
 		}
 		// Ask the browser to keep the storage, then show what there is to
