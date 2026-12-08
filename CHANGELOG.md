@@ -48,6 +48,12 @@ both in `--version` and the version files saved with each game.
 - A ship steered north and then northwest flipped back and forth between
   facing north and west, and could leave a companion seated beside it. On
   a diagonal course it now keeps the way it faces.
+- Lighting indoors: a shut room beside an open hall was lit like the hall
+  until you walked over to it; each room is now open or shut by itself.
+- Lighting indoors: a bright strip lay between a building's walls and its
+  shadow outside; the ground under the eaves is outdoors now.
+- Lighting indoors: halls flickered between daylight and dim as people
+  walked through doorways (busiest in Lord British's castle).
 - A barrel's Sort and Take all buttons were cut off below it; they sit
   beside its checkmark now.
 

@@ -52,8 +52,15 @@ Exult hides the roof when you go indoors. The lighting keeps using it:
   at, so stairs don't flicker; part way up stairs with the floor above
   shown, that floor is used.
 - A room by day is dimmer than outside, but a room **open to the outside**
-  (`room_is_open`: a window or open shutter, or floor you can walk across
-  from where you stand to open sky) is lit almost fully.
+  is lit almost fully. Rooms are worked out one by one (`open_rooms`,
+  2026-12-07): the floor under the roof that joins up, open with a window
+  or open shutter in it, or floor leading out to open sky. Walls and
+  furniture go with the nearest room. Floor is judged under a person by
+  what was drawn behind them (`walkable`), so people in doorways don't cut
+  a room off.
+- **Eaves:** the roof reaches past the walls, so floor under it within
+  10 px of open floor counts as outdoors (`uncover_eaves`) and takes the
+  roof's shadow, not a room's light.
 - **Doorway light:** a two-pass chamfer distance over the indoor floor from
   every uncovered floor pixel. The floor near an opening takes up to 75% of
   the light outside (all of it from sunlit ground, about half from shade),
