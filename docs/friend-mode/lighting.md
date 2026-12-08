@@ -99,6 +99,18 @@ Exult hides the roof when you go indoors. The lighting keeps using it:
   rows of a sloped roof don't shade each other. Figures skip most of it, so
   their shadows join their feet, but they keep it on their own pixels so
   they don't shade themselves.
+- **Mountains** (2026-12-08): a pixel's height comes from its shape's 3D
+  box, but a mountain's picture has a ragged edge well inside its box, so
+  the outer rock stood high over grass drawn in the light: a lit gap
+  before the shadow. Mountain pixels (a fixed shape list: mountains,
+  caverns, rock outcroppings) are marked while stamping, and
+  `settle_mountains` caps each one's height by how far the drawn mountain
+  runs down and right (where a pixel's foot is). Judged over the whole
+  drawn mountain, not piece by piece: the tops are tiles meeting edge to
+  edge, and each tile dropping drew a grid. Rock drawn over by someone
+  standing in front still counts; the facing is kept (marking the lowered
+  rim as a south face lit it as a band in the morning). Left as is: a
+  faint strip down each piece's east side, where its box says east face.
 
 ### Sun warmth and the Sunlight setting
 

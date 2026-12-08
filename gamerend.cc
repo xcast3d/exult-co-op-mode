@@ -93,8 +93,10 @@ namespace Relight {
 		// 1 where an actor (a person or creature) is: standing figures cast
 		// shadows right from their feet (see sweep_shadows).
 		std::vector<unsigned char> figures;
+		std::vector<unsigned char> mountains;    // Drawn by a mountain (settle_mountains).
 		bool                       stamping_figure = false;
 		bool                       stamping_sail   = false;    // A ship's sail: flat, at its top.
+		bool                       stamping_mountain = false;    // Its height falls to its drawn edge.
 		// Indoors, the roof Exult hides: its heights still cast shadows
 		// (casters = heights + roofs), and the floor under it is covered.
 		std::vector<unsigned char> casters, covered;
@@ -103,6 +105,7 @@ namespace Relight {
 		unsigned char*             fbase = nullptr;
 		unsigned char*             bbase = nullptr;
 		unsigned char*             abase = nullptr;
+		unsigned char*             mbase = nullptr;
 		// Under a figure: the height drawn there before it (the floor, or a
 		// wall behind it), for telling floor from wall (walkable).
 		std::vector<unsigned char> behind;
@@ -162,6 +165,7 @@ namespace Relight {
 				faces.assign(size_t(line) * rows, face_top);
 				bases.assign(size_t(line) * rows, 0);
 				figures.assign(size_t(line) * rows, 0);
+				mountains.assign(size_t(line) * rows, 0);
 				behind.assign(size_t(line) * rows, 0);
 				casters.assign(size_t(line) * rows, 0);
 				covered.assign(size_t(line) * rows, 0);
@@ -172,6 +176,7 @@ namespace Relight {
 				fbase  = faces.data() - sy * line - sx;
 				bbase  = bases.data() - sy * line - sx;
 				abase  = figures.data() - sy * line - sx;
+				mbase  = mountains.data() - sy * line - sx;
 				wbase  = behind.data() - sy * line - sx;
 				hmax_x = sx + line;
 				hmax_y = sy + rows;
@@ -287,6 +292,33 @@ namespace Relight {
 		};
 
 
+		// Call f(x, y, n) for each run of drawn pixels of an RLE frame.
+		template <typename F>
+		void each_run(Shape_frame* frame, int hotx, int hoty, F&& f) {
+			const unsigned char* in = frame->get_data();
+			int                  scanlen;
+			while ((scanlen = little_endian::Read2(in)) != 0) {
+				const int encoded = scanlen & 1;
+				scanlen >>= 1;
+				int       scanx = hotx + static_cast<sint16>(little_endian::Read2(in));
+				const int scany = hoty + static_cast<sint16>(little_endian::Read2(in));
+				if (!encoded) {
+					f(scanx, scany, scanlen);
+					in += scanlen;
+					continue;
+				}
+				while (scanlen > 0) {
+					const int bcnt_raw = *in++;
+					const int repeat   = bcnt_raw & 1;
+					const int bcnt     = bcnt_raw >> 1;
+					f(scanx, scany, bcnt);
+					in += repeat ? 1 : bcnt;
+					scanx += bcnt;
+					scanlen -= bcnt;
+				}
+			}
+		}
+
 		void stamp(Shape_frame* frame, int hotx, int hoty, int lift, int zt, int cx, int cy, int cw, int ch,
 				   Stamp_mode mode = stamp_paint, int floor = 0, int frame_dx = 0, int frame_dy = 0) {
 			if (!frame || !frame->get_data()) {
@@ -345,6 +377,9 @@ namespace Relight {
                 fbase[y * hline + x] = f;
                 bbase[y * hline + x] = static_cast<unsigned char>(std::min(base, 255));
                 abase[y * hline + x] = stamping_figure ? 1 : 0;
+                // 1: the mountain shows here; 2: it is drawn over (someone
+                // standing in front still leaves the rock behind them whole).
+                mbase[y * hline + x] = stamping_mountain ? 1 : mbase[y * hline + x] ? 2 : 0;
 			};
 			auto run = [&](int x, int y, int n) {
 				if (y < cy || y >= cy + ch) {
@@ -362,28 +397,7 @@ namespace Relight {
 				}
 				return;
 			}
-			const unsigned char* in = frame->get_data();
-			int                  scanlen;
-			while ((scanlen = little_endian::Read2(in)) != 0) {
-				const int encoded = scanlen & 1;
-				scanlen >>= 1;
-				int       scanx = hotx + frame_dx + static_cast<sint16>(little_endian::Read2(in));
-				const int scany = hoty + frame_dy + static_cast<sint16>(little_endian::Read2(in));
-				if (!encoded) {
-					run(scanx, scany, scanlen);
-					in += scanlen;
-					continue;
-				}
-				while (scanlen > 0) {
-					const int bcnt_raw = *in++;
-					const int repeat   = bcnt_raw & 1;
-					const int bcnt     = bcnt_raw >> 1;
-					run(scanx, scany, bcnt);
-					in += repeat ? 1 : bcnt;
-					scanx += bcnt;
-					scanlen -= bcnt;
-				}
-			}
+			each_run(frame, hotx + frame_dx, hoty + frame_dy, run);
 		}
 
 		void read_settings() {
@@ -627,6 +641,7 @@ namespace Relight {
 		std::fill(faces.begin(), faces.end(), face_top);
 		std::fill(bases.begin(), bases.end(), 0);
 		std::fill(figures.begin(), figures.end(), 0);
+		std::fill(mountains.begin(), mountains.end(), 0);
 		std::fill(covered.begin(), covered.end(), 0);
 		view_x0 = x;
 		view_y0 = y;
@@ -736,6 +751,18 @@ namespace Relight {
 		}
 
 		// Windows and open shutters let daylight in.
+		bool is_mountain(int shnum) {
+			static const Shape_kind kind{
+					{163, 180, 182, 183, 195, 196, 197, 279, 324, 389, 390, 391, 395, 396, 531, 905, 924, 925, 928, 931, 959,
+					 969, 983},
+					{163, 168, 180, 182, 183, 195, 196, 197, 236, 279, 295, 324, 389, 390, 391, 395, 396, 436, 437, 444,
+					 448, 466, 477, 531, 905, 924, 925, 928, 931, 959, 969, 983},
+					{"mountain", "cavern", "rock outcropping"},
+					{}};
+			static std::vector<signed char> known;
+			return shape_is(kind, known, shnum);
+		}
+
 		bool is_window(int shnum) {
 			static const Shape_kind kind{
 					{322, 372, 438, 508, 512, 732}, {290, 291, 438, 732}, {"window", "shutters"}, {"closed"}};
@@ -838,6 +865,39 @@ namespace Relight {
 	}
 
 	/*
+	 *  A mountain's rock comes down to the ground at its drawn edge
+	 *  (2026-12-08).  By its pieces' boxes, the rock at the ragged edge
+	 *  stood high, its foot a few pixels further down and right, over grass
+	 *  drawn there in the light: a gap between the mountain and its shadow.
+	 *  A pixel at height h has its foot h pixels down and right, so it can
+	 *  stand no higher than the mountain runs that way.  Judged over the
+	 *  whole drawn mountain, not piece by piece: its top is tiles that meet
+	 *  edge to edge, and each tile's own edge dropping showed as a grid.
+	 */
+	void settle_mountains() {
+		const int rows = hmax_y - hmin_y;
+		static std::vector<unsigned short> run;
+		run.assign(size_t(hline) * rows, 0);
+		for (int ry = rows - 1; ry >= 0; ry--) {
+			for (int rx = hline - 1; rx >= 0; rx--) {
+				const size_t i = size_t(ry) * hline + rx;
+				if (!mountains[i]) {
+					continue;
+				}
+				const unsigned short below = (ry + 1 < rows && rx + 1 < hline) ? run[i + hline + 1] : 0;
+				run[i]                     = static_cast<unsigned short>(1 + below);
+				const int most             = bases[i] + run[i] - 1;
+				if (mountains[i] == 1 && heights[i] > most) {
+					// Its facing stays: marked as a south face it lit
+					// differently from the rock round it (a light band with
+					// a hard edge in the morning sun).
+					heights[i] = static_cast<unsigned char>(std::max(most, 0));
+				}
+			}
+		}
+	}
+
+	/*
 	 *  Record heights for what stands just out of view (not painted), so
 	 *  its shadows reach onto the screen; indoors, the hidden roof; and
 	 *  find the lamps.
@@ -855,12 +915,15 @@ namespace Relight {
 				gwin->get_shape_location(obj, hx, hy);
 				stamping_figure = obj->as_actor() != nullptr;
 				stamping_sail   = obj->get_info().get_barge_type() == Shape_info::barge_sails;
+				stamping_mountain = is_mountain(obj->get_shapenum());
 				stamp(obj->get_shape(), hx, hy, obj->get_lift(), obj->get_info().get_3d_height(), hmin_x, hmin_y,
 					  hmax_x - hmin_x, hmax_y - hmin_y, stamp_outside);
 				stamping_figure = false;
 				stamping_sail   = false;
+				stamping_mountain = false;
 			}
 		});
+		settle_mountains();
 		casters = heights;
 		roofed  = gwin->is_main_actor_inside();
 		if (roofed) {
@@ -1121,6 +1184,7 @@ namespace Relight {
 		gwin->get_win()->get_ib8()->get_clip(cx, cy, cw, ch);
 		stamping_figure = obj->as_actor() != nullptr;
 		stamping_sail   = info.get_barge_type() == Shape_info::barge_sails;
+		stamping_mountain = is_mountain(obj->get_shapenum());
 		// A carried shield (friendshield.h; 2026-11-30) is lit as part of
 		// the figure: its pixels get the figure's box.  Before the figure
 		// when behind it, so the figure's own pixels win where they overlap.
@@ -1135,6 +1199,7 @@ namespace Relight {
 		}
 		stamping_figure = false;
 		stamping_sail   = false;
+		stamping_mountain = false;
 	}
 
 	/*

@@ -59,6 +59,8 @@ both in `--version` and the version files saved with each game.
   walked through doorways (busiest in Lord British's castle).
 - Lighting indoors: a dim hallway lit up when one step brought its
   doorway into view; a way out just off screen counts now.
+- Lighting: a strip of sunlit grass lay between a mountain and its
+  shadow; the shadow starts at the rock now.
 - A barrel's Sort and Take all buttons were cut off below it; they sit
   beside its checkmark now.
 
