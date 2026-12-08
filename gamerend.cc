@@ -94,6 +94,7 @@ namespace Relight {
 		// shadows right from their feet (see sweep_shadows).
 		std::vector<unsigned char> figures;
 		bool                       stamping_figure = false;
+		bool                       stamping_sail   = false;    // A ship's sail: flat, at its top.
 		// Indoors, the roof Exult hides: its heights still cast shadows
 		// (casters = heights + roofs), and the floor under it is covered.
 		std::vector<unsigned char> casters, covered;
@@ -298,6 +299,14 @@ namespace Relight {
                 const int south = base + hoty - y;
                 int       h     = std::min({top, east, south});
                 Face      f     = h == top ? face_top : east <= south ? face_east : face_south;
+                if (stamping_sail) {
+                    // A sail is cloth hanging from the mast, drawn far past
+                    // its small box: by the box, its lower part lay lower
+                    // than the upper and sat in its hard shadow
+                    // (2026-12-07).  All of it hangs at the top.
+                    h = top;
+                    f = face_top;
+                }
                 if (h <= base) {
                     // Drawn beyond its box's south or east side: a part
                     // that overhangs it (a ship's sail).  Hanging at the
@@ -845,9 +854,11 @@ namespace Relight {
 				int hx, hy;
 				gwin->get_shape_location(obj, hx, hy);
 				stamping_figure = obj->as_actor() != nullptr;
+				stamping_sail   = obj->get_info().get_barge_type() == Shape_info::barge_sails;
 				stamp(obj->get_shape(), hx, hy, obj->get_lift(), obj->get_info().get_3d_height(), hmin_x, hmin_y,
 					  hmax_x - hmin_x, hmax_y - hmin_y, stamp_outside);
 				stamping_figure = false;
+				stamping_sail   = false;
 			}
 		});
 		casters = heights;
@@ -1109,6 +1120,7 @@ namespace Relight {
 		int               cx, cy, cw, ch;
 		gwin->get_win()->get_ib8()->get_clip(cx, cy, cw, ch);
 		stamping_figure = obj->as_actor() != nullptr;
+		stamping_sail   = info.get_barge_type() == Shape_info::barge_sails;
 		// A carried shield (friendshield.h; 2026-11-30) is lit as part of
 		// the figure: its pixels get the figure's box.  Before the figure
 		// when behind it, so the figure's own pixels win where they overlap.
@@ -1122,6 +1134,7 @@ namespace Relight {
 			stamp(shield.frame, hx, hy, obj->get_lift(), info.get_3d_height(), cx, cy, cw, ch, stamp_paint, 0, shield.dx, shield.dy);
 		}
 		stamping_figure = false;
+		stamping_sail   = false;
 	}
 
 	/*
