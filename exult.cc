@@ -15272,8 +15272,11 @@ static void Main_loop_pass(bool input) {
 					Friend_mode_walking_stops_attack();
 				}
 				gwin->start_actor(gwin->get_width() / 2 + 50 * dx, gwin->get_height() / 2 + 50 * dy, get_walking_speed(nullptr));
-			} else if (friend_wasd_dx || friend_wasd_dy) {
-				gwin->stop_actor();    // Let go.
+			} else if ((friend_wasd_dx || friend_wasd_dy) && !gwin->get_moving_barge()) {
+				// Let go.  A ship sails on its short way, as with the arrow
+				// keys (2026-12-08): stopping it the moment a tap turned it cut
+				// the view's catch-up glide short, and the ship jumped.
+				gwin->stop_actor();
 			}
 			friend_wasd_dx = dx;
 			friend_wasd_dy = dy;

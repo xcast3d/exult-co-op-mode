@@ -48,6 +48,9 @@ both in `--version` and the version files saved with each game.
 - A ship steered north and then northwest flipped back and forth between
   facing north and west, and could leave a companion seated beside it. On
   a diagonal course it now keeps the way it faces.
+- A ship turned 90 degrees showed the way it came for a frame; with W, A,
+  S, D a tapped turn also made the ship jump. Turns are clean now, and a
+  tap sails a short way as the arrow keys do.
 - Lighting indoors: a shut room beside an open hall was lit like the hall
   until you walked over to it; each room is now open or shut by itself.
 - Lighting indoors: a bright strip lay between a building's walls and its

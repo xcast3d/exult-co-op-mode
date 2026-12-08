@@ -2741,17 +2741,21 @@ void Game_window::start_actor(
 	//	teleported = 0;
 	if (moving_barge && actor == main_actor) {
 		// Want to move center there.
-		const int lift       = main_actor->get_lift();
-		const int liftpixels = 4 * lift;    // Figure abs. tile.
-		int       tx         = get_scrolltx() + (winx + liftpixels) / c_tilesize;
-		int       ty         = get_scrollty() + (winy + liftpixels) / c_tilesize;
-		// Wrap:
-		tx                     = (tx + c_num_tiles) % c_num_tiles;
-		ty                     = (ty + c_num_tiles) % c_num_tiles;
-		const Tile_coord atile = moving_barge->get_center();
-		const Tile_coord btile = moving_barge->get_tile();
+		// Quest of the Companions (2026-12-08): the aim is measured from
+		// the middle of the screen and laid off from the ship's centre, not
+		// turned into a map tile through the camera.  A turn moves the
+		// ship's centre several tiles and the camera glides after it, so
+		// for a frame or two the screen's middle wasn't the ship's: the aim
+		// came out bent back toward the old heading and the ship turned
+		// back for a frame.  With the camera settled this is the same tile.
+		const int        lift       = main_actor->get_lift();
+		const int        liftpixels = 4 * lift;
+		const Tile_coord btile      = moving_barge->get_tile();
+		const int        dx         = (winx + liftpixels) / c_tilesize - (get_width() / 2 + liftpixels) / c_tilesize;
+		const int        dy         = (winy + liftpixels) / c_tilesize - (get_height() / 2 + liftpixels) / c_tilesize;
 		// Go faster than walking.
-		moving_barge->travel_to_tile(Tile_coord(tx + btile.tx - atile.tx, ty + btile.ty - atile.ty, btile.tz), speed / 2);
+		moving_barge->travel_to_tile(
+				Tile_coord((btile.tx + dx + c_num_tiles) % c_num_tiles, (btile.ty + dy + c_num_tiles) % c_num_tiles, btile.tz), speed / 2);
 	} else {
 		/*
 		main_actor->walk_to_tile(tx, ty, lift, speed, 0);
