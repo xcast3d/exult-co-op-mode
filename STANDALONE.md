@@ -7,7 +7,8 @@ Nothing else from QotC is in it.
 
 - **Exult base:** `58f31e831` (exult/exult `master`, 2026-10-11)
 - **QotC source:** `044ab6c8e` on `feature/friend-mode` (after release
-  `qotc-v0.8.12`)
+  `qotc-v0.8.12`); the ship fixes from `3b27d023e` and `fd243e62a`
+  (2026-12-07 and 2026-12-08)
 
 ## What it adds
 
@@ -26,6 +27,19 @@ movement).
 running, Exult's own speed and the default, and walking, the next speed
 down. It shows "Running" or "Walking" and is remembered. In combat or with
 hostiles near, the keys go at Exult's combat speed as before.
+
+**Steering a ship with keys.** Keys steer in steps that stock Exult's
+mouse rarely makes, which showed three ship bugs; they are fixed here for
+the arrow keys and the mouse too:
+
+- a diagonal course (north, then northwest) flipped the ship between two
+  directions each step: it keeps the way it faces while the course is
+  mostly along it;
+- a 90 degree turn showed the old heading for a frame: the aim is now laid
+  off from the ship's centre, not turned into a tile through the camera
+  (which glides after the ship's centre when it turns);
+- letting go of a WASD key no longer stops a ship: a tap sails a short way,
+  as with the arrow keys (stopping it mid-turn made the ship jump).
 
 ## Keys it changes
 
@@ -54,6 +68,8 @@ Saved as `config/gameplay/wasd_movement` and `config/gameplay/running`
 | `exult.h` | `Keyboard_wasd_movement`, `Keyboard_running` |
 | `keyactions.cc` | `get_walking_speed`: the keys run or walk |
 | `gumps/InputOptions_gump.cc`, `.h` | The option |
+| `objs/barge.cc` | `travel_to_tile`: a ship keeps its facing on a diagonal |
+| `gamewin.cc` | `start_actor`: a ship's aim laid off from its centre |
 
 ## Known gaps
 

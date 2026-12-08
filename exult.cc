@@ -1466,8 +1466,11 @@ static void Handle_events() {
 			const int dy = typing ? 0 : (keys[SDL_SCANCODE_S] ? 1 : 0) - (keys[SDL_SCANCODE_W] ? 1 : 0);
 			if ((dx || dy) && gwin->main_actor_can_act_charmed()) {
 				gwin->start_actor(gwin->get_width() / 2 + 50 * dx, gwin->get_height() / 2 + 50 * dy, get_walking_speed(nullptr));
-			} else if (wasd_dx || wasd_dy) {
-				gwin->stop_actor();    // Let go.
+			} else if ((wasd_dx || wasd_dy) && !gwin->get_moving_barge()) {
+				// Let go.  A ship sails on its short way, as with the arrow
+				// keys (2026-12-08): stopping it the moment a tap turned it cut
+				// the view's catch-up glide short, and the ship jumped.
+				gwin->stop_actor();
 			}
 			wasd_dx = dx;
 			wasd_dy = dy;
