@@ -170,7 +170,14 @@ player identity are not worth more work for a co-op game among friends.
 
 ### Known, not worth more work
 
-
+- **A home with IPv4 and IPv6 can hold 6 codes, not 3** (seen 2026-12-08
+  in the live smoke test). The cap counts per address, an IPv4 address or
+  an IPv6 /64, and a dual-stack computer reaches the lobby over either, so
+  it has two. Still a small, fixed number per home, so the free plan's
+  daily allowance is no easier to use up; not worth tying the two
+  together. For the smoke test from this Mac, keep to IPv4 so its fourth
+  code is refused as expected:
+  `NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection" node tools/lobby/test/smoke.mjs wss://u7-multiplayer-lobby.xcast3d.com`
 - **Joining a host means trusting them.** The host sends the world, and
   Exult's save and map readers were written for one's own saves, not for
   files from strangers: a deliberately broken one could at least crash the
