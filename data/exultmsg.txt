@@ -1308,6 +1308,7 @@
 0x1320:Drop all (%s)
 0x1321:Give all (%s) to...
 0x1322:More
+0x1323:Eat
 # Vehicles: what Space does with the gangplank, sails, carriage, carpet
 0x1328:Raise Gangplank
 0x1329:Lower Gangplank
@@ -1954,6 +1955,10 @@
 0x1C63:Option+Space
 0x1C64:Ctrl+Space
 
+# When another app's shortcut takes Ctrl+Space, 0x1C70-0x1C7F: a notice, in
+# font 0, which has no "+" (so "&").  %s: the key used instead (U).
+0x1C70:Ctrl & Space used. Fallback is %s
+
 # The Keys page (Game menu, Input), 0x1C80-0x1CBF: the key, then what it does.
 0x1C80:Keys
 0x1C81:Keys...
@@ -1965,7 +1970,7 @@
 0x1C87:The hint's first action: talk, open, use...
 0x1C88:Its second: take all, drop, attack, view
 0x1C89:Its third: take, split a stack, give
-0x1C8A:Item menu: every action (More)
+0x1C8A:More than three: every action (More)
 0x1C8B:Escape
 0x1C8C:Clear the pick, close windows, menu
 0x1C8D:Combat on or off
@@ -1996,6 +2001,7 @@
 0x1CA6:Follow the Avatar, or take over
 0x1CA7:Watch the next player
 0x1CA8:%1  (page %2 of %3)
+0x1CA9:As Ctrl+Space, if another app takes that
 
 # The Controller page and options, 0x1CC0-0x1CFF.
 0x1CC0:Shift; pointer up: left click, drag

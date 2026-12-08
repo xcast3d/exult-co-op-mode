@@ -24,6 +24,28 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
+## Unreleased (0.9.2)
+
+### Changed
+
+- **The hint's third key is Ctrl+Space.** The Target System's three keys
+  are now always Space, Shift+Space and Ctrl+Space. Ctrl+Space does the
+  third action, or opens More when there are more than three. It was
+  Option/Alt+Space, which other apps' shortcuts often take, so Give, Split
+  or Take seemed to do nothing. Option/Alt+Space still works where it gets
+  through.
+- **U, if another app takes Ctrl+Space.** U always does what Ctrl+Space
+  does. If Ctrl+Space doesn't reach the game (Ctrl pressed alone twice
+  with something picked), the hint shows U instead and says so, and it
+  remembers.
+
+### Fixed
+
+- Readying armor (swamp boots, a helm) put it in the off hand instead of
+  its own spot.
+- Food said Use in the hint and the item menu; it says Eat now, and drinks
+  Drink.
+
 ## 0.9.1, 2026-12-07 (build 360)
 
 Players on 0.9.0 can't join a 0.9.1 game, or the other way round: everyone

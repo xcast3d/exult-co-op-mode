@@ -856,10 +856,13 @@ int Friend_hand_only(const Game_object* obj) {
 	const Shape_info&  info  = obj->get_info();
 	const Armor_info*  armor = info.get_armor_info();
 	const bool         weapon = info.get_weapon_info() != nullptr;
-	// Shields: ours by shape (the spiked one is a weapon too), or armor in
-	// a hand that is no weapon.  The main gauche (a weapon with 1 armor)
-	// stays a weapon.
-	if (Shield_block_base(obj->get_shapenum()) > 0 || (!weapon && armor && armor->get_prot() > 0)) {
+	const int          ready  = info.get_ready_type();
+	const bool         held   = ready == lhand || ready == rhand;
+	// Shields: ours by shape (the spiked one is a weapon too), or armor
+	// held in a hand that is no weapon.  Armor worn elsewhere (boots, a
+	// helm) isn't a shield.  The main gauche (a weapon with 1 armor) stays
+	// a weapon.
+	if (Shield_block_base(obj->get_shapenum()) > 0 || (held && !weapon && armor && armor->get_prot() > 0)) {
 		return rhand;
 	}
 	// Lights work in either hand (torches are weapons in BG's data).

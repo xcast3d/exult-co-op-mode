@@ -4788,7 +4788,8 @@ static bool Friend_is_usable_thing(const Game_object* obj) {
 }
 
 // The word for Space's use of a thing: instruments play (2026-11-12),
-// the mysterious craft is inspected, the rest are used.
+// the mysterious craft is inspected, food is eaten and bottles drunk
+// (2026-12-07), the rest are used.
 static const char* Friend_use_word(const Game_object* obj) {
 	if (GAME_BG) {
 		switch (obj->get_shapenum()) {
@@ -4804,6 +4805,10 @@ static const char* Friend_use_word(const Game_object* obj) {
 			return Qotc_msg(qm::inspect);
 		case 873:
 			return Qotc_msg(qm::sit);
+		case 377:
+			return Qotc_msg(qm::eat);
+		case 616:
+			return Qotc_msg(qm::drink);
 		default:
 			break;
 		}
@@ -5086,6 +5091,7 @@ static bool Friend_may_talk(const Actor* actor) {
 }
 
 static std::string Friend_key_label(const std::string& key);
+static const char* Friend_third_key();
 static std::string Friend_with_key(const std::string& action, const std::string& key);
 
 // Space on a thing that needs a tool: the party's tool used on it, its "on
@@ -5972,7 +5978,7 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	}
 	Container_game_object* pack = Friend_pack_of(own);
 	if (Friend_is_theft(obj)
-		&& !Friend_confirmed(obj, Friend_confirm::take, Qotc_msg(qm::steal_again, Friend_key_label(alt ? "Alt+Space" : "Space")))) {
+		&& !Friend_confirmed(obj, Friend_confirm::take, Qotc_msg(qm::steal_again, Friend_key_label(alt ? Friend_third_key() : "Space")))) {
 		return true;
 	}
 	const int         count = Friend_how_many(obj, alt && !whole);
@@ -6070,6 +6076,49 @@ static std::string Friend_key_label(const std::string& key) {
 // An action and its key, as the hint shows them: "Take (Space)".
 static std::string Friend_with_key(const std::string& action, const std::string& key) {
 	return Qotc_msg(qm::with_key, {action, Friend_key_label(key)});
+}
+
+// The hint's third key (2026-12-07): Ctrl+Space on a keyboard, the third
+// action, or More when there are more.  It was Option/Alt+Space, which
+// other apps' shortcuts often take (it did nothing, with no sign why).
+// When Ctrl+Space is taken too (a lone Ctrl tap, twice: the Space never
+// came), U does it, and the hint says so; the pad keeps its Alt + act.
+static bool friend_ctrl_space_taken        = false;
+static bool friend_ctrl_space_taken_loaded = false;
+
+static bool Friend_ctrl_space_taken() {
+	if (!friend_ctrl_space_taken_loaded) {
+		friend_ctrl_space_taken_loaded = true;
+		std::string taken;
+		config->value("config/friend/ctrl_space_taken", taken, "no");
+		friend_ctrl_space_taken = taken == "yes";
+	}
+	return friend_ctrl_space_taken;
+}
+
+static void Friend_set_ctrl_space_taken(bool taken) {
+	Friend_ctrl_space_taken();
+	if (friend_ctrl_space_taken == taken) {
+		return;
+	}
+	friend_ctrl_space_taken = taken;
+	config->set("config/friend/ctrl_space_taken", taken ? "yes" : "no", true);
+	if (taken) {
+		Friend_mode_notice(Qotc_msg(qm::third_key_taken, std::string("U")));
+	}
+	gwin->set_all_dirty();
+}
+
+// The third action's key, and More's.
+static const char* Friend_third_key() {
+	if (Controller_last_input_is_pad()) {
+		return "Alt+Space";
+	}
+	return Friend_ctrl_space_taken() ? "U" : "Ctrl+Space";
+}
+
+static const char* Friend_more_key() {
+	return Controller_last_input_is_pad() ? "Ctrl+Space" : Friend_third_key();
 }
 
 // What Space, Shift+Space and Alt+Space do to the pick (2026-11-14).
@@ -6215,8 +6264,9 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 	case Friend_lock::pick:
 		return Qotc_msg(qm::locked) + std::string("  ") + two(Qotc_msg(qm::pick_lock), "", pick_up);
 	case Friend_lock::locked:
+		parts = {"", "", pick_up};    // Only the third key's.
 		return pick_up.empty() ? std::string(Qotc_msg(qm::locked))
-							   : Qotc_msg(qm::locked) + std::string("  ") + Friend_with_key(pick_up, "Alt+Space");
+							   : Qotc_msg(qm::locked) + std::string("  ") + Friend_with_key(pick_up, Friend_third_key());
 	case Friend_lock::none:
 		break;
 	}
@@ -6266,14 +6316,14 @@ static std::string Friend_space_hint() {
 	if (thing && !friend_drop_cursor) {
 		const std::vector<Friend_menu_choice> acts = Friend_inventory_actions(gwin->get_controlled_actor(), thing);
 		if (!acts.empty()) {
-			static const char* const keys[] = {"Space", "Shift+Space", "Alt+Space"};
+			const char* const        keys[] = {"Space", "Shift+Space", Friend_third_key()};
 			const std::size_t        shown  = acts.size() <= 3 ? acts.size() : 2;
 			std::string              text;
 			for (std::size_t i = 0; i < shown; ++i) {
 				text += (i ? "  " : "") + Friend_with_key(acts[i].label, keys[i]);
 			}
 			if (shown < acts.size()) {
-				text += "  " + Friend_with_key(Qotc_msg(qm::more), "Ctrl+Space");
+				text += "  " + Friend_with_key(Qotc_msg(qm::more), Friend_more_key());
 			}
 			return text;
 		}
@@ -6291,9 +6341,44 @@ static std::string Friend_space_hint() {
 		}
 	}
 	if (more) {
-		return line + "  " + Friend_with_key(Qotc_msg(qm::more), "Ctrl+Space");
+		return line + "  " + Friend_with_key(Qotc_msg(qm::more), Friend_more_key());
 	}
-	return parts.alt.empty() ? line : line + "  " + Friend_with_key(parts.alt, "Alt+Space");
+	return parts.alt.empty() ? line : line + "  " + Friend_with_key(parts.alt, Friend_third_key());
+}
+
+// What the hint's third key does now: its third action (true), or the
+// item menu (More, or no third action).  As Friend_space_hint decides.
+static bool Friend_third_is_action() {
+	const Game_object_shared thing = friend_object_target.lock();
+	if (thing) {
+		const std::vector<Friend_menu_choice> acts = Friend_inventory_actions(gwin->get_controlled_actor(), thing);
+		if (!acts.empty()) {
+			return acts.size() == 3;
+		}
+	}
+	Friend_hint_parts parts;
+	if (Friend_space_hint_line(parts).empty() || parts.alt.empty()) {
+		return false;
+	}
+	if (thing) {
+		for (const std::string& label : Friend_item_menu_labels()) {
+			if (label != parts.space && label != parts.shift && label != parts.alt) {
+				return false;    // More.
+			}
+		}
+	}
+	return true;
+}
+
+// Ctrl+Space (or U): the third action, or the item menu.
+static void Friend_mode_item_menu();
+
+static void Friend_mode_third_key() {
+	if (!friend_drop_cursor && Friend_third_is_action()) {
+		Friend_mode_space(false, true);
+	} else {
+		Friend_mode_item_menu();
+	}
 }
 
 // The newest open container window (the list runs oldest to newest), or
@@ -13038,11 +13123,6 @@ void Friend_mode_keys_page() {
 	auto m = [](unsigned id) {
 		return std::string(Qotc_msg(id));
 	};
-#ifdef __APPLE__
-	const std::string alt_space = m(qm::key_option_space);    // A Mac's keyboard says Option.
-#else
-	const std::string alt_space = m(qm::key_alt_space);
-#endif
 	std::vector<Rows> pages;
 	pages.push_back({
 			{m(qm::keys_targeting), ""},
@@ -13050,8 +13130,9 @@ void Friend_mode_keys_page() {
 			{m(qm::keys_e), m(qm::keys_e_does)},
 			{m(qm::key_space), m(qm::keys_space_does)},
 			{m(qm::key_shift_space), m(qm::keys_shift_space_does)},
-			{alt_space, m(qm::keys_alt_space_does)},
-			{m(qm::key_ctrl_space), m(qm::keys_ctrl_space_does)},
+			{m(qm::key_ctrl_space), m(qm::keys_alt_space_does)},
+			{"", m(qm::keys_ctrl_space_does)},
+			{"U", m(qm::keys_u_does)},
 			{m(qm::keys_escape), m(qm::keys_escape_does)},
 			{"C", m(qm::keys_c_does)},
 			{m(qm::keys_ctrl_c), m(qm::keys_ctrl_c_does)},
@@ -15669,12 +15750,49 @@ static bool Friend_mode_chat_event(SDL_Event& event) {
 	return false;
 }
 
+// Ctrl pressed and let go with nothing between, while there is a pick:
+// the Space of a Ctrl+Space another app took (2026-12-07).  Twice within
+// four seconds, and U takes over in the hint (Friend_third_key).
+static void Friend_watch_lone_ctrl(const SDL_Event& event) {
+	static bool   alone     = false;
+	static uint32 first_tap = 0;
+	const bool    ctrl_key  = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+							&& (event.key.scancode == SDL_SCANCODE_LCTRL || event.key.scancode == SDL_SCANCODE_RCTRL);
+	if (event.type == SDL_EVENT_KEY_DOWN) {
+		if (!event.key.repeat) {
+			alone = ctrl_key;
+		}
+		return;
+	}
+	if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_WHEEL
+		|| event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+		alone = false;
+		return;
+	}
+	if (event.type != SDL_EVENT_KEY_UP || !ctrl_key || !std::exchange(alone, false)) {
+		return;
+	}
+	const bool pick = friend_object_target.lock() || gwin->get_action_target();
+	if (!Friend_keyboard_targeting || !pick || friend_chat_active || Notebook_gump::get_instance()
+		|| Friend_ctrl_space_taken()) {
+		return;
+	}
+	const uint32 now = SDL_GetTicks();
+	if (first_tap && now - first_tap <= 4000) {
+		first_tap = 0;
+		Friend_set_ctrl_space_taken(true);
+	} else {
+		first_tap = now;
+	}
+}
+
 /*
  *  Handle an event.  This should work for all platforms, and should only
  *  be called in 'normal' and 'gump' modes.
  */
 
 static void Handle_event(SDL_Event& event) {
+	Friend_watch_lone_ctrl(event);
 	if (Controller_event(event)) {
 		return;    // Controller support: a pad's button (Controller_run).
 	}
@@ -15728,7 +15846,14 @@ static void Handle_event(SDL_Event& event) {
 		&& !event.key.repeat && (event.key.mod & SDL_KMOD_CTRL)
 		&& !(event.key.mod & (SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI)) && !friend_chat_active
 		&& !Notebook_gump::get_instance()) {
-		Friend_mode_item_menu();    // Ctrl+Space: the item menu (Cross held on the pad).
+		Friend_set_ctrl_space_taken(false);    // It gets here after all.
+		Friend_mode_third_key();               // Ctrl+Space: the third action, or the item menu.
+		return;
+	}
+	if (Friend_keyboard_targeting && event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_U && !event.key.repeat
+		&& !(event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI | SDL_KMOD_SHIFT)) && !friend_chat_active
+		&& !Notebook_gump::get_instance()) {
+		Friend_mode_third_key();    // U: as Ctrl+Space, for when another app takes that.
 		return;
 	}
 	if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_C && !event.key.repeat
