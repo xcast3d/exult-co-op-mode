@@ -48,6 +48,8 @@ both in `--version` and the version files saved with each game.
 - A ship steered north and then northwest flipped back and forth between
   facing north and west, and could leave a companion seated beside it. On
   a diagonal course it now keeps the way it faces.
+- A barrel's Sort and Take all buttons were cut off below it; they sit
+  beside its checkmark now.
 
 ## 0.9.1, 2026-12-07 (build 360)
 

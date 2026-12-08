@@ -919,12 +919,23 @@ void Container_gump::initialize(int shnum) {
 				const int    left  = elem->get_x() - (check ? check->get_xleft() : 0);
 				const int    below = elem->get_y() + (check ? check->get_ybelow() : 8);
 				int          x     = left - 4;
+				int          y     = below + 7;
+				// The window is drawn only within its picture: where the
+				// buttons would hang below it (the barrel, 2026-12-07: cut
+				// to a sliver), they go beside the checkmark instead.
+				Shape_frame* own = get_shape();
+				if (own && y + icon_button_size > own->get_ybelow()) {
+					const int top    = elem->get_y() - (check ? check->get_yabove() : 8);
+					const int height = check ? check->get_height() : 16;
+					x                = elem->get_x() + (check ? check->get_xright() : 8) + 6;
+					y                = top + (height - icon_button_size) / 2;
+				}
 				if (sorts) {
-					add_elem(new Sort_button(this, x, below + 7));
+					add_elem(new Sort_button(this, x, y));
 					x += icon_button_size + 2;
 				}
 				if (takes) {
-					add_elem(new Take_all_button(this, x, below + 7));
+					add_elem(new Take_all_button(this, x, y));
 				}
 				break;
 			}
