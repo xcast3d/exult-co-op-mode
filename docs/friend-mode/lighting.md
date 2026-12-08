@@ -57,7 +57,9 @@ Exult hides the roof when you go indoors. The lighting keeps using it:
   or open shutter in it, or floor leading out to open sky. Walls and
   furniture go with the nearest room. Floor is judged under a person by
   what was drawn behind them (`walkable`), so people in doorways don't cut
-  a room off.
+  a room off. Rooms are followed over the whole buffer, the screen and its
+  128 px margin (2026-12-08): over the screen alone, a hallway whose
+  doorway was just off screen was shut until a step brought it into view.
 - **Eaves:** the roof reaches past the walls, so floor under it within
   10 px of open floor counts as outdoors (`uncover_eaves`) and takes the
   roof's shadow, not a room's light.

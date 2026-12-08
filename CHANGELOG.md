@@ -57,6 +57,8 @@ both in `--version` and the version files saved with each game.
   shadow outside; the ground under the eaves is outdoors now.
 - Lighting indoors: halls flickered between daylight and dim as people
   walked through doorways (busiest in Lord British's castle).
+- Lighting indoors: a dim hallway lit up when one step brought its
+  doorway into view; a way out just off screen counts now.
 - A barrel's Sort and Take all buttons were cut off below it; they sit
   beside its checkmark now.
 

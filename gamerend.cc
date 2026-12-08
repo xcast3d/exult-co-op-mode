@@ -1357,7 +1357,7 @@ namespace Relight {
 	 *  edge (an open door).  Walls and furniture under the roof go with the
 	 *  nearest room.  'open' gets 1 for each pixel of an open room.
 	 */
-	void open_rooms(int x, int y, int w, int h, std::vector<unsigned char>& open) {
+	void open_rooms_in(int x, int y, int w, int h, std::vector<unsigned char>& open) {
 		open.assign(size_t(w) * h, 0);
 		auto floor_ok = [&](int px, int py) {
 			return walkable(x + px, y + py, roof_floor);
@@ -1452,6 +1452,32 @@ namespace Relight {
 		}
 		for (int i = 0; i < w * h; i++) {
 			open[i] = room[i] >= 0 && room_open[room[i]];
+		}
+	}
+
+	/*
+	 *  The rooms are worked out over the whole buffer, the screen and the
+	 *  margin round it, and the screen's part is kept: worked out over the
+	 *  screen alone, a hallway whose way out was just off screen was shut,
+	 *  and one step that brought the doorway into view lit the hallway up
+	 *  (2026-12-08).  Now a way out up to the margin away counts.
+	 */
+	void open_rooms(int x, int y, int w, int h, std::vector<unsigned char>& open) {
+		static std::vector<unsigned char> all;
+		open_rooms_in(hmin_x, hmin_y, hmax_x - hmin_x, hmax_y - hmin_y, all);
+		open.assign(size_t(w) * h, 0);
+		const int bw = hmax_x - hmin_x;
+		for (int py = 0; py < h; py++) {
+			const int by = y + py - hmin_y;
+			if (by < 0 || by >= hmax_y - hmin_y) {
+				continue;
+			}
+			for (int px = 0; px < w; px++) {
+				const int bx = x + px - hmin_x;
+				if (bx >= 0 && bx < bw) {
+					open[size_t(py) * w + px] = all[size_t(by) * bw + bx];
+				}
+			}
 		}
 	}
 
