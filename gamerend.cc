@@ -34,6 +34,7 @@
 #include "effects.h"
 #include "font.h"
 #include "gameclk.h"
+#include "game.h"
 #include "gamemap.h"
 #include "gamewin.h"
 #include "ignore_unused_variable_warning.h"
@@ -91,13 +92,19 @@ namespace Relight {
 		// shadows right from their feet (see sweep_shadows).
 		std::vector<unsigned char> figures;
 		bool                       stamping_figure = false;
+		bool                       stamping_sail   = false;    // A ship's sail: flat, at its top.
 		// Indoors, the roof Exult hides: its heights still cast shadows
 		// (casters = heights + roofs), and the floor under it is covered.
 		std::vector<unsigned char> casters, covered;
+		std::vector<unsigned char> room_lit;    // Open rooms (open_rooms), by view pixel.
 		unsigned char*             hbase = nullptr;    // At game (0, 0).
 		unsigned char*             fbase = nullptr;
 		unsigned char*             bbase = nullptr;
 		unsigned char*             abase = nullptr;
+		// Under a figure: the height drawn there before it (the floor, or a
+		// wall behind it), for telling floor from wall (walkable).
+		std::vector<unsigned char> behind;
+		unsigned char*             wbase = nullptr;
 		int                        hline = 0;
 		int                        hmin_x = 0, hmin_y = 0, hmax_x = 0, hmax_y = 0;
 
@@ -153,6 +160,7 @@ namespace Relight {
 				faces.assign(size_t(line) * rows, face_top);
 				bases.assign(size_t(line) * rows, 0);
 				figures.assign(size_t(line) * rows, 0);
+				behind.assign(size_t(line) * rows, 0);
 				casters.assign(size_t(line) * rows, 0);
 				covered.assign(size_t(line) * rows, 0);
 				hline  = line;
@@ -162,6 +170,7 @@ namespace Relight {
 				fbase  = faces.data() - sy * line - sx;
 				bbase  = bases.data() - sy * line - sx;
 				abase  = figures.data() - sy * line - sx;
+				wbase  = behind.data() - sy * line - sx;
 				hmax_x = sx + line;
 				hmax_y = sy + rows;
 			}
@@ -181,6 +190,16 @@ namespace Relight {
 
 		inline int base_at(int x, int y) {
 			return in_buffer(x, y) ? bbase[y * hline + x] : 0;
+		}
+
+		// Floor of the storey at 'floor' one could walk over: low enough,
+		// judged under a person or creature by what was drawn behind it.
+		// People aren't walls: one in a doorway cut a hall off from the open
+		// air and back as they walked, and the hall's light flickered
+		// (2026-12-07).
+		inline bool walkable(int x, int y, int floor) {
+			const int i = y * hline + x;
+			return (abase[i] ? wbase[i] : hbase[i]) <= floor + 8;
 		}
 
 		inline int caster_at(int x, int y) {
@@ -267,7 +286,7 @@ namespace Relight {
 
 
 		void stamp(Shape_frame* frame, int hotx, int hoty, int lift, int zt, int cx, int cy, int cw, int ch,
-				   Stamp_mode mode = stamp_paint, int floor = 0) {
+				   Stamp_mode mode = stamp_paint, int floor = 0, int frame_dx = 0, int frame_dy = 0) {
 			if (!frame || !frame->get_data()) {
 				return;
 			}
@@ -278,6 +297,14 @@ namespace Relight {
                 const int south = base + hoty - y;
                 int       h     = std::min({top, east, south});
                 Face      f     = h == top ? face_top : east <= south ? face_east : face_south;
+                if (stamping_sail) {
+                    // A sail is cloth hanging from the mast, drawn far past
+                    // its small box: by the box, its lower part lay lower
+                    // than the upper and sat in its hard shadow
+                    // (2026-12-07).  All of it hangs at the top.
+                    h = top;
+                    f = face_top;
+                }
                 if (h <= base) {
                     // Drawn beyond its box's south or east side: a part
                     // that overhangs it (a ship's sail).  Hanging at the
@@ -309,6 +336,9 @@ namespace Relight {
                         return;
                     }
                 }
+                if (stamping_figure && !abase[y * hline + x]) {
+                    wbase[y * hline + x] = hbase[y * hline + x];    // What it stands in front of.
+                }
                 hbase[y * hline + x] = hv;
                 fbase[y * hline + x] = f;
                 bbase[y * hline + x] = static_cast<unsigned char>(std::min(base, 255));
@@ -335,8 +365,8 @@ namespace Relight {
 			while ((scanlen = little_endian::Read2(in)) != 0) {
 				const int encoded = scanlen & 1;
 				scanlen >>= 1;
-				int       scanx = hotx + static_cast<sint16>(little_endian::Read2(in));
-				const int scany = hoty + static_cast<sint16>(little_endian::Read2(in));
+				int       scanx = hotx + frame_dx + static_cast<sint16>(little_endian::Read2(in));
+				const int scany = hoty + frame_dy + static_cast<sint16>(little_endian::Read2(in));
 				if (!encoded) {
 					run(scanx, scany, scanlen);
 					in += scanlen;
@@ -610,6 +640,7 @@ namespace Relight {
 			bool  indoor = false;    // Under a roof: lights the room evenly.
 			bool  spell  = false;    // The Light spell: pale and soft.
 			bool  window = false;    // Daylight through a window, indoors only.
+			int   fx = -1, fy = -1;  // Window: the floor it lights (buffer px).
 			bool  magic  = false;    // Moongates and magic things: a blue glow.
 			bool  worn   = false;    // Magic things the party wears.
 			bool  radial = false;    // A plain round glow on screen (x, y), no shadows.
@@ -618,9 +649,18 @@ namespace Relight {
 
 		std::vector<Lamp> lamps;
 
-		// Moongates are light, not solid: no shadow, no occlusion.
-		bool is_moongate(int shnum) {
-			static std::vector<signed char> known;
+		// Which shapes are moongates, magic or windows: fixed lists for Black
+		// Gate and Serpent Isle, worked out once from the English item names
+		// (2026-12-06), so a translated TEXT.FLX finds the same ones.  Other
+		// games (mods) still go by English name, the old way.
+		struct Shape_kind {
+			std::vector<int>         bg;
+			std::vector<int>         si;
+			std::vector<const char*> words;        // The fallback: any of these.
+			std::vector<const char*> not_words;    // ...and none of these.
+		};
+
+		static bool shape_is(const Shape_kind& kind, std::vector<signed char>& known, int shnum) {
 			if (shnum < 0) {
 				return false;
 			}
@@ -628,16 +668,38 @@ namespace Relight {
 				known.resize(shnum + 1, -1);
 			}
 			if (known[shnum] < 0) {
-				std::string name;
-				if (shnum < get_num_item_names() && get_item_name(shnum)) {
-					name = get_item_name(shnum);
+				if (GAME_BG || GAME_SI) {
+					const std::vector<int>& list = GAME_BG ? kind.bg : kind.si;
+					known[shnum] = std::binary_search(list.begin(), list.end(), shnum);
+				} else {
+					std::string name;
+					if (shnum < get_num_item_names() && get_item_name(shnum)) {
+						name = get_item_name(shnum);
+					}
+					for (auto& c : name) {
+						c = char(std::tolower(static_cast<unsigned char>(c)));
+					}
+					known[shnum] = 0;
+					for (const char* w : kind.words) {
+						if (name.find(w) != std::string::npos) {
+							known[shnum] = 1;
+						}
+					}
+					for (const char* w : kind.not_words) {
+						if (name.find(w) != std::string::npos) {
+							known[shnum] = 0;
+						}
+					}
 				}
-				for (auto& c : name) {
-					c = char(std::tolower(static_cast<unsigned char>(c)));
-				}
-				known[shnum] = name.find("moongate") != std::string::npos;
 			}
 			return known[shnum] > 0;
+		}
+
+		// Moongates are light, not solid: no shadow, no occlusion.
+		bool is_moongate(int shnum) {
+			static const Shape_kind kind{{157, 776, 777, 779}, {864}, {"moongate"}, {}};
+			static std::vector<signed char> known;
+			return shape_is(kind, known, shnum);
 		}
 
 		// A round glow centred on an object's picture, like a small torch.
@@ -655,62 +717,28 @@ namespace Relight {
 			l.radial = true;
 		}
 
-		// Moongates and magic things glow blue; found by name like windows.
+		// Moongates and magic things glow blue: the magic items, rings,
+		// wands, crystals, glimmer, energy fields, the firedoom staff and the
+		// swamp boots (the magic boots); not spells like "dispel magic".
 		bool is_magic(int shnum) {
+			static const Shape_kind kind{
+					{157, 296, 297, 298, 383, 417, 547, 550, 552, 553, 556, 566, 588, 606, 629, 630,
+					 663, 666, 686, 729, 746, 759, 768, 771, 776, 777, 779, 785, 792, 835, 843},
+					{363, 383, 417, 452, 467, 474, 476, 505, 506, 547, 552, 553, 556, 566, 606, 614,
+					 629, 630, 663, 666, 686, 715, 727, 768, 771, 779, 792, 835, 864, 934, 968, 988},
+					{"magic", "moongate", "orb of the moons", "crystal", "energy field", "wand", "glimmer",
+					 "swamp boots", "ring of ", "ethereal ring", "firedoom"},
+					{"dispel", "unlock"}};
 			static std::vector<signed char> known;
-			if (shnum < 0) {
-				return false;
-			}
-			if (size_t(shnum) >= known.size()) {
-				known.resize(shnum + 1, -1);
-			}
-			if (known[shnum] < 0) {
-				std::string name;
-				if (shnum < get_num_item_names() && get_item_name(shnum)) {
-					name = get_item_name(shnum);
-				}
-				for (auto& c : name) {
-					c = char(std::tolower(static_cast<unsigned char>(c)));
-				}
-				static const char* const words[]
-						= {"magic", "moongate", "orb of the moons", "crystal", "energy field", "wand", "glimmer",
-						   // 2026-11-29: magic without the word (the swamp boots
-						   // are the magic boots; the rings; the firedoom staff).
-						   "swamp boots", "ring of ", "ethereal ring", "firedoom"};
-				known[shnum] = 0;
-				for (const char* w : words) {
-					// Not spell names like "dispel magic" or "unlock magic".
-					if (name.find(w) != std::string::npos && name.find("dispel") == std::string::npos
-						&& name.find("unlock") == std::string::npos) {
-						known[shnum] = 1;
-					}
-				}
-			}
-			return known[shnum] > 0;
+			return shape_is(kind, known, shnum);
 		}
 
-		// Windows and open shutters let daylight in; found by name so it
-		// works for either game.
+		// Windows and open shutters let daylight in.
 		bool is_window(int shnum) {
+			static const Shape_kind kind{
+					{322, 372, 438, 508, 512, 732}, {290, 291, 438, 732}, {"window", "shutters"}, {"closed"}};
 			static std::vector<signed char> known;
-			if (shnum < 0) {
-				return false;
-			}
-			if (size_t(shnum) >= known.size()) {
-				known.resize(shnum + 1, -1);
-			}
-			if (known[shnum] < 0) {
-				std::string name;
-				if (shnum < get_num_item_names() && get_item_name(shnum)) {
-					name = get_item_name(shnum);
-				}
-				for (auto& c : name) {
-					c = char(std::tolower(static_cast<unsigned char>(c)));
-				}
-				known[shnum] = name.find("closed") == std::string::npos
-							   && (name.find("window") != std::string::npos || name.find("shutters") != std::string::npos);
-			}
-			return known[shnum] > 0;
+			return shape_is(kind, known, shnum);
 		}
 		std::vector<float>    glow;       // Lamp light to add on top (full colour).
 		std::vector<uint32>   glow_px;    // The same, coloured, for the window.
@@ -740,6 +768,73 @@ namespace Relight {
 		}
 	}    // namespace
 
+	// A magic glow under a roof that is drawn (the viewer outside) stays
+	// inside: its blue light skips the cover test other lights have, and
+	// showed on the roof (2026-12-01, 2026-12-02).
+	bool under_drawn_roof(Game_window* gwin, const Game_object* obj, int skip) {
+		const Tile_coord t     = obj->get_tile();
+		Map_chunk*       chunk = gwin->get_map()->get_chunk_safely(t.tx / c_tiles_per_chunk, t.ty / c_tiles_per_chunk);
+		if (!chunk) {
+			return false;
+		}
+		const int roof = chunk->is_roof(t.tx % c_tiles_per_chunk, t.ty % c_tiles_per_chunk, t.tz);
+		return roof != 255 && roof < skip;
+	}
+
+	/*
+	 *  The roof reaches past the walls: the ground under its eaves, outside,
+	 *  was marked covered, so it took a room's light (an open room's, almost
+	 *  full day, and the doorway light) instead of the roof's shadow, and a
+	 *  bright strip lay between the wall and its shadow (2026-12-07).  Floor
+	 *  under the roof within a few pixels of open floor is outdoors again:
+	 *  the sun's sweep shades it from the roof above.  (Just inside a door,
+	 *  the same few pixels go too: the doorway light starts from there.)
+	 */
+	void uncover_eaves(int floor) {
+		constexpr int    eaves = 10;    // Pixels.
+		const int        bw = hmax_x - hmin_x, bh = hmax_y - hmin_y;
+		std::vector<int> dist(size_t(bw) * bh, -1);
+		std::vector<int> queue;
+		auto floor_ok = [&](int bx, int by) {
+			return walkable(bx + hmin_x, by + hmin_y, floor);
+		};
+		for (int by = 0; by < bh; by++) {
+			for (int bx = 0; bx < bw; bx++) {
+				if (!covered[size_t(by) * hline + bx] && floor_ok(bx, by)) {
+					dist[size_t(by) * bw + bx] = 0;
+					queue.push_back(by * bw + bx);
+				}
+			}
+		}
+		static const int steps[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+		for (size_t n = 0; n < queue.size(); n++) {
+			const int i = queue[n];
+			const int bx = i % bw, by = i / bw;
+			if (dist[i] >= eaves) {
+				continue;
+			}
+			for (const auto& st : steps) {
+				const int qx = bx + st[0], qy = by + st[1];
+				if (qx < 0 || qy < 0 || qx >= bw || qy >= bh) {
+					continue;
+				}
+				const int q = qy * bw + qx;
+				if (dist[q] >= 0 || !covered[size_t(qy) * hline + qx] || !floor_ok(qx, qy)) {
+					continue;
+				}
+				dist[q] = dist[i] + 1;
+				queue.push_back(q);
+			}
+		}
+		for (int by = 0; by < bh; by++) {
+			for (int bx = 0; bx < bw; bx++) {
+				if (dist[size_t(by) * bw + bx] > 0) {
+					covered[size_t(by) * hline + bx] = 0;
+				}
+			}
+		}
+	}
+
 	/*
 	 *  Record heights for what stands just out of view (not painted), so
 	 *  its shadows reach onto the screen; indoors, the hidden roof; and
@@ -757,9 +852,11 @@ namespace Relight {
 				int hx, hy;
 				gwin->get_shape_location(obj, hx, hy);
 				stamping_figure = obj->as_actor() != nullptr;
+				stamping_sail   = obj->get_info().get_barge_type() == Shape_info::barge_sails;
 				stamp(obj->get_shape(), hx, hy, obj->get_lift(), obj->get_info().get_3d_height(), hmin_x, hmin_y,
 					  hmax_x - hmin_x, hmax_y - hmin_y, stamp_outside);
 				stamping_figure = false;
+				stamping_sail   = false;
 			}
 		});
 		casters = heights;
@@ -794,6 +891,7 @@ namespace Relight {
 						  hmax_x - hmin_x, hmax_y - hmin_y, stamp_roof, floor);
 				}
 			});
+			uncover_eaves(floor);
 		}
 		lamps.clear();
 		const bool dungeon = gwin->is_in_dungeon();
@@ -823,6 +921,9 @@ namespace Relight {
 					l.indoor = true;
 				}
 				l.magic = is_magic(obj->get_shapenum());
+				if (l.magic && under_drawn_roof(gwin, obj, skip)) {
+					continue;
+				}
 				if (l.magic) {
 					// A round blue glow on the picture, like magic items,
 					// bigger and brighter for a moongate.
@@ -849,6 +950,9 @@ namespace Relight {
 				if (info.get_object_light(fr) > 0) {
 					continue;    // Already in the list above.
 				}
+				if (under_drawn_roof(gwin, obj, skip)) {
+					continue;
+				}
 				int hx, hy;
 				gwin->get_shape_location(obj, hx, hy);
 				const int lift = obj->get_lift();
@@ -862,7 +966,7 @@ namespace Relight {
 				l.magic  = true;
 				const bool gate = is_moongate(obj->get_shapenum());
 				l.radius = gate ? 72.0f : 36.0f;
-				l.power  = gate ? 2.2f : 2.4f;    // Small but bright.
+				l.power  = gate ? 2.2f : 1.5f;    // Small (2.4 was too hot with several together, 2026-12-02).
 				// A plain round glow around the middle of the picture, like
 				// a little blue torch.
 				centre_on_picture(l, obj, hx, hy);
@@ -928,6 +1032,8 @@ namespace Relight {
 						l.power  = 0.8f;
 						l.indoor = true;
 						l.window = true;
+						l.fx     = fx;
+						l.fy     = fy;
 						lamps.push_back(l);
 						break;
 					}
@@ -952,6 +1058,9 @@ namespace Relight {
 			if (!worn) {
 				continue;
 			}
+			if (under_drawn_roof(gwin, act, skip)) {
+				continue;
+			}
 			int hx, hy;
 			gwin->get_shape_location(act, hx, hy);
 			const int lift = act->get_lift();
@@ -969,7 +1078,7 @@ namespace Relight {
 			l.z      = 0;
 			l.radial = true;
 			l.radius = 64.0f + 8.0f * std::min(worn, 4);
-			l.power  = std::min(1.3f, 0.35f + 0.25f * worn);
+			l.power  = std::min(1.0f, 0.35f + 0.25f * worn);    // 1.3 was too hot (2026-12-02).
 			l.magic  = true;
 			l.worn   = true;
 			if (gwin->is_in_dungeon() || (in_buffer(hx, hy) && covered[idx(hx, hy)])) {
@@ -1009,8 +1118,10 @@ namespace Relight {
 		int               cx, cy, cw, ch;
 		gwin->get_win()->get_ib8()->get_clip(cx, cy, cw, ch);
 		stamping_figure = obj->as_actor() != nullptr;
+		stamping_sail   = info.get_barge_type() == Shape_info::barge_sails;
 		stamp(obj->get_shape(), hx, hy, obj->get_lift(), info.get_3d_height(), cx, cy, cw, ch);
 		stamping_figure = false;
+		stamping_sail   = false;
 	}
 
 	/*
@@ -1225,68 +1336,136 @@ namespace Relight {
 	}
 
 	/*
-	 *  Is the room the viewer stands in open to the outside: a window or
-	 *  open shutter in this building, or floor leading from the viewer out
-	 *  past the roof's edge (an open door)?
+	 *  Which rooms are open to the outside, room by room (2026-12-07: one
+	 *  answer for the whole view lit a shut room beside an open hall, until
+	 *  the hall's windows went out of view).  A room is the floor under the
+	 *  hidden roof that joins up, at the viewer's storey; it is open with a
+	 *  window or open shutter in it, or floor leading out past the roof's
+	 *  edge (an open door).  Walls and furniture under the roof go with the
+	 *  nearest room.  'open' gets 1 for each pixel of an open room.
 	 */
-	bool room_is_open(Game_window* gwin, int x, int y, int w, int h) {
-		for (const Lamp& l : lamps) {
-			if (l.window) {
-				return true;
-			}
-		}
-		const Actor* viewer = gwin->get_camera_actor() ? gwin->get_camera_actor() : gwin->get_main_actor();
-		if (!viewer) {
-			return false;
-		}
-		int hx, hy;
-		gwin->get_shape_location(viewer, hx, hy);
-		auto floor_ok = [&](int gx, int gy) {
-			return gx >= x && gy >= y && gx < x + w && gy < y + h && hbase[gy * hline + gx] <= roof_floor + 8;
+	void open_rooms_in(int x, int y, int w, int h, std::vector<unsigned char>& open) {
+		open.assign(size_t(w) * h, 0);
+		auto floor_ok = [&](int px, int py) {
+			return walkable(x + px, y + py, roof_floor);
 		};
-		// Start on the floor at the viewer's feet (the figure itself is tall).
-		int sx = -1, sy = -1;
-		for (int r = 0; r <= 12 && sx < 0; r++) {
-			for (int dy = -r; dy <= r && sx < 0; dy++) {
-				for (int dx = -r; dx <= r; dx++) {
-					const int gx = hx - 4 + dx, gy = hy - 4 + dy;
-					if (floor_ok(gx, gy) && covered[idx(gx, gy)]) {
-						sx = gx;
-						sy = gy;
-						break;
+		auto under = [&](int px, int py) {
+			return covered[idx(x + px, y + py)] != 0;
+		};
+		// Rooms: each floor pixel under the roof gets its room's number.
+		std::vector<int>  room(size_t(w) * h, -1);
+		std::vector<char> room_open;
+		std::vector<int>  todo;
+		static const int  steps[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+		for (int sy = 0; sy < h; sy++) {
+			for (int sx = 0; sx < w; sx++) {
+				const int s = sy * w + sx;
+				if (room[s] >= 0 || !under(sx, sy) || !floor_ok(sx, sy)) {
+					continue;
+				}
+				const int id     = int(room_open.size());
+				bool      opened = false;
+				room[s]          = id;
+				todo.push_back(s);
+				while (!todo.empty()) {
+					const int i = todo.back();
+					todo.pop_back();
+					const int px = i % w, py = i / w;
+					for (const auto& st : steps) {
+						const int qx = px + st[0], qy = py + st[1];
+						if (qx < 0 || qy < 0 || qx >= w || qy >= h || !floor_ok(qx, qy)) {
+							continue;
+						}
+						const int q = qy * w + qx;
+						if (!under(qx, qy)) {
+							opened = true;    // Out under the open sky.
+						} else if (room[q] < 0) {
+							room[q] = id;
+							todo.push_back(q);
+						}
 					}
 				}
+				room_open.push_back(opened ? 1 : 0);
 			}
 		}
-		if (sx < 0) {
-			return false;
+		if (room_open.empty()) {
+			return;
 		}
-		std::vector<unsigned char> seen(size_t(w) * h, 0);
-		std::vector<int>           todo;
-		todo.push_back((sy - y) * w + (sx - x));
-		seen[todo.back()] = 1;
-		while (!todo.empty()) {
-			const int i = todo.back();
-			todo.pop_back();
+		// A window opens the room it lights.
+		for (const Lamp& l : lamps) {
+			if (!l.window) {
+				continue;
+			}
+			for (int r = 0; r <= 6; r++) {    // Its floor, or the nearest.
+				bool found = false;
+				for (int dy = -r; dy <= r && !found; dy++) {
+					for (int dx = -r; dx <= r; dx++) {
+						const int px = l.fx - x + dx, py = l.fy - y + dy;
+						if (px >= 0 && py >= 0 && px < w && py < h && room[py * w + px] >= 0) {
+							room_open[room[py * w + px]] = 1;
+							found                        = true;
+							break;
+						}
+					}
+				}
+				if (found) {
+					break;
+				}
+			}
+		}
+		// Everything else under the roof takes the nearest room's (a
+		// breadth-first spread from the floor).
+		std::vector<int> queue;
+		queue.reserve(size_t(w) * h / 4);
+		for (int i = 0; i < w * h; i++) {
+			if (room[i] >= 0) {
+				queue.push_back(i);
+			}
+		}
+		for (size_t n = 0; n < queue.size(); n++) {
+			const int i = queue[n];
 			const int px = i % w, py = i / w;
-			static const int steps[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 			for (const auto& st : steps) {
 				const int qx = px + st[0], qy = py + st[1];
-				if (qx < 0 || qy < 0 || qx >= w || qy >= h || seen[qy * w + qx]) {
+				if (qx < 0 || qy < 0 || qx >= w || qy >= h) {
 					continue;
 				}
-				const int gx = x + qx, gy = y + qy;
-				if (!floor_ok(gx, gy)) {
-					continue;
+				const int q = qy * w + qx;
+				if (room[q] < 0 && under(qx, qy)) {
+					room[q] = room[i];
+					queue.push_back(q);
 				}
-				if (!covered[idx(gx, gy)]) {
-					return true;    // Walked out under the open sky.
-				}
-				seen[qy * w + qx] = 1;
-				todo.push_back(qy * w + qx);
 			}
 		}
-		return false;
+		for (int i = 0; i < w * h; i++) {
+			open[i] = room[i] >= 0 && room_open[room[i]];
+		}
+	}
+
+	/*
+	 *  The rooms are worked out over the whole buffer, the screen and the
+	 *  margin round it, and the screen's part is kept: worked out over the
+	 *  screen alone, a hallway whose way out was just off screen was shut,
+	 *  and one step that brought the doorway into view lit the hallway up
+	 *  (2026-12-08).  Now a way out up to the margin away counts.
+	 */
+	void open_rooms(int x, int y, int w, int h, std::vector<unsigned char>& open) {
+		static std::vector<unsigned char> all;
+		open_rooms_in(hmin_x, hmin_y, hmax_x - hmin_x, hmax_y - hmin_y, all);
+		open.assign(size_t(w) * h, 0);
+		const int bw = hmax_x - hmin_x;
+		for (int py = 0; py < h; py++) {
+			const int by = y + py - hmin_y;
+			if (by < 0 || by >= hmax_y - hmin_y) {
+				continue;
+			}
+			for (int px = 0; px < w; px++) {
+				const int bx = x + px - hmin_x;
+				if (bx >= 0 && bx < bw) {
+					open[size_t(py) * w + px] = all[size_t(by) * bw + bx];
+				}
+			}
+		}
 	}
 
 	namespace {
@@ -1535,8 +1714,11 @@ namespace Relight {
 		// an open doorway you can walk out of from where you stand) is lit
 		// almost to full brightness, however big it is; only a shut room
 		// stays dim.  The sunbeams and doorway light still show on top.
-		if (indoor_dim > 0 && room_is_open(gwin, x, y, w, h)) {
-			indoor_dim = 0.06f * std::min(1.0f, sun_up * 4.0f);
+		const float open_dim = 0.06f * std::min(1.0f, sun_up * 4.0f);
+		if (indoor_dim > 0) {
+			open_rooms(x, y, w, h, room_lit);
+		} else {
+			room_lit.clear();
 		}
 		// Ambient occlusion: how much higher the surroundings are.
 		static const int dirs[8][2] = {
@@ -1580,7 +1762,8 @@ namespace Relight {
 						const float lit  = (1.0f - sh) * facing(fbase[gy * hline + gx]) * sun_boost;
 						// Under a roof the shade is gentler than a shadow outside.
 						const bool  inside = covered[idx(gx, gy)] != 0;
-						const float dark   = sh * (1.0f - (inside ? indoor_dim : shadow_amt));
+						const bool  open   = inside && !room_lit.empty() && room_lit[size_t(py) * w + px];
+						const float dark   = sh * (1.0f - (inside ? (open ? open_dim : indoor_dim) : shadow_amt));
 						if (tint) {
 							lr *= lit * sun_r + dark * sky_r;
 							lg *= lit * sun_g + dark * sky_g;
@@ -1607,7 +1790,7 @@ namespace Relight {
 			spill.assign(size_t(w) * h, far);
 			spill_v.assign(size_t(w) * h, 0);
 			auto passable = [&](int px, int py) {
-				return hbase[(y + py) * hline + x + px] <= roof_floor + 8;
+				return walkable(x + px, y + py, roof_floor);
 			};
 			for (int py = 0; py < h; py++) {
 				for (int px = 0; px < w; px++) {

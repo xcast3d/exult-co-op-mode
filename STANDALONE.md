@@ -6,8 +6,8 @@ experimental lighting layer, and a soft fade between the night palettes.
 Nothing else from QotC is in it.
 
 - **Exult base:** `58f31e831` (exult/exult `master`, 2026-10-11)
-- **QotC source:** `42316488e` on `feature/friend-mode` (after release
-  `qotc-v0.8.12`; lighting last changed in `48c468f33`)
+- **QotC source:** `461c41d9f` on `feature/friend-mode` (2026-12-08, after
+  release `qotc-v0.9.1`); first made from `42316488e`
 
 How it works, why, and what it costs: `docs/friend-mode/lighting.md` on
 the QotC branch.
@@ -24,6 +24,12 @@ While the map paints, every pixel gets a height and facing from its shape's
   boost;
 - rooms: the hidden roof still shades the floor and casts the building's
   shadow; daylight through doorways, windows and open shutters; sunbeams;
+  each room is open or shut by itself (a window, an open shutter, or floor
+  leading out under open sky), worked out a little past the screen's edge
+  so a hallway doesn't change as you scroll; people in doorways don't shut
+  a room off, and the ground under the eaves counts as outdoors;
+- a ship's sail hangs flat at its top, so it isn't striped by its own
+  shadow;
 - pools of light from lamps, fires, carried torches and the Light spell,
   blocked by walls, with soft shadows; blue glows on moongates and magic
   items, and around party members wearing or holding magic (swamp boots,
@@ -68,7 +74,9 @@ Settings are saved under `config/video/lighting/` (`enabled`, `shadows`,
 
 - The Lighting page's labels are plain English, not in `exultmsg.txt`.
 - The bench variable keeps its `QOTC_` name.
-- Windows, shutters and magic items are found by item name (English).
+- Windows, shutters, moongates and magic items come from fixed shape
+  lists in Black Gate and Serpent Isle; other games (mods) still go by
+  English item name.
 - Tested in Black Gate only.
 
 ## Keeping in step with QotC
@@ -76,7 +84,7 @@ Settings are saved under `config/video/lighting/` (`enabled`, `shadows`,
 When QotC changes the lighting or the fade, list what this branch lacks:
 
 ```bash
-git log --oneline 42316488e..feature/friend-mode -- gamerend.cc gamerend.h imagewin/imagewin.cc imagewin/imagewin.h gameclk.cc gameclk.h palette.cc palette.h
+git log --oneline 461c41d9f..feature/friend-mode -- gamerend.cc gamerend.h imagewin/imagewin.cc imagewin/imagewin.h gameclk.cc gameclk.h palette.cc palette.h
 ```
 
 Bring over what applies, then update **QotC source** above and the table in
