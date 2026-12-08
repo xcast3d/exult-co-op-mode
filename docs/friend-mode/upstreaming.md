@@ -114,7 +114,7 @@ and then.
 
 | Branch | Exult base | QotC source | Made |
 | --- | --- | --- | --- |
-| `standalone/lighting` | `58f31e831` | `461c41d9f` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`); updated 2026-12-01 (`baed5d03c`) and 2026-12-08 (`8eb506696`: rooms one by one, eaves, sails, glows, shape lists) |
+| `standalone/lighting` | `58f31e831` | `66bbc4b4f` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`); updated 2026-12-01 (`baed5d03c`) and 2026-12-08 (`8eb506696`: rooms one by one, eaves, sails, glows, shape lists; `a7a593b1b`: mountain shadows) |
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
 | `standalone/formation` | `a0eb6f218` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`); rebased onto Exult `master` 2026-12-08 (CI guard `8aac36fed`, feature `552e30f98`; hints moved to the top) |

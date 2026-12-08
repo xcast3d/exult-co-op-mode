@@ -24,7 +24,10 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
-## Unreleased (0.9.2)
+## 0.9.2, 2026-12-08 (build 372)
+
+Plays with 0.9.1: a 0.9.1 player can still join a 0.9.2 game, and the
+other way round.
 
 ### Changed
 
@@ -61,6 +64,8 @@ both in `--version` and the version files saved with each game.
   doorway into view; a way out just off screen counts now.
 - Lighting: a strip of sunlit grass lay between a mountain and its
   shadow; the shadow starts at the rock now.
+- Lighting: a ship's sail had a hard grey band across it, its upper part
+  shading the lower; it hangs flat now and still shades the deck.
 - A barrel's Sort and Take all buttons were cut off below it; they sit
   beside its checkmark now.
 
