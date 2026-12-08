@@ -84,6 +84,6 @@ void Fonts_vga_file::init(
 		fonts[i] = std::make_shared<Font>(font_source, font_patch, i, i < hlead.size() ? hlead[i] : 0, vl);
 	}
 	if (!fonts.empty() && fonts[0]) {
-		fonts[0]->add_missing_asterisk();    // For emotes over actors.
+		fonts[0]->add_missing_marks();    // '*' for emotes, '+' for keys.
 	}
 }

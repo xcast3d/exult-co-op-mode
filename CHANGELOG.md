@@ -45,6 +45,9 @@ both in `--version` and the version files saved with each game.
   its own spot.
 - Food said Use in the hint and the item menu; it says Eat now, and drinks
   Drink.
+- A ship steered north and then northwest flipped back and forth between
+  facing north and west, and could leave a companion seated beside it. On
+  a diagonal course it now keeps the way it faces.
 
 ## 0.9.1, 2026-12-07 (build 360)
 

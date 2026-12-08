@@ -21,7 +21,7 @@ Nothing is split yet.
 | **Smooth walking** | Actors glide between tiles; diagonal steps take longer than straight ones | |
 | **Party formation and order** | The original game's formation for each party size; reordering without leaving and rejoining; doors held until the last member is through and single file near them; two columns in swamps and passages; walking into a closed door opens it, even from standing; "Hold here!" (Y) with a natural stop and idling, "Journey Onward!" to follow | Not stacked on smooth walking: QotC's glide touches (followers in step, the hold's walk-on) are left out |
 | **Lighting** | The experimental lighting ([lighting](lighting.md)), and the night palette fade (`gameclk.cc`) | Done apart from bug fixes. The fade works without the lighting too |
-| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding) | The branch's README must list the default keys it overrides. Walking into doors went to Party formation (it uses the party's door list), so WASD needs that branch's door code or none. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch |
+| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding) | The branch's README must list the default keys it overrides. Walking into doors went to Party formation (it uses the party's door list), so WASD needs that branch's door code or none. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch. Needs the ship fix (`Barge_object::travel_to_tile`, 2026-12-07): steering diagonally with keys made a ship flip between two directions each step |
 | **Smart placement and Sort** | Items go to the first free spot in a container window; Sort lays it out by kind | Made for the controller; on a branch, plain buttons. The kind list names Black Gate shapes |
 | **Enemy health bars** | Optional bars over hurt foes | |
 | **Corner minimap** | A small ground map with dots | Drop the co-op player dots |
@@ -149,7 +149,7 @@ loading; Serpent Isle cloaks shown as plain items after loading).
 | **Smart placement and sorting** | Items without a spot in a container window go to the first free place (not piled in the top left, as Exult's purchases are); `sort_objects` lays a window out by kind (Shift+C). | gumps/Gump.cc (`Gump::paint`, `Gump::smart_placement`, `Gump::sort_objects`) | None; the sort's kind list names Black Gate shapes. |
 | **Space closes signs and books** | Space as a click while a sign, plaque, scroll or book waits. | exult.cc, `Get_click` (`get_click_space_continues`) | None. |
 | **Enemy health bars** | Optional small bars over hurt foes (Game Engine option). | gamerend.cc (`paint_health_bars`), combat.cc (`Combat::health_bars`) | Guests get health from the host. |
-| **Font 0 asterisk** | Draws the '*' Black Gate's overhead font lacks. | shapes/font.cc (`Font::add_missing_asterisk`) | None. |
+| **Font 0 asterisk and plus** | Draws the '*' and '+' Black Gate's overhead font lacks. | shapes/font.cc (`Font::add_missing_marks`) | None. |
 | **Corner minimap** | A small ground map with dots, in a HUD-scaled layer. | friendmap.cc | Player dots come from the co-op player list. |
 | **Return to Main Menu** | Restarts Exult at the title menu from the game menu. | exult.cc (`Friend_mode_restart_at_menu`), gumps/Gamemenu_gump.* | Strips the co-op arguments. |
 

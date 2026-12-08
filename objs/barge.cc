@@ -415,7 +415,17 @@ void Barge_object::travel_to_tile(
 		const Tile_coord cur  = get_tile();
 		const int        dy   = Tile_coord::delta(cur.ty, dest.ty);
 		const int        dx   = Tile_coord::delta(cur.tx, dest.tx);
-		const int        ndir = Get_direction4(-dy, dx);
+		int              ndir = Get_direction4(-dy, dx);
+		// Quest of the Companions (2026-12-07): a diagonal keeps the way it
+		// faces while the course is mostly along it.  Turning moves the
+		// barge's centre (it isn't square), which tipped a diagonal course
+		// (north, then northwest) over to the other side and back on each
+		// step: the ship flipped, and its passengers with it.
+		const int along  = dir == 0 ? -dy : dir == 1 ? dx : dir == 2 ? dy : -dx;
+		const int across = dir % 2 == 0 ? std::abs(dx) : std::abs(dy);
+		if (along > 0 && 2 * along >= across) {
+			ndir = dir * 2;
+		}
 		if (!ice_raft) {    // Ice-raft doesn't rotate.
 			face_direction(ndir);
 		}

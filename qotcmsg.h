@@ -513,7 +513,7 @@ constexpr unsigned key_shift_space          = 0x1C61;    // Shift+Space
 constexpr unsigned key_alt_space            = 0x1C62;    // Alt+Space
 constexpr unsigned key_option_space         = 0x1C63;    // Option+Space
 constexpr unsigned key_ctrl_space           = 0x1C64;    // Ctrl+Space
-constexpr unsigned third_key_taken          = 0x1C70;    // Ctrl & Space used. Fallback is %s
+constexpr unsigned third_key_taken          = 0x1C70;    // Ctrl+Space used. Fallback is %s
 // The Keys page (Game menu, Input), 0x1C80-0x1CBF: the key, then what it does.
 constexpr unsigned keys_title               = 0x1C80;    // Keys
 constexpr unsigned keys_button              = 0x1C81;    // Keys...

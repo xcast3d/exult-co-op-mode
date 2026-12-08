@@ -507,7 +507,7 @@ companion; a co-op save loaded in single player. Found and changed:
   a companion that is asleep (`Friend_actor_is_eligible(..., keeping)`),
   and the guest takes it back asleep (`take_friend_mode_control`).
 - **Emote asterisks were invisible:** U7's font 0 (overhead text) has a
-  blank '*'. `Font::add_missing_asterisk()` draws one in the font's yellow
+  blank '*'. `Font::add_missing_marks()` draws one (and a '+', 2026-12-07) in the font's yellow
   and black outline when the fonts load.
 - **L** now says "Chat Log Disabled" / "Chat Log Enabled".
 - **The chat log showed at the top left, too big, and vanished when you

@@ -813,28 +813,29 @@ int Font::center_text(Image_buffer8* win, int x, int y, const char* s, unsigned 
 	return draw_text(win, x - get_text_width(s) / 2, y, s, trans);
 }
 
-void Font::add_missing_asterisk() {
-	if (!font_shapes || font_shapes->get_num_frames() <= '*') {
+// Draws 'pattern' (5x5, 'X' the letter's body) as character 'ch' in the
+// font's yellow inside its black outline, as high above the baseline as
+// 'x', 'margin' blank columns either side.  Only where the font has none.
+void Font::add_missing_mark(char ch, const char* const (&pattern)[5], int margin) {
+	if (!font_shapes || font_shapes->get_num_frames() <= static_cast<unsigned char>(ch)) {
 		return;
 	}
-	Shape_frame* blank = font_shapes->get_frame('*');
+	Shape_frame* blank = font_shapes->get_frame(static_cast<unsigned char>(ch));
 	Shape_frame* x     = font_shapes->get_frame('x');
 	if (!blank || !blank->is_rle() || blank->get_width() > 1 || !x || !x->is_rle()) {
 		return;    // It has one, or the font isn't like font 0.
 	}
-	// A 5x5 star in the font's yellow inside its black outline, as wide and
-	// as high above the baseline as 'x'.
 	constexpr unsigned char body    = 51;
 	constexpr unsigned char outline = 0;
-	constexpr const char*   star[5] = {"X.X.X", ".XXX.", "XXXXX", ".XXX.", "X.X.X"};
-	const int               w       = 9;
+	const int               left    = margin + 1;    // The outline's column first.
+	const int               w       = 5 + 2 * left;
 	const int               h       = x->get_height();
 	const int               yabove  = x->get_yabove();
 	std::vector<unsigned char> pixels(w * h, 255);    // Transparent.
 	auto                       is_body = [&](int px, int py) {
-		const int sx = px - 2;
+		const int sx = px - left;
 		const int sy = py - 3;
-		return sx >= 0 && sx < 5 && sy >= 0 && sy < 5 && star[sy][sx] == 'X';
+		return sx >= 0 && sx < 5 && sy >= 0 && sy < 5 && pattern[sy][sx] == 'X';
 	};
 	for (int py = 0; py < h; ++py) {
 		for (int px = 0; px < w; ++px) {
@@ -851,7 +852,16 @@ void Font::add_missing_asterisk() {
 			}
 		}
 	}
-	font_shapes->set_frame(std::make_unique<Shape_frame>(pixels.data(), w, h, 0, yabove, true), '*');
+	font_shapes->set_frame(std::make_unique<Shape_frame>(pixels.data(), w, h, 0, yabove, true), static_cast<unsigned char>(ch));
+}
+
+// Font 0 (the overhead and notice font) lacks '*' (emotes) and '+' (keys:
+// "Ctrl+Space", 2026-12-07).
+void Font::add_missing_marks() {
+	static const char* const star[5] = {"X.X.X", ".XXX.", "XXXXX", ".XXX.", "X.X.X"};
+	static const char* const plus[5] = {"..X..", "..X..", "XXXXX", "..X..", "..X.."};
+	add_missing_mark('*', star, 1);
+	add_missing_mark('+', plus, 0);
 }
 
 void Font::calc_highlow() {

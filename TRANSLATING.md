@@ -138,7 +138,7 @@ say more about each.
 | 0x1A00-0x1BFF | Co-op: menus, the Join and Host screens, the picker, the player list, what happens in the session | The title menu, the Game menu, notices |
 | 0x1C00-0x1C5F | Leading, holding, battle orders, party formation | Notices, the Hold button, the orders menu |
 | 0x1C60-0x1C6F | Key names in hints | The hint line |
-| 0x1C70-0x1C7F | When another app takes Ctrl+Space (its font has no "+") | A notice near the top |
+| 0x1C70-0x1C7F | When another app takes Ctrl+Space | A notice near the top |
 | 0x1C80-0x1CBF | The Keys page | Game menu → Input → Keys |
 | 0x1CC0-0x1CFF | The Controller page and options | Game menu → Controller |
 | 0x1D00-0x1D3F | Lighting, Input and Target System options | Game menu |

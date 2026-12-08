@@ -1955,9 +1955,9 @@
 0x1C63:Option+Space
 0x1C64:Ctrl+Space
 
-# When another app's shortcut takes Ctrl+Space, 0x1C70-0x1C7F: a notice, in
-# font 0, which has no "+" (so "&").  %s: the key used instead (U).
-0x1C70:Ctrl & Space used. Fallback is %s
+# When another app's shortcut takes Ctrl+Space, 0x1C70-0x1C7F: a notice.
+# %s: the key used instead (U).
+0x1C70:Ctrl+Space used. Fallback is %s
 
 # The Keys page (Game menu, Input), 0x1C80-0x1CBF: the key, then what it does.
 0x1C80:Keys
