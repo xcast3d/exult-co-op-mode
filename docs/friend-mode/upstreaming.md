@@ -20,7 +20,7 @@ clean branch for each feature that stands alone, pushed to our repo.
 | **Smooth walking** | Actors glide between tiles; diagonal steps take longer than straight ones | |
 | **Party formation and order** | The original game's formation for each party size; reordering without leaving and rejoining; doors held until the last member is through and single file near them; two columns in swamps and passages; walking into a closed door opens it, even from standing; "Hold here!" (Y) with a natural stop and idling, "Journey Onward!" to follow | Not stacked on smooth walking: QotC's glide touches (followers in step, the hold's walk-on) are left out |
 | **Lighting** | The experimental lighting ([lighting](lighting.md)), and the night palette fade (`gameclk.cc`) | Done apart from bug fixes. The fade works without the lighting too |
-| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding) | The branch's README must list the default keys it overrides. Walking into doors went to Party formation (it uses the party's door list), so WASD needs that branch's door code or none. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch. Needs the ship fixes: `Barge_object::travel_to_tile` (2026-12-07; steering diagonally with keys made a ship flip between two directions each step) and, 2026-12-08, `Game_window::start_actor` (a ship's aim laid off from its centre, not through the gliding camera) plus not stopping a ship when a WASD key is let go |
+| **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding) | The branch's README must list the default keys it overrides. Walking into doors went to Party formation (it uses the party's door list), so WASD needs that branch's door code or none. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch. Has the ship fixes since 2026-12-08 (`1fc30afd2`): diagonal facing (`Barge_object::travel_to_tile`), a ship's aim laid off from its centre (`Game_window::start_actor`), and a WASD key let go doesn't stop a ship |
 | **Smart placement and Sort** | Items go to the first free spot in a container window; Sort lays it out by kind | Made for the controller; on a branch, plain buttons. The kind list names Black Gate shapes |
 | **Enemy health bars** | Optional bars over hurt foes | |
 | **Corner minimap** | A small ground map with dots | Drop the co-op player dots |
@@ -118,7 +118,7 @@ and then.
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
 | `standalone/formation` | `a0eb6f218` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`); rebased onto Exult `master` 2026-12-08 (CI guard `8aac36fed`, feature `552e30f98`; hints moved to the top) |
-| `standalone/keyboard-movement` | `58f31e831` | `044ab6c8e` | 2026-12-01 (CI guard `8bb618273`, feature `d02bb2745`) |
+| `standalone/keyboard-movement` | `58f31e831` | `fd243e62a` | 2026-12-01 (CI guard `8bb618273`, feature `d02bb2745`); ship fixes 2026-12-08 (`1fc30afd2`) |
 | `standalone/smart-placement` | | | |
 | `standalone/minimap` | | | |
 | `standalone/combat` | | | |
