@@ -13,7 +13,6 @@ Everything here is GPL, like Exult. Upstream Exult formats with its
 Quest of the Companions stays one project: most of its systems lean on
 co-op and the Target System. What we offer other forks and upstream is a
 clean branch for each feature that stands alone, pushed to our repo.
-Nothing is split yet.
 
 | Branch | What goes in it | Notes |
 | --- | --- | --- |
@@ -118,7 +117,7 @@ and then.
 | `standalone/lighting` | `58f31e831` | `42316488e` | 2026-11-29 (`85216225c`; CI guard `f5bbc5de7`); updated 2026-12-01 (`baed5d03c`) |
 | `standalone/health-bars` | `58f31e831` | `def0ae835` | 2026-11-29 (`a778ecc7f`) |
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
-| `standalone/formation` | `58f31e831` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`) |
+| `standalone/formation` | `a0eb6f218` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`); rebased onto Exult `master` 2026-12-08 (CI guard `8aac36fed`, feature `552e30f98`; hints moved to the top) |
 | `standalone/keyboard-movement` | `58f31e831` | `044ab6c8e` | 2026-12-01 (CI guard `8bb618273`, feature `d02bb2745`) |
 | `standalone/smart-placement` | | | |
 | `standalone/minimap` | | | |
