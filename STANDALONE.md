@@ -6,7 +6,7 @@ experimental lighting layer, and a soft fade between the night palettes.
 Nothing else from QotC is in it.
 
 - **Exult base:** `58f31e831` (exult/exult `master`, 2026-10-11)
-- **QotC source:** `461c41d9f` on `feature/friend-mode` (2026-12-08, after
+- **QotC source:** `66bbc4b4f` on `feature/friend-mode` (2026-12-08, after
   release `qotc-v0.9.1`); first made from `42316488e`
 
 How it works, why, and what it costs: `docs/friend-mode/lighting.md` on
@@ -30,6 +30,9 @@ While the map paints, every pixel gets a height and facing from its shape's
   a room off, and the ground under the eaves counts as outdoors;
 - a ship's sail hangs flat at its top, so it isn't striped by its own
   shadow;
+- a mountain's shadow starts at the rock: the rock at its ragged drawn
+  edge comes down to the ground there instead of standing at its box's
+  height over sunlit grass;
 - pools of light from lamps, fires, carried torches and the Light spell,
   blocked by walls, with soft shadows; blue glows on moongates and magic
   items, and around party members wearing or holding magic (swamp boots,
@@ -84,7 +87,7 @@ Settings are saved under `config/video/lighting/` (`enabled`, `shadows`,
 When QotC changes the lighting or the fade, list what this branch lacks:
 
 ```bash
-git log --oneline 461c41d9f..feature/friend-mode -- gamerend.cc gamerend.h imagewin/imagewin.cc imagewin/imagewin.h gameclk.cc gameclk.h palette.cc palette.h
+git log --oneline 66bbc4b4f..feature/friend-mode -- gamerend.cc gamerend.h imagewin/imagewin.cc imagewin/imagewin.h gameclk.cc gameclk.h palette.cc palette.h
 ```
 
 Bring over what applies, then update **QotC source** above and the table in
