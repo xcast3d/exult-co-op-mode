@@ -288,7 +288,8 @@ point 4), so the standalone branches get the same treatment:
 | `standalone/health-bars` | One option label | Messages |
 | `standalone/smooth-walking` | One option label | Messages |
 | `standalone/keyboard-movement` | One option label | Messages |
-| `standalone/smart-placement`, `minimap`, `combat` | Not made yet | Make them after localization, so they start with messages |
+| `standalone/minimap` | Two option labels and Small / Large | Messages |
+| `standalone/combat` | Not made yet | Make it after localization, so it starts with messages |
 | `standalone/autonotes` (new, decided 2026-12-06) | QotC's journal notes: about 250 quest steps and 85 people as real notes (`data/bg/autonotes.txt`, 0.8.13) | Make it after localization. The file is already translatable through `<PATCH>/autonotes.txt`, so it needs no message numbers |
 
 On a standalone branch the messages use the same text as QotC but **no

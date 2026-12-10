@@ -21,7 +21,6 @@ clean branch for each feature that stands alone, pushed to our repo.
 | **Party formation and order** | The original game's formation for each party size; reordering without leaving and rejoining; doors held until the last member is through and single file near them; two columns in swamps and passages; walking into a closed door opens it, even from standing; "Hold here!" (Y) with a natural stop and idling, "Journey Onward!" to follow | Not stacked on smooth walking: QotC's glide touches (followers in step, the hold's walk-on) are left out |
 | **Lighting** | The experimental lighting ([lighting](lighting.md)), and the night palette fade (`gameclk.cc`) | Done apart from bug fixes. The fade works without the lighting too |
 | **Keyboard movement** | W, A, S, D walk (Shift+key gives the key's old binding) | The branch's README must list the default keys it overrides. Walking into doors went to Party formation (it uses the party's door list), so WASD needs that branch's door code or none. Maybe later: the backpack and paperdoll keys, making it a keyboard navigation branch. Has the ship fixes since 2026-12-08 (`1fc30afd2`): diagonal facing (`Barge_object::travel_to_tile`), a ship's aim laid off from its centre (`Game_window::start_actor`), and a WASD key let go doesn't stop a ship |
-| **Smart placement and Sort** | Items go to the first free spot in a container window; Sort lays it out by kind | Made for the controller; on a branch, plain buttons. The kind list names Black Gate shapes |
 | **Enemy health bars** | Optional bars over hurt foes | |
 | **Corner minimap** | A small ground map with dots | Drop the co-op player dots |
 | **Journal notes** (decided 2026-12-06) | QotC's rewritten `data/bg/autonotes.txt`: about 250 quest steps and 85 people as real notes instead of flag names | Made after [localization](localization.md). Mostly a data file. Check whether short notes sharing a page (`gumps/Notebook_gump.cc`, `48c468f33`) belongs with it. Leave out the shared co-op journal (`c571794b0`) |
@@ -33,6 +32,8 @@ Not to be split out:
 - **Return to Main Menu:** minor, added for testing.
 - **Combat pause in single player:** Exult has it already. Ours only adds
   Space as the pause key when nothing is targeted.
+- **Smart placement and Sort** (dropped 2026-12-10): made for the
+  controller, and its kind list names Black Gate shapes.
 
 Left off for now:
 - **Backpack and paperdoll keys:** made for the controller and keyboard
@@ -61,10 +62,9 @@ ones:
 4. **Party formation and order**, with walking into doors and Hold /
    Follow. Built on the fork point, not on smooth walking.
 5. **Keyboard movement** (WASD).
-6. **Smart placement and Sort.**
-7. **Corner minimap.** Needs the HUD-scaled layer it draws in.
-8. **Combat.** The most to untangle: Q targeting out, Exult's cursor in.
-9. Later: **Targeting and controller.**
+6. **Corner minimap.** Needs the HUD-scaled layer it draws in.
+7. **Combat.** The most to untangle: Q targeting out, Exult's cursor in.
+8. Later: **Targeting and controller.**
 
 ### How each branch is made and kept
 
@@ -119,7 +119,6 @@ and then.
 | `standalone/smooth-walking` | `58f31e831` | `000dfd808` | 2026-11-29 (`2e43a500f`) |
 | `standalone/formation` | `a0eb6f218` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`); rebased onto Exult `master` 2026-12-08 (CI guard `8aac36fed`, feature `552e30f98`; hints moved to the top) |
 | `standalone/keyboard-movement` | `58f31e831` | `fd243e62a` | 2026-12-01 (CI guard `8bb618273`, feature `d02bb2745`); ship fixes 2026-12-08 (`1fc30afd2`) |
-| `standalone/smart-placement` | | | |
 | `standalone/minimap` | `58f31e831` | `89b1166ea` | 2026-12-10 (CI guard `0eb7b3046`, feature `08f1c3e17`); the Avatar's dot only, no Hold / Follow button, no QotC palette fixes |
 | `standalone/combat` | | | |
 | `standalone/autonotes` | | | After localization |
