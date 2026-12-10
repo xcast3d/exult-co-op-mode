@@ -72,6 +72,8 @@ EXULTSOURCES =	\
 	gamemap.h	\
 	gamerend.cc	\
 	gamerend.h	\
+	minimap.cc	\
+	minimap.h	\
 	gamewin.cc	\
 	gamewin.h	\
 	headers/gamma.h	\

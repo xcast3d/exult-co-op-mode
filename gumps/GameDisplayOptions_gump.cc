@@ -51,6 +51,7 @@
 #include "game.h"
 #include "gamewin.h"
 #include "items.h"
+#include "minimap.h"
 
 using std::string;
 
@@ -227,6 +228,22 @@ public:
 	static auto Serif() {
 		return get_text_msg(0x5DA - msg_file_start);
 	}
+
+	static auto CornerMinimap_() {
+		return "Corner minimap:";
+	}
+
+	static auto MinimapSize_() {
+		return "Minimap size:";
+	}
+
+	static auto Small() {
+		return "Small";
+	}
+
+	static auto Large() {
+		return "Large";
+	}
 };
 
 using GameDisplayOptions_button = CallbackTextButton<GameDisplayOptions_gump>;
@@ -349,6 +366,12 @@ void GameDisplayOptions_gump::build_buttons() {
 			this, &GameDisplayOptions_gump::toggle_fonts, fonts_txt, fonts, get_button_pos_for_label(Strings::Fonts_()),
 			yForRow(++y_index), large_size);
 
+	buttons[id_minimap] = std::make_unique<GameDisplayTextToggle>(
+			this, &GameDisplayOptions_gump::toggle_minimap, yesNo, minimap, get_button_pos_for_label(Strings::CornerMinimap_()),
+			yForRow(++y_index), small_size);
+	minimap_row = y_index;
+	update_minimap_buttons();
+
 	// Risize to fit all
 	ResizeWidthToFitWidgets(tcb::span(buttons.data() + id_first, id_count));
 
@@ -405,10 +428,22 @@ void GameDisplayOptions_gump::load_settings() {
 	} else {
 		fonts = 0;    // original
 	}
+	minimap       = Minimap::enabled ? 1 : 0;
+	minimap_large = Minimap::large ? 1 : 0;
+}
+
+void GameDisplayOptions_gump::update_minimap_buttons() {
+	if (minimap) {
+		buttons[id_minimap_size] = std::make_unique<GameDisplayTextToggle>(
+				this, &GameDisplayOptions_gump::toggle_minimap_size, std::vector<std::string>{Strings::Small(), Strings::Large()},
+				minimap_large, get_button_pos_for_label(Strings::MinimapSize_()), yForRow(minimap_row + 1), 44);
+	} else {
+		buttons[id_minimap_size].reset();
+	}
 }
 
 GameDisplayOptions_gump::GameDisplayOptions_gump() : Modal_gump(nullptr, -1) {
-	SetProceduralBackground(TileRect(0, 0, 100, yForRow(13)), -1);
+	SetProceduralBackground(TileRect(0, 0, 100, yForRow(15)), -1);
 
 	for (auto& btn : buttons) {
 		btn.reset();
@@ -416,13 +451,13 @@ GameDisplayOptions_gump::GameDisplayOptions_gump() : Modal_gump(nullptr, -1) {
 
 	// Ok
 	buttons[id_ok] = std::make_unique<GameDisplayOptions_button>(
-			this, &GameDisplayOptions_gump::close, Strings::OK(), 15, yForRow(12), 50);
+			this, &GameDisplayOptions_gump::close, Strings::OK(), 15, yForRow(14), 50);
 	// Help
 	buttons[id_help] = std::make_unique<GameDisplayOptions_button>(
-			this, &GameDisplayOptions_gump::help, Strings::HELP(), 50, yForRow(12), 50);
+			this, &GameDisplayOptions_gump::help, Strings::HELP(), 50, yForRow(14), 50);
 	// Cancel
 	buttons[id_cancel] = std::make_unique<GameDisplayOptions_button>(
-			this, &GameDisplayOptions_gump::cancel, Strings::CANCEL(), 75, yForRow(12), 50);
+			this, &GameDisplayOptions_gump::cancel, Strings::CANCEL(), 75, yForRow(14), 50);
 
 	load_settings();
 	build_buttons();
@@ -490,6 +525,11 @@ void GameDisplayOptions_gump::save_settings() {
 		Game::setup_text();
 	}
 
+	Minimap::enabled = (minimap != 0);
+	config->set("config/gameplay/minimap", minimap ? "yes" : "no", false);
+	Minimap::large = (minimap_large != 0);
+	config->set("config/gameplay/minimap_size", minimap_large ? "large" : "small", false);
+
 	config->write_back();
 }
 
@@ -527,6 +567,10 @@ void GameDisplayOptions_gump::paint() {
 	}
 	if (buttons[id_fonts]) {
 		font->paint_text(iwin->get_ib8(), Strings::Fonts_(), x + label_margin, y + yForRow(++y_index) + 1);
+	}
+	font->paint_text(iwin->get_ib8(), Strings::CornerMinimap_(), x + label_margin, y + yForRow(++y_index) + 1);
+	if (buttons[id_minimap_size]) {
+		font->paint_text(iwin->get_ib8(), Strings::MinimapSize_(), x + label_margin, y + yForRow(++y_index) + 1);
 	}
 	gwin->set_painted();
 }

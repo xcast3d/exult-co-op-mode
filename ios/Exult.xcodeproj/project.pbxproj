@@ -117,6 +117,7 @@
 		E700DC9C1A6E30A7006C8BE4 /* gameclk.cc in Sources */ = {isa = PBXBuildFile; fileRef = E700DC581A6E30A7006C8BE4 /* gameclk.cc */; };
 		E700DC9D1A6E30A7006C8BE4 /* gamedat.cc in Sources */ = {isa = PBXBuildFile; fileRef = E700DC5A1A6E30A7006C8BE4 /* gamedat.cc */; };
 		E700DC9F1A6E30A7006C8BE4 /* gamerend.cc in Sources */ = {isa = PBXBuildFile; fileRef = E700DC5D1A6E30A7006C8BE4 /* gamerend.cc */; };
+		D0D0A1A10000000000000001 /* minimap.cc in Sources */ = {isa = PBXBuildFile; fileRef = D0D0A1A10000000000000002 /* minimap.cc */; };
 		E700DCA11A6E30A7006C8BE4 /* istring.cc in Sources */ = {isa = PBXBuildFile; fileRef = E700DC621A6E30A7006C8BE4 /* istring.cc */; };
 		E700DCA21A6E30A7006C8BE4 /* keyactions.cc in Sources */ = {isa = PBXBuildFile; fileRef = E700DC641A6E30A7006C8BE4 /* keyactions.cc */; };
 		E700DCA31A6E30A7006C8BE4 /* keys.cc in Sources */ = {isa = PBXBuildFile; fileRef = E700DC661A6E30A7006C8BE4 /* keys.cc */; };
@@ -533,6 +534,8 @@
 		E700DC5C1A6E30A7006C8BE4 /* gamemap.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = gamemap.h; path = ../gamemap.h; sourceTree = "<group>"; };
 		E700DC5D1A6E30A7006C8BE4 /* gamerend.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = gamerend.cc; path = ../gamerend.cc; sourceTree = "<group>"; };
 		E700DC5E1A6E30A7006C8BE4 /* gamerend.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = gamerend.h; path = ../gamerend.h; sourceTree = "<group>"; };
+		D0D0A1A10000000000000002 /* minimap.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = minimap.cc; path = ../minimap.cc; sourceTree = "<group>"; };
+		D0D0A1A10000000000000003 /* minimap.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = minimap.h; path = ../minimap.h; sourceTree = "<group>"; };
 		E700DC611A6E30A7006C8BE4 /* hash_utils.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = hash_utils.h; path = ../hash_utils.h; sourceTree = "<group>"; };
 		E700DC621A6E30A7006C8BE4 /* istring.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = istring.cc; path = ../istring.cc; sourceTree = "<group>"; };
 		E700DC631A6E30A7006C8BE4 /* istring.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = istring.h; path = ../istring.h; sourceTree = "<group>"; };
@@ -1163,6 +1166,8 @@
 				E700DC5C1A6E30A7006C8BE4 /* gamemap.h */,
 				E700DC5D1A6E30A7006C8BE4 /* gamerend.cc */,
 				E700DC5E1A6E30A7006C8BE4 /* gamerend.h */,
+				D0D0A1A10000000000000002 /* minimap.cc */,
+				D0D0A1A10000000000000003 /* minimap.h */,
 				E700E0271A6E4067006C8BE4 /* gamewin.cc */,
 				E700E0281A6E4067006C8BE4 /* gamewin.h */,
 				E700DC611A6E30A7006C8BE4 /* hash_utils.h */,
@@ -2122,6 +2127,7 @@
 				E700DBBA1A6E2CE7006C8BE4 /* Audio.cc in Sources */,
 				E700DC1F1A6E2CE7006C8BE4 /* XMidiFile.cpp in Sources */,
 				E700DC9F1A6E30A7006C8BE4 /* gamerend.cc in Sources */,
+				D0D0A1A10000000000000001 /* minimap.cc in Sources */,
 				E700DFD21A6E3943006C8BE4 /* devgame.cc in Sources */,
 				E700DCAB1A6E30A7006C8BE4 /* paths.cc in Sources */,
 				E700DF511A6E34C6006C8BE4 /* ucserial.cc in Sources */,

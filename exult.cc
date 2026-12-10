@@ -64,6 +64,7 @@
 #include "items.h"
 #include "keyactions.h"
 #include "keys.h"
+#include "minimap.h"
 #include "mouse.h"
 #include "palette.h"
 #include "party.h"
@@ -1516,6 +1517,7 @@ static void Handle_events() {
 		}
 		Mouse::mouse()->show();    // Re-display mouse.
 		gwin->rotatecolours();
+		Minimap::paint();    // The corner minimap, if it is on.
 
 		if (!gwin->show() &&          // Blit to screen if necessary.
 			Mouse::mouse_update) {    // If not, did mouse change?

@@ -66,6 +66,7 @@
 #include "keyactions.h"
 #include "keys.h"
 #include "mappatch.h"
+#include "minimap.h"
 #include "monsters.h"
 #include "monstinf.h"
 #include "mouse.h"
@@ -361,6 +362,12 @@ Game_window::Game_window(
 	config->value("config/gameplay/combat/show_hits", str, "no");
 	Combat::show_hits = (str == "yes");
 	config->set("config/gameplay/combat/show_hits", str, false);
+	config->value("config/gameplay/minimap", str, "no");
+	Minimap::enabled = (str == "yes");
+	config->set("config/gameplay/minimap", str, false);
+	config->value("config/gameplay/minimap_size", str, "small");
+	Minimap::large = (str == "large");
+	config->set("config/gameplay/minimap_size", str, false);
 	config->value("config/audio/disablepause", str, "no");
 	config->set("config/audio/disablepause", str, false);
 
