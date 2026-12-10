@@ -46,6 +46,8 @@
  *
  * Usage counts (games opened, guests joined, per day) are kept by the Stats
  * object and shown on an admin page behind Cloudflare Access (admin.js).
+ * A host that opens /host?test=1 (the game's test builds) is counted apart,
+ * with its guests, so our own testing doesn't hide how much players use it.
  */
 
 import { admin, isAdmin } from "./admin.js";
@@ -295,6 +297,9 @@ export default {
 					return new Response("Too many games open from this address", { status: 429 });
 				}
 				const params = new URLSearchParams({ code, address });
+				if (url.searchParams.get("test") === "1") {
+					params.set("test", "1");
+				}
 				return lobby.fetch(`https://lobby/host?${params}`, request);
 			}
 			return new Response("No free code; try again", { status: 503 });
@@ -351,17 +356,19 @@ export class Lobby {
 		}
 		const [client, server] = Object.values(new WebSocketPair());
 		if (url.pathname === "/host") {
-			await this.openGame(server, url.searchParams.get("code"), url.searchParams.get("address"));
+			await this.openGame(server, url.searchParams.get("code"), url.searchParams.get("address"),
+				url.searchParams.get("test") === "1");
 		} else {
 			await this.addGuest(server, game);
 		}
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
-	async openGame(ws, code, address) {
+	async openGame(ws, code, address, test) {
 		const game = {
 			code,
 			address,
+			test,
 			expires: Date.now() + GAME_HOURS * 3600 * 1000,
 			ice: await iceServers(this.env),
 			nextGuest: 1,
@@ -370,7 +377,7 @@ export class Lobby {
 		this.state.acceptWebSocket(ws, ["host"]);
 		ws.serializeAttachment({ role: "host", windowStart: Date.now(), count: 0 });
 		json(ws, { type: "code", code, ice: game.ice, protocol: PROTOCOL });
-		await count(this.env, "games");
+		await count(this.env, test ? "testGames" : "games");
 	}
 
 	async addGuest(ws, game) {
@@ -402,7 +409,8 @@ export class Lobby {
 		json(ws, { type: "joined", id, ice: game.ice, protocol: PROTOCOL });
 		json(host, { type: "guest", id });
 		// The first guest also counts the game as one guests joined.
-		await count(this.env, ...(id === 1 ? ["guests", "used"] : ["guests"]));
+		const counted = id === 1 ? ["guests", "used"] : ["guests"];
+		await count(this.env, ...(game.test ? counted.map(testCount) : counted));
 	}
 
 	// Guests that took too long: closed, and the next alarm set.
@@ -605,7 +613,12 @@ export class Hosts {
 // Usage counts, one record per day (UTC): games opened, games at least one
 // guest joined, and guest joins.  Only numbers: no addresses, no codes.
 // One object for the whole lobby; a handful of writes per game.
-const COUNTED = ["games", "used", "guests"];
+const COUNTED = ["games", "used", "guests", "testGames", "testUsed", "testGuests"];
+
+// The name a test game's count goes under: "games" -> "testGames".
+function testCount(what) {
+	return `test${what[0].toUpperCase()}${what.slice(1)}`;
+}
 
 export class Stats {
 	constructor(state, env) {
@@ -620,7 +633,7 @@ export class Stats {
 			const day = (await this.state.storage.get(key)) || { games: 0, used: 0, guests: 0 };
 			for (const what of url.searchParams.getAll("what")) {
 				if (COUNTED.includes(what)) {
-					day[what]++;
+					day[what] = (day[what] || 0) + 1;    // Days before test counts lack them.
 				}
 			}
 			await this.state.storage.put(key, day);

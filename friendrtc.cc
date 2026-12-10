@@ -844,6 +844,19 @@ private:
 	}
 };
 
+// The lobby path a host opens.  Test builds (FRIEND_TEST_KEYS), and any
+// build run with QOTC_LOBBY_TEST=1, mark the game as a test so the lobby
+// counts it apart from players' games.  Nothing else is sent.
+std::string host_path() {
+#	ifdef FRIEND_TEST_KEYS
+	const bool test = true;
+#	else
+	const char* flag = std::getenv("QOTC_LOBBY_TEST");
+	const bool  test = flag && *flag == '1';
+#	endif
+	return test ? "/host?test=1" : "/host";
+}
+
 // The host: one lobby connection holding the code, a peer connection per
 // guest still connecting, and the channels that opened, waiting for accept().
 struct Host_state {
@@ -884,7 +897,7 @@ public:
 				host->code.clear();
 			}
 		});
-		lobby->open(url + "/host");
+		lobby->open(url + host_path());
 	}
 
 	~Rtc_host() override {

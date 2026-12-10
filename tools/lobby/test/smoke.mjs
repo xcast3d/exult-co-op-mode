@@ -4,6 +4,9 @@
 //   node test/smoke.mjs [ws://127.0.0.1:8787]
 
 const base = process.argv[2] || "ws://127.0.0.1:8787";
+// Opened as test games, so runs against the real lobby stay out of the
+// players' usage counts.
+const HOST = "/host?test=1";
 
 // The address this run's connections say they come from, sent only to a
 // lobby on this machine (`wrangler dev`, plain ws://), which takes it: each
@@ -73,7 +76,7 @@ try {
 	check("health page answers", health.ok && (await health.text()).includes("Friend Mode lobby"));
 
 	// The host opens a game and gets a code.
-	const host = await open("/host");
+	const host = await open(HOST);
 	const { code, ice } = await host.next("code");
 	check(`host gets a code (${code})`, /^[A-Z]+-\d{4}$/.test(code));
 	check("host gets STUN servers", Array.isArray(ice) && JSON.stringify(ice).includes("stun:"));
@@ -158,11 +161,11 @@ try {
 	// then a fourth is refused until one closes, also from another address
 	// in the same IPv6 /64 (one home or phone).
 	const tryHost = (address) => new Promise((resolve) => {
-		const ws = connect("/host", address);
+		const ws = connect(HOST, address);
 		ws.addEventListener("open", () => resolve(ws));
 		ws.addEventListener("error", () => resolve(null));
 	});
-	const more = [await open("/host"), await open("/host")];
+	const more = [await open(HOST), await open(HOST)];
 	await Promise.all(more.map((ws) => ws.next("code")));
 	const fourth = await tryHost(me);
 	check("a fourth code from one address is refused", fourth === null);
@@ -173,7 +176,7 @@ try {
 	more[0].close();
 	await more[0].closed;
 	await new Promise((r) => setTimeout(r, 300));
-	const again = await open("/host");
+	const again = await open(HOST);
 	check("closing one makes room again", typeof (await again.next("code")).code === "string");
 	again.close();
 	more[1].close();

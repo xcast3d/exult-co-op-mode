@@ -231,6 +231,13 @@ the Worker checks the Access login's signature itself before it answers.
 Without `CF_ACCESS_AUD` it answers 503 to everyone. Counting began on the
 day this shipped; earlier games aren't counted.
 
+Games from our own testing are counted apart (test games, their guests and
+guest joins), so the main numbers are players'. A host asks for that by
+opening `/host?test=1`: test builds (`FRIEND_TEST_KEYS`) always do, and any
+build does when run with `QOTC_LOBBY_TEST=1` (for testing a release build).
+A game is a test or not by its host; guests follow it. Before this was
+added (December 2026) tests are in the players' numbers.
+
 One-time setup, before deploying the admin route:
 
 1. Cloudflare dashboard → Zero Trust → Access → Applications → Add an

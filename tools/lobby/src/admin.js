@@ -1,7 +1,8 @@
 /*
  * The lobby's admin page: how many games were opened and how many guests
- * joined them, per day.  Nothing else is counted; no addresses or codes are
- * kept (see the Stats object in index.js).
+ * joined them, per day, with games from test builds counted apart.
+ * Nothing else is counted; no addresses or codes are kept (see the Stats
+ * object in index.js).
  *
  * It lives on its own hostname (ADMIN_HOST in wrangler.toml), which
  * Cloudflare Access gates as a whole, like Kitty Launcher's and Squishify's
@@ -165,6 +166,8 @@ const ADMIN_PAGE = `<!doctype html>
 	th:first-child, td:first-child { text-align:left; }
 	th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
 	tr:last-child td { border-bottom:0; }
+	.test, td.test { color:var(--muted); }
+	.tile.test .value { color:var(--muted); }
 	.note { color:var(--muted); font-size:13px; margin-top:12px; }
 	.empty, .error { padding:32px; text-align:center; color:var(--muted); }
 	.error { color:var(--accent); }
@@ -182,16 +185,17 @@ const ADMIN_PAGE = `<!doctype html>
 		<div class="tile"><div class="label">Games guests joined</div><div class="value" id="used">—</div><div class="sub" id="usedShare"></div></div>
 		<div class="tile"><div class="label">Guest joins</div><div class="value" id="guests">—</div></div>
 		<div class="tile"><div class="label">Today (UTC)</div><div class="value" id="today">—</div><div class="sub" id="todaySub"></div></div>
+		<div class="tile test"><div class="label">Test games (ours)</div><div class="value" id="testGames">—</div><div class="sub" id="testSub"></div></div>
 	</div>
 	<div class="card">
 		<table>
-			<thead><tr><th>Day (UTC)</th><th>Games opened</th><th>Games guests joined</th><th>Guest joins</th></tr></thead>
+			<thead><tr><th>Day (UTC)</th><th>Games opened</th><th>Games guests joined</th><th>Guest joins</th><th class="test">Test games</th><th class="test">Test guest joins</th></tr></thead>
 			<tbody id="rows"></tbody>
 		</table>
 		<div id="empty" class="empty" hidden>No games yet.</div>
 		<div id="error" class="error" hidden></div>
 	</div>
-	<p class="note">A game is a code handed out. Guest joins count each time a guest got into a game with its code, so one person reconnecting counts again. No addresses or codes are kept.</p>
+	<p class="note">A game is a code handed out. Guest joins count each time a guest got into a game with its code, so one person reconnecting counts again. Test games are opened by test builds (or QOTC_LOBBY_TEST=1) and are left out of the other numbers. Before test games were counted apart (December 2026), they are in the players' numbers. No addresses or codes are kept.</p>
 </main>
 <script>
 	const $ = (id) => document.getElementById(id);
@@ -212,8 +216,10 @@ const ADMIN_PAGE = `<!doctype html>
 			$("error").hidden = false;
 			return;
 		}
-		const total = { games: 0, used: 0, guests: 0 };
-		for (const d of days) { total.games += d.games; total.used += d.used; total.guests += d.guests; }
+		const keys = ["games", "used", "guests", "testGames", "testUsed", "testGuests"];
+		for (const d of days) { for (const k of keys) { d[k] = d[k] || 0; } }
+		const total = Object.fromEntries(keys.map((k) => [k, 0]));
+		for (const d of days) { for (const k of keys) { total[k] += d[k]; } }
 		$("games").textContent = number(total.games);
 		$("since").textContent = days.length ? "since " + days[days.length - 1].day : "";
 		$("used").textContent = number(total.used);
@@ -223,11 +229,15 @@ const ADMIN_PAGE = `<!doctype html>
 		const today = days.find((d) => d.day === todayKey) || { games: 0, used: 0, guests: 0 };
 		$("today").textContent = number(today.games);
 		$("todaySub").textContent = number(today.guests) + " guest join" + (today.guests === 1 ? "" : "s");
+		$("testGames").textContent = number(total.testGames);
+		$("testSub").textContent = number(total.testUsed) + " with guests, " + number(total.testGuests) + " guest join" + (total.testGuests === 1 ? "" : "s");
 		const rows = $("rows");
 		rows.replaceChildren();
 		for (const d of days) {
 			const tr = document.createElement("tr");
-			tr.append(cell(d.day), cell(number(d.games)), cell(number(d.used)), cell(number(d.guests)));
+			const testGames = cell(number(d.testGames)), testGuests = cell(number(d.testGuests));
+			testGames.className = testGuests.className = "test";
+			tr.append(cell(d.day), cell(number(d.games)), cell(number(d.used)), cell(number(d.guests)), testGames, testGuests);
 			rows.append(tr);
 		}
 		$("empty").hidden = days.length > 0;
