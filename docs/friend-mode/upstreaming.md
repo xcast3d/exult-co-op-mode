@@ -120,7 +120,7 @@ and then.
 | `standalone/formation` | `a0eb6f218` | `3b2183477` | 2026-12-01 (CI guard `2aa700e01`, feature `13d4c9a93`); rebased onto Exult `master` 2026-12-08 (CI guard `8aac36fed`, feature `552e30f98`; hints moved to the top) |
 | `standalone/keyboard-movement` | `58f31e831` | `fd243e62a` | 2026-12-01 (CI guard `8bb618273`, feature `d02bb2745`); ship fixes 2026-12-08 (`1fc30afd2`) |
 | `standalone/smart-placement` | | | |
-| `standalone/minimap` | | | |
+| `standalone/minimap` | `58f31e831` | `89b1166ea` | 2026-12-10 (CI guard `0eb7b3046`, feature `08f1c3e17`); the Avatar's dot only, no Hold / Follow button, no QotC palette fixes |
 | `standalone/combat` | | | |
 | `standalone/autonotes` | | | After localization |
 
