@@ -24,6 +24,16 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
+## Unreleased (0.9.3)
+
+Doesn't play with 0.9.2: host and guests need 0.9.3.
+
+### Fixed
+
+- Guests didn't see fire, poison, sleep and caltrops fields (in caves and
+  traps, or cast as spells), though walking through them still hurt.
+- A ship's gangplank vanished for guests once the ship set sail.
+
 ## 0.9.2, 2026-12-08 (build 372)
 
 Plays with 0.9.1: a 0.9.1 player can still join a 0.9.2 game, and the

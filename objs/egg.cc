@@ -1657,6 +1657,9 @@ void Field_object::hatch(
 	if (obj == nullptr) {
 		return;
 	}
+	if (Friend_mode_is_guest()) {
+		return;    // The host applies fields and shares health, poison and sleep.
+	}
 	if (field_effect(obj->as_actor())) {    // Apply field.
 		remove_this(nullptr);               // Delete sleep/poison if applied.
 	}

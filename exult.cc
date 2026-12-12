@@ -2022,11 +2022,17 @@ static Game_object_weak friend_guest_barge;
 // air, its parts brought down by item sync but not the carpet itself).
 static Game_object_weak friend_sent_barge;
 static uint32           friend_barge_settle_at = 0;    // Ticks; 0: under way.
+// Host: true for the item pass just before a vehicle's start goes out, which
+// still counts its parts (see Friend_mode_barge_pass).
+static bool friend_item_pass_with_barge = false;
 
 static Barge_object* Friend_riding_barge() {
 	if (friend_session.mode() == Friend_mode_session::Mode::guest) {
 		const Game_object_shared barge = friend_guest_barge.lock();
 		return barge ? barge->as_barge() : nullptr;
+	}
+	if (friend_item_pass_with_barge) {
+		return nullptr;
 	}
 	if (Barge_object* moving = gwin->get_moving_barge()) {
 		return moving;
@@ -2036,9 +2042,14 @@ static Barge_object* Friend_riding_barge() {
 }
 
 // A world object that item sync covers: movable (ireg), not an actor, egg or
-// barge, nor part of a vehicle under way.
+// barge, nor part of a vehicle under way.  Fields (fire, poison, sleep,
+// caltrops, campfires) and mirrors are eggs to the engine but things players
+// see, made by monster eggs, traps and spells, so they are covered.
 static bool Friend_item_synced(Game_object* obj) {
-	if (!obj || obj->as_actor() || obj->is_egg() || obj->as_barge() || !dynamic_cast<Ireg_game_object*>(obj)) {
+	if (!obj || obj->as_actor() || obj->as_barge() || !dynamic_cast<Ireg_game_object*>(obj)) {
+		return false;
+	}
+	if (const Egg_object* egg = obj->as_egg(); egg && egg->get_type() < Egg_object::fire_field) {
 		return false;
 	}
 	Barge_object* riding = Friend_riding_barge();
@@ -2389,6 +2400,14 @@ static void Friend_mode_barge_pass() {
 		friend_barge_settle_at = 0;
 	}
 	if (barge && barge != friend_sent_barge.lock().get()) {
+		// The script that sets sail also raises the gangplank: a new shape
+		// (sent at once) and a move onto the deck, which item sync would
+		// leave out from here on.  So one last pass with the vehicle's parts
+		// first, or a guest keeps the plank where it was, off the deck, and
+		// then deletes it as gone (2026-12-12).
+		friend_item_pass_with_barge = true;
+		Friend_mode_item_pass(true);
+		friend_item_pass_with_barge = false;
 		friend_sent_barge     = weak_from_obj(barge);
 		friend_sent_barge_at  = barge->get_tile();
 		friend_sent_barge_dir = barge->get_dir();
@@ -15202,6 +15221,130 @@ static void Main_loop_pass(bool input) {
 					}
 					gwin->read();
 				}
+			}
+		}
+		// QOTC_TEST_FIELDS=x,y,z (2026-12-12, host and guest): once a guest
+		// is in, the host takes the party there; both sides log the fire,
+		// sleep, poison and caltrops fields within 20 tiles every 2 s (Black
+		// Gate's cave by Jhelom: fire eggs at 363,2803-2811).
+		if (const char* spot = std::getenv("QOTC_TEST_FIELDS"); spot && friend_session.connected()
+			&& gwin->get_main_actor() && gwin->get_main_actor()->get_chunk()
+			&& (Friend_mode_is_guest() || !gwin->get_remote_friends().empty())) {
+			static uint32 fields_t0  = 0;
+			static uint32 fields_log = 0;
+			static bool   went       = false;
+			if (!fields_t0) {
+				fields_t0 = ticks;
+			}
+			int fx = 0, fy = 0, fz = 0;
+			if (!went && !Friend_mode_is_guest() && ticks - fields_t0 > 2000
+				&& std::sscanf(spot, "%d,%d,%d", &fx, &fy, &fz) == 3) {
+				went = true;
+				gwin->teleport_party(Tile_coord(fx, fy, fz), false, -1, false);
+				cout << "Fields test: party to " << fx << ',' << fy << ',' << fz << endl;
+			}
+			if (ticks - fields_log >= 2000) {
+				fields_log = ticks;
+				std::ostringstream line;
+				const Tile_coord   at = gwin->get_main_actor()->get_tile();
+				line << "Fields test " << (ticks - fields_t0) / 1000 << "s (Avatar " << at.tx << ',' << at.ty << "):";
+				int count = 0;
+				for (int shape : {895, 900, 902, 756}) {
+					Game_object_vector found;
+					gwin->get_main_actor()->find_nearby(found, shape, 20, 0);
+					for (Game_object* each : found) {
+						const Tile_coord t = each->get_tile();
+						line << ' ' << shape << '@' << t.tx << ',' << t.ty;
+						++count;
+					}
+				}
+				line << " (" << count << ')';
+				cout << line.str() << endl;
+			}
+		}
+		// QOTC_TEST_SHIP=1 (2026-12-12, host and guest): once a guest is in,
+		// the host takes the party to Britain's ship, sets sail (which raises
+		// the planks), sails, furls and lowers a plank; both sides log the
+		// planks near the Avatar each second.
+		if (std::getenv("QOTC_TEST_SHIP") && friend_session.connected() && gwin->get_main_actor()
+			&& gwin->get_main_actor()->get_chunk() && (Friend_mode_is_guest() || !gwin->get_remote_friends().empty())) {
+			static uint32 ship_t0   = 0;
+			static int    ship_step = 0;
+			static uint32 ship_log  = 0;
+			if (!ship_t0) {
+				ship_t0 = ticks;
+			}
+			const uint32 e      = ticks - ship_t0;
+			Main_actor*  avatar = gwin->get_main_actor();
+			auto         use    = [avatar](int shape) {
+                Game_object_vector found;
+                avatar->find_nearby(found, shape, 30, 0);
+                if (found.empty()) {
+                    cout << "Ship test: no " << shape << endl;
+                    return;
+                }
+                cout << "Ship test: using " << shape << endl;
+                found.front()->activate();
+			};
+			if (!Friend_mode_is_guest()) {
+				static const uint32 at[] = {3000, 4000, 12000, 14000, 20000, 26000, 30000};
+				while (ship_step < 7 && e >= at[ship_step]) {
+					switch (ship_step) {
+					case 0: {
+						gwin->teleport_party(Tile_coord(982, 1475, 0), false, -1, false);
+						Game_object_vector sails;
+						avatar->find_nearby(sails, 251, 30, 0);
+						if (!sails.empty()) {
+							const Game_object_shared deed = Friend_test_kit_create(797, 0);
+							deed->set_quality(sails.front()->get_quality());
+							avatar->add(deed.get(), true);
+						}
+						break;
+					}
+					case 1:
+						break;
+					case 2:
+						use(251);
+						break;
+					case 3:
+						gwin->start_actor(gwin->get_width() / 2, gwin->get_height() / 2 + 80, get_walking_speed(nullptr));
+						break;
+					case 4:
+						gwin->stop_actor();
+						use(251);
+						break;
+					case 5:
+						use(781);
+						break;
+					default:
+						break;
+					}
+					++ship_step;
+				}
+			}
+			if (e - ship_log >= 1000) {
+				ship_log = e;
+				std::ostringstream line;
+				line << "Ship test " << e / 1000 << "s:";
+				for (int shape : {150, 781}) {
+					Game_object_vector found;
+					avatar->find_nearby(found, shape, 40, 0);
+					for (Game_object* each : found) {
+						const Tile_coord t = each->get_tile();
+						line << ' ' << shape << '@' << t.tx << ',' << t.ty << ',' << t.tz;
+					}
+				}
+				Barge_object* riding = Friend_riding_barge();
+				line << (riding ? " riding" : "");
+				if (riding) {
+					Game_object_vector found;
+					avatar->find_nearby(found, 781, 40, 0);
+					avatar->find_nearby(found, 150, 40, 0);
+					for (Game_object* each : found) {
+						line << (riding->is_grouped_member(each) ? " member" : " not-member");
+					}
+				}
+				cout << line.str() << endl;
 			}
 		}
 		// QOTC_TEST_READY=<shape> (2026-11-30): the host puts 5 of it in the
