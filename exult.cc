@@ -1595,6 +1595,17 @@ static void Friend_mode_spawn_test_kit() {
 			Friend_test_kit_fill(shields, shape, 0, 1);
 		}
 	}
+	// Food and drink, for the eat and feed lists (2026-12-12: every bottle
+	// is called "bottle", and each kind had a line of its own).
+	Game_object_shared food;
+	if (Friend_test_kit_place(802, 0, -4, 8, &food)) {
+		for (int frame = 0; frame < 8; ++frame) {
+			Friend_test_kit_fill(food, 616, frame, 1);    // Bottles.
+		}
+		Friend_test_kit_fill(food, 377, 0, 3);    // Food.
+		Friend_test_kit_fill(food, 377, 0, 2);    // More of it.
+		Friend_test_kit_fill(food, 377, 1, 2);    // Other food.
+	}
 	// Teleporter pads west and east of the Avatar.
 	Friend_test_kit_teleporters(-11, 1, 14, 1);
 	gwin->set_all_dirty();
@@ -12717,13 +12728,28 @@ bool Friend_mode_choose_food() {
 	if (!own) {
 		own = gwin->get_main_actor();
 	}
+	// One line per name (2026-12-12: frames that share a name, as the
+	// bottles do, each had a line of their own).
 	struct Kind {
-		int          shape;
-		int          frame;
+		std::string  name;     // For one of it.
 		Game_object* obj;      // One to eat: one's own first.
 		int          total;
 	};
-	std::vector<Kind> kinds;
+	std::vector<Kind>                         kinds;
+	std::map<std::pair<int, int>, std::string> food_names;    // By shape and frame.
+	auto                                      name_of = [&food_names](Game_object* obj) {
+        const std::pair<int, int> key(obj->get_shapenum(), obj->get_framenum());
+        auto                      found = food_names.find(key);
+        if (found == food_names.end()) {
+            const Game_object_shared one = gwin->get_map()->create_ireg_object(key.first, key.second);
+            std::string              name = one ? one->get_name() : std::string();
+            if (name.empty()) {
+                name = Friend_thing_name(obj);
+            }
+            found = food_names.emplace(key, name).first;
+        }
+        return found->second;
+	};
 	auto add = [&](Actor* who) {
 		if (!who || who->is_dead()) {
 			return;
@@ -12732,11 +12758,12 @@ bool Friend_mode_choose_food() {
 			Game_object_vector found;
 			who->get_objects(found, shape, c_any_qual, c_any_framenum);
 			for (Game_object* each : found) {
-				auto kind = std::find_if(kinds.begin(), kinds.end(), [each](const Kind& k) {
-					return k.shape == each->get_shapenum() && k.frame == each->get_framenum();
-				});
+				const std::string name = name_of(each);
+				auto              kind = std::find_if(kinds.begin(), kinds.end(), [&name](const Kind& k) {
+                    return k.name == name;
+                });
 				if (kind == kinds.end()) {
-					kinds.push_back({each->get_shapenum(), each->get_framenum(), each, each->get_quantity()});
+					kinds.push_back({name, each, each->get_quantity()});
 				} else {
 					kind->total += each->get_quantity();
 				}
@@ -12757,7 +12784,7 @@ bool Friend_mode_choose_food() {
 	if (kinds.size() > 1) {
 		std::vector<std::string> labels;
 		for (const Kind& kind : kinds) {
-			labels.push_back(Friend_thing_name(kind.obj) + " (" + std::to_string(kind.total) + ")");
+			labels.push_back(kind.name + " (" + std::to_string(kind.total) + ")");
 		}
 		const int picked = Controller_choose(Qotc_msg(qm::eat_what), labels);
 		if (picked < 0) {

@@ -50,6 +50,8 @@ Doesn't play with 0.9.2: host and guests need 0.9.3.
 - A guest exploring on their own walked straight through traps that
   spring when someone steps near them (in dungeons: skeletons, liches,
   fire fields): only the Avatar set them off. Now guests do too.
+- The eat and feed list showed "bottle" once for every kind of bottle:
+  things with the same name now share one line, with the count added up.
 
 ## 0.9.2, 2026-12-08 (build 372)
 
