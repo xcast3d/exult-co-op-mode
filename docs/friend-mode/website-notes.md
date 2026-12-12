@@ -13,6 +13,13 @@ changelog.html; `npm run build`; then here `web/build.sh` (after the
 native build) and `web/copy-to-site.sh` for `dist/play/`. Commit there;
 the user pushes and uploads.
 
+### 0.9.3 (released 2026-12-12, build 390)
+
+On the site (298017d): cards for Sell your spoils, Wait a while and Dock
+in one press; Selling, Wait and Docking in the guide's Everyday changes,
+Shift+Y and Wait in Leading the party; version 0.9.3 and the changelog
+page; dist/ and play/ at 0.9.3 for the user to push and upload.
+
 ### 0.9.0 to 0.9.2 (released 2026-12-05 to 2026-12-08)
 
 On the site: the shield write-ups and both screenshots (2b03cb8, uploaded),
