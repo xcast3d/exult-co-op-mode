@@ -1580,11 +1580,13 @@ static void Friend_mode_spawn_test_kit() {
 		Friend_test_kit_fill(archery, 597, 0, 1);      // A second bow.
 		Friend_test_kit_fill(archery, 598, 0, 1);      // Crossbow.
 		Friend_test_kit_fill(archery, 647, 0, 1);      // Triple crossbow.
-		Friend_test_kit_fill(archery, 722, 0, 60);     // Arrows.
-		Friend_test_kit_fill(archery, 722, 0, 60);     // More arrows.
+		// A full stack and a few more of each, to ready and merge
+		// (2026-12-12: a guest's stopped at 93 arrows and 75 bolts).
+		Friend_test_kit_fill(archery, 722, 0, 100);    // Arrows.
+		Friend_test_kit_fill(archery, 722, 0, 4);      // More arrows.
 		Friend_test_kit_fill(archery, 556, 0, 20);     // Magic arrows.
-		Friend_test_kit_fill(archery, 723, 0, 60);     // Bolts.
-		Friend_test_kit_fill(archery, 723, 0, 60);     // More bolts.
+		Friend_test_kit_fill(archery, 723, 0, 100);    // Bolts.
+		Friend_test_kit_fill(archery, 723, 0, 4);      // More bolts.
 	}
 	// Every shield, to see each one carried (shield-in-world.md, 2026-11-30).
 	Game_object_shared shields;
@@ -3238,10 +3240,16 @@ static void Friend_mode_perform_guest_move(
 				return refuse_drop("container into itself");
 			}
 		}
-		// Party members can carry only so much.
-		Game_object* holder = container->get_outermost();
-		if (holder->get_flag(Obj_flags::in_party)
-			&& (holder->get_weight() + src->get_weight()) / 10 > holder->get_max_weight()) {
+		// Party members can carry only so much.  What already is the
+		// holder's adds nothing (2026-12-12: it counted twice, so a guest
+		// near its limit couldn't merge or ready its own arrows), and only
+		// the part of a stack that moves counts.
+		Game_object* holder  = container->get_outermost();
+		const bool   carried = !held && src->get_outermost() == holder;
+		const int    whole   = std::max(1, src->get_quantity());
+		const int    adds    = carried ? 0 : src->get_weight() * std::min(quantity, whole) / whole;
+		if (holder->get_flag(Obj_flags::in_party) && adds > 0
+			&& (holder->get_weight() + adds) / 10 > holder->get_max_weight()) {
 			return refuse_drop("too heavy");
 		}
 	} else if (actor->get_tile().distance(dst_tile) > friend_guest_drop_tiles || dst_tile.tz > actor->get_lift() + 5) {
