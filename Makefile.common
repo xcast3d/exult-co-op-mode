@@ -18,6 +18,7 @@ MAIN_OBJS:=actions.o \
 	friendammo.o \
 	friendbattle.o \
 	friendshield.o \
+	frienddock.o \
 	friendclass.o \
 	friendmap.o \
 	friendnet.o \

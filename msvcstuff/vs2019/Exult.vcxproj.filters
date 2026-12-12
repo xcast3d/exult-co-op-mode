@@ -221,6 +221,9 @@
     <ClCompile Include="..\..\friendshield.cc">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\frienddock.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\friendclass.cc">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -866,6 +869,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\friendshield.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\frienddock.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\friendclass.h">

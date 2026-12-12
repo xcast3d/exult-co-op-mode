@@ -28,6 +28,13 @@ both in `--version` and the version files saved with each game.
 
 Doesn't play with 0.9.2: host and guests need 0.9.3.
 
+### Added
+
+- Docking a ship: sailing within about 12 tiles of a pier or shore, a Dock
+  button shows under Hold. It (or Shift+Y, or Shift+Space on the sails)
+  furls the sails, brings the ship in where its gangplank lands, and lowers
+  the plank. No more inching the ship in to find the one spot that works.
+
 ### Fixed
 
 - Guests didn't see fire, poison, sleep and caltrops fields (in caves and

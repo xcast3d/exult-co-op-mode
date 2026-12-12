@@ -70,6 +70,8 @@ EXULTSOURCES =	\
 	friendbattle.cc	\
 	friendshield.cc	\
 	friendshield.h	\
+	frienddock.cc	\
+	frienddock.h	\
 	friendbattle.h	\
 	friendclass.cc	\
 	friendclass.h	\

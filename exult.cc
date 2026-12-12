@@ -69,6 +69,7 @@
 #include "font_map.h"
 #include "qotcmsg.h"
 #include "friendammo.h"
+#include "frienddock.h"
 #include "friendbattle.h"
 #include "friendclass.h"
 #include "friendmap.h"
@@ -903,7 +904,8 @@ static void Friend_mode_paint_maps() {
 			add(guest.actor >= 0 ? gwin->get_npc(guest.actor) : nullptr, player);
 		}
 	}
-	Friend_map_paint(dots, {Friend_mode_hold_button_label()});
+	// Sailing within reach of a dock or shore: Dock, under the other.
+	Friend_map_paint(dots, {Friend_mode_hold_button_label(), Friend_dock_ready() ? Qotc_msg(qm::button_dock) : std::string()});
 }
 
 static void Friend_mode_update_leash_zone(Actor* actor) {
@@ -2413,6 +2415,25 @@ static void Friend_mode_barge_pass() {
 		friend_sent_barge_dir = barge->get_dir();
 		Friend_send_barge(friend_barge_start, friend_sent_barge_at, friend_sent_barge_at, friend_sent_barge_dir);
 	}
+}
+
+// Host: a ship slides to land its gangplank (frienddock.cc) with its sails
+// furled, so it is not the moving barge.  Guests are told it starts, and
+// it counts as stopping: its steps go out as it moves, and its stop once
+// it has been still a moment.
+void Friend_mode_barge_nudged(Barge_object* barge) {
+	if (!barge || friend_session.mode() != Friend_mode_session::Mode::host || !friend_session.connected()
+		|| !friend_world_sent || friend_sent_barge.lock().get() == barge) {
+		return;
+	}
+	friend_item_pass_with_barge = true;    // Its parts as they are, first.
+	Friend_mode_item_pass(true);
+	friend_item_pass_with_barge = false;
+	friend_sent_barge      = weak_from_obj(barge);
+	friend_sent_barge_at   = barge->get_tile();
+	friend_sent_barge_dir  = barge->get_dir();
+	friend_barge_settle_at = SDL_GetTicks() + 1500;
+	Friend_send_barge(friend_barge_start, friend_sent_barge_at, friend_sent_barge_at, friend_sent_barge_dir);
 }
 
 // Guest: the barge whose reference tile is 'at', or null.
@@ -5875,6 +5896,10 @@ static bool Friend_mode_space(bool shift, bool alt) {
 		Friend_mode_target_notice(Qotc_msg(qm::too_far));
 		return true;
 	}
+	if (shift && !alt && GAME_BG && obj->get_shapenum() == 251 && !obj->get_owner() && Friend_dock_ready()) {
+		Friend_dock_now();    // The sails near a shore: Shift+Space docks.
+		return true;
+	}
 	const bool plain = !shift && !alt;
 	// The party's packs: Space, Shift+Space and Alt+Space are the first three
 	// of the thing's actions (as the hint lists them).
@@ -6290,6 +6315,9 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 		break;
 	}
 	if (const unsigned drive = Friend_vehicle_action(obj)) {
+		if (obj->get_shapenum() == 251 && Friend_dock_ready()) {
+			return two(Qotc_msg(drive), Qotc_msg(qm::button_dock), pick_up);    // Shift+Space docks.
+		}
 		return two(Qotc_msg(drive), "", pick_up);
 	}
 	if (const Friend_tool* tool = Friend_tool_for(obj); tool && (tool->craft || !Friend_mode_is_guest())) {
@@ -13162,6 +13190,7 @@ void Friend_mode_keys_page() {
 			{"R", m(qm::keys_r_does)},
 			{m(qm::keys_shift_tab), m(qm::keys_shift_tab_does)},
 			{"Y", m(qm::keys_y_does)},
+			{m(qm::keys_shift_y), m(qm::keys_shift_y_does)},
 			{m(qm::keys_i), m(qm::keys_i_does)},
 			{m(qm::keys_shift_i), m(qm::keys_shift_i_does)},
 			{m(qm::keys_shift_c), m(qm::keys_shift_c_does)},
@@ -15262,6 +15291,118 @@ static void Main_loop_pass(bool input) {
 				cout << line.str() << endl;
 			}
 		}
+		// QOTC_TEST_DOCK=<tiles> (2026-12-12, host and guest; may be
+		// negative): once a guest is in, the host takes the party to
+		// Britain's ship, sets sail, waits for the crew to sit and the
+		// planks to come up, pushes the ship that many tiles east (out from
+		// the pier; negative: west), then presses Dock (frienddock.cc).
+		// "6t": then sails back west and presses Dock under way.
+		// Both sides log the planks and the ship each second.
+		if (const char* push = std::getenv("QOTC_TEST_DOCK"); push && friend_session.connected()
+			&& gwin->get_main_actor() && gwin->get_main_actor()->get_chunk()
+			&& (Friend_mode_is_guest() || !gwin->get_remote_friends().empty())) {
+			static uint32 dock_t0   = 0;
+			static int    dock_step = 0;
+			static uint32 dock_log  = 0;
+			if (!dock_t0) {
+				dock_t0 = ticks;
+			}
+			const uint32 e      = ticks - dock_t0;
+			Main_actor*  avatar = gwin->get_main_actor();
+			auto         nearest = [avatar](int shape) -> Game_object* {
+                Game_object_vector found;
+                avatar->find_nearby(found, shape, 30, 0);
+                return found.empty() ? nullptr : found.front();
+			};
+			if (!Friend_mode_is_guest()) {
+				static const uint32 at[] = {3000, 6000, 8000, 10000, 13000, 16000};
+				// QOTC_TEST_DOCK=manual: only the trip and the deed.
+				const int last = std::strcmp(push, "manual") == 0 ? 1 : 6;
+				while (dock_step < last && e >= at[std::min(dock_step, 5)]) {
+					Game_object* part = nullptr;
+					switch (dock_step) {
+					case 0: {
+						gwin->teleport_party(Tile_coord(982, 1475, 0), false, -1, false);
+						if (Game_object* sails = nearest(251)) {
+							const Game_object_shared deed = Friend_test_kit_create(797, 0);
+							deed->set_quality(sails->get_quality());
+							avatar->add(deed.get(), true);
+						}
+						break;
+					}
+					case 1:    // Set sail: the planks come up.
+						if ((part = nearest(251)) != nullptr) {
+							cout << "Dock test: sails" << endl;
+							part->activate();
+						}
+						break;
+					case 2:
+						break;
+					case 3: {
+						// Wait for the crew to sit: only then do the planks come
+						// up and may the ship move (as for a player).
+						if (nearest(150) != nullptr) {
+							dock_t0 += 500;    // Again in half a second.
+							goto dock_wait;
+						}
+						Game_object*  plank = nearest(781);
+						Barge_object* barge = plank ? Get_barge(plank) : nullptr;
+						if (barge) {
+							const int away = std::atoi(push);    // Tiles east, out from the pier.
+							barge->gather();
+							Friend_mode_barge_nudged(barge);    // Guests follow.
+							for (int i = 0; i < std::abs(away); ++i) {
+								const Tile_coord t     = barge->get_tile();
+								const bool       moved = barge->step(Tile_coord(t.tx + (away < 0 ? -1 : 1), t.ty, t.tz));
+								cout << "Dock test: push " << (moved ? "ok" : "blocked") << endl;
+								Friend_mode_barge_pass();    // Each step to guests.
+							}
+						}
+						break;
+					}
+					case 4:    // QOTC_TEST_DOCK=<n>t: then sail back toward the pier.
+						if (std::strchr(push, 't') != nullptr) {
+							if (Game_object* plank = nearest(781)) {
+								if (Barge_object* barge = Get_barge(plank)) {
+									const Tile_coord t = barge->get_tile();
+									cout << "Dock test: sailing west from " << t.tx << ',' << t.ty << endl;
+									barge->travel_to_tile(Tile_coord(t.tx - 6, t.ty, t.tz), 100);
+									dock_t0 -= 2600;    // Dock in 0.4 s, under way.
+								}
+							}
+						}
+						break;
+					case 5:
+						cout << "Dock test: Dock button " << (Friend_dock_ready() ? "shown" : "not shown") << endl;
+						Friend_dock_now();
+						break;
+					default:
+						break;
+					}
+					++dock_step;
+				}
+			dock_wait:;
+			}
+			if (e - dock_log >= 1000) {
+				dock_log = e;
+				std::ostringstream line;
+				line << "Dock test " << e / 1000 << "s:";
+				for (int shape : {150, 781}) {
+					Game_object_vector found;
+					avatar->find_nearby(found, shape, 40, 0);
+					for (Game_object* each : found) {
+						const Tile_coord t = each->get_tile();
+						line << ' ' << shape << '@' << t.tx << ',' << t.ty << ',' << t.tz;
+					}
+				}
+				if (Game_object* sails = nearest(251)) {
+					if (Barge_object* barge = Get_barge(sails)) {
+						line << " ship@" << barge->get_tile().tx << ',' << barge->get_tile().ty;
+					}
+				}
+				cout << line.str() << endl;
+			}
+		}
 		// QOTC_TEST_SHIP=1 (2026-12-12, host and guest): once a guest is in,
 		// the host takes the party to Britain's ship, sets sail (which raises
 		// the planks), sails, furls and lowers a plank; both sides log the
@@ -15573,6 +15714,7 @@ static void Main_loop_pass(bool input) {
 			Friend_mode_hold_frame();
 			Friend_mode_weather_remark_frame();
 			Friend_ammo_frame();    // Archers pick up spent arrows and bolts.
+			Friend_dock_frame();    // A ship sliding to land its gangplank.
 			Friend_mode_lead_watch_frame();
 			// Leading a companion: the guests' leash (none while the Avatar is played).
 			Actor* led = Friend_mode_led_companion();
@@ -16130,8 +16272,19 @@ static void Handle_event(SDL_Event& event) {
 	}
 	if (!Friend_mode_is_guest() && !friend_chat_active && event.type == SDL_EVENT_KEY_DOWN
 		&& event.key.key == SDLK_Y && !event.key.repeat
-		&& !(event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) && !Notebook_gump::get_instance()) {
+		&& !(event.key.mod & (SDL_KMOD_SHIFT | SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI))
+		&& !Notebook_gump::get_instance()) {
 		Friend_mode_hold_or_follow();    // Y: the party holds, or follows again.
+		return;
+	}
+	if (!Friend_mode_is_guest() && !friend_chat_active && event.type == SDL_EVENT_KEY_DOWN
+		&& event.key.key == SDLK_Y && !event.key.repeat && (event.key.mod & SDL_KMOD_SHIFT)
+		&& !(event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) && !Notebook_gump::get_instance()) {
+		// Shift+Y: dock, while the Dock button (under Hold) shows.  Every
+		// letter was taken (2026-12-12: R runs or walks).
+		if (!Friend_dock_now()) {
+			Mouse::mouse()->flash_shape(Mouse::redx);
+		}
 		return;
 	}
 	if (Friend_mode_is_guest() && friend_session.connected() && !friend_chat_active
@@ -16297,6 +16450,12 @@ static void Handle_event(SDL_Event& event) {
 			} else {
 				Friend_mode_hold_or_follow();
 			}
+			break;
+		}
+		if (event.button.button == 1 && Friend_map_dock_button_at(event.button.x, event.button.y)
+			&& !Friend_gump_over_screen(event.button.x, event.button.y)) {
+			friend_button_pressed = true;    // Its button-up does nothing else.
+			Friend_dock_now();
 			break;
 		}
 		if (event.button.button == 1 && Friend_mode_kick_click(event.button.x, event.button.y)) {
@@ -16564,6 +16723,13 @@ static void Handle_event(SDL_Event& event) {
 				Friend_mode_hold_button_hint();
 			}
 			over = now;
+			static bool over_dock = false;    // And the dock button.
+			const bool  dock_now  = Friend_map_dock_button_at(event.motion.x, event.motion.y)
+								 && !Friend_gump_over_screen(event.motion.x, event.motion.y);
+			if (dock_now && !over_dock) {
+				Friend_mode_context_line(Friend_with_key(Qotc_msg(qm::dock_ship), Qotc_msg(qm::keys_shift_y)));
+			}
+			over_dock = dock_now;
 		}
 
 		Mouse::mouse()->move(mx, my);

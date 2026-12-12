@@ -29,6 +29,7 @@ extern bool Friend_minimap_large;
 // without it), an alternative to Y.  'label' empty: not shown.
 struct Friend_map_button {
 	std::string label;    // "Hold", "Follow"...
+	std::string dock;     // "Dock" under it while sailing near a shore; empty: not shown.
 };
 
 // Draw the corner minimap over the game view, if it is on, and the button.
@@ -38,6 +39,8 @@ void Friend_map_hide();
 // Is the screen point (an event's, after SDL_ConvertEventToRenderCoordinates)
 // on the button?
 bool Friend_map_button_at(float sx, float sy);
+// On the dock button?
+bool Friend_map_dock_button_at(float sx, float sy);
 // How far down from the top of the view the minimap and the button reach,
 // in HUD pixels (0 with neither), for what goes under them (the skill bar).
 int Friend_map_top_right_height();

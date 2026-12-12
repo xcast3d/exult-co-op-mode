@@ -482,6 +482,8 @@ constexpr unsigned no_skill_bar             = 0x1C22;    // No skill bar (Game m
 constexpr unsigned ring_skills              = 0x1C23;    // Skills
 constexpr unsigned ring_utilities           = 0x1C24;    // Utilities
 constexpr unsigned turn_the_page            = 0x1C25;    // Turn the page: %1 / %2
+constexpr unsigned button_dock              = 0x1C26;    // Dock
+constexpr unsigned dock_ship                = 0x1C27;    // Bring the ship in and lower the gangplank
 // The party's formation, 0x1C30-0x1C3F.
 constexpr unsigned formation                = 0x1C30;    // Change Party Formation
 constexpr unsigned formation_pad_held       = 0x1C31;    // Change Position (D-pad)  Confirm (%s)
@@ -666,6 +668,8 @@ constexpr unsigned lobby_cant_open          = 0x1D4E;    // Could not open the l
 constexpr unsigned lobby_unreachable_why    = 0x1D4F;    // Could not reach the lobby (%s)
 constexpr unsigned lobby_closed_connection  = 0x1D50;    // The lobby closed the connection
 constexpr unsigned lobby_browser_code       = 0x1D51;    // In a browser, join with the host's lobby code
+constexpr unsigned keys_shift_y             = 0x1D52;    // Shift+Y
+constexpr unsigned keys_shift_y_does        = 0x1D53;    // Dock the ship, near a pier or shore
 }
 
 // Class skills.  A skill's name and description come from its id (the one

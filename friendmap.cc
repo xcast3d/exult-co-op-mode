@@ -168,14 +168,20 @@ int  map_layer = -1;
 bool map_shown = false;
 int  map_bottom = -1;    // Where the minimap ends on screen, while shown.
 
-// The hold / follow button: its own layer, at the HUD's scale like the map.
-int         button_layer = -1;
-bool        button_shown = false;
-std::string button_drawn;               // The label it has.
-int         button_rect[4] = {0, 0, 0, 0};    // On screen: x, y, w, h.
-constexpr int button_min_w = 46;        // Game pixels, before the HUD's scale ("Follow" fits).
-int           button_w     = button_min_w;    // Wider for a longer label (a translation's).
-constexpr int button_h = 13;
+// The hold / follow button, and the dock button under it while sailing
+// near a shore: each its own layer, at the HUD's scale like the map.
+struct Corner_button {
+	const char* name;                       // The layer's.
+	int         layer   = -1;
+	bool        shown   = false;
+	std::string drawn;                      // The label it has.
+	int         rect[4] = {0, 0, 0, 0};     // On screen: x, y, w, h.
+	int         w;                          // Wider for a longer label (a translation's).
+};
+constexpr int button_min_w = 46;    // Game pixels, before the HUD's scale ("Follow" fits).
+constexpr int button_h     = 13;
+Corner_button hold_button{"Hold button", -1, false, {}, {0, 0, 0, 0}, button_min_w};
+Corner_button dock_button{"Dock button", -1, false, {}, {0, 0, 0, 0}, button_min_w};
 
 void hide_corner_map() {
 	Game_window* gwin = Game_window::get_instance();
@@ -187,81 +193,87 @@ void hide_corner_map() {
 	map_bottom = -1;
 }
 
-void hide_button() {
+void hide_button(Corner_button& button) {
 	Game_window* gwin = Game_window::get_instance();
-	if (button_layer >= 0 && button_shown) {
-		gwin->layer_set_visible(button_layer, false);
+	if (button.layer >= 0 && button.shown) {
+		gwin->layer_set_visible(button.layer, false);
 		gwin->set_painted();
 	}
-	button_shown = false;
+	button.shown = false;
 }
 
-// Exult's drawn button (as Basic_button's colours) with the label.
-void paint_button(const std::string& label) {
+// Exult's drawn button (as Basic_button's colours) with the label, its top
+// at 'top' on screen (-1: the top-right corner).  Returns its bottom.
+int paint_button(Corner_button& button, const std::string& label, int top) {
 	Game_window* gwin = Game_window::get_instance();
 	auto         font = fontManager.get_font("SMALL_BLACK_FONT");
 	// As wide as its label needs, growing to the left; never narrower than
 	// "Follow"'s.  A new width needs a new layer.
 	const int width = std::max(button_min_w, font ? font->get_text_width(label.c_str()) + 10 : 0);
-	if (button_layer >= 0 && width != button_w) {
-		gwin->destroy_layer(button_layer);
-		button_layer = -1;
-		button_shown = false;
-		button_rect[2] = 0;
+	if (button.layer >= 0 && width != button.w) {
+		gwin->destroy_layer(button.layer);
+		button.layer   = -1;
+		button.shown   = false;
+		button.rect[2] = 0;
 	}
-	button_w = width;
-	if (button_layer < 0) {
-		button_layer = gwin->create_layer("Hold button", button_w, button_h, 255, 0, minimap_layer_z);    // As the map.
-		if (button_layer < 0) {
-			return;
+	button.w = width;
+	if (button.layer < 0) {
+		button.layer = gwin->create_layer(button.name, button.w, button_h, 255, 0, minimap_layer_z);    // As the map.
+		if (button.layer < 0) {
+			return top;
 		}
-		gwin->layer_set_ui_kind(button_layer, Image_window::UiLayerHudGumps);
-		button_drawn.clear();
+		gwin->layer_set_ui_kind(button.layer, Image_window::UiLayerHudGumps);
+		button.drawn.clear();
 	}
-	if (label != button_drawn) {
-		Image_buffer8* buffer = gwin->get_layer_ibuf(button_layer);
+	if (label != button.drawn) {
+		Image_buffer8* buffer = gwin->get_layer_ibuf(button.layer);
 		if (!buffer) {
-			return;
+			return top;
 		}
 		constexpr int background = 140;    // Basic_button's colours.
 		buffer->clear_clip();
 		buffer->fill8(0);    // The black edge.
-		buffer->draw_beveled_box(1, 1, button_w - 2, button_h - 2, 1, background, background - 2, background - 2,
+		buffer->draw_beveled_box(1, 1, button.w - 2, button_h - 2, 1, background, background - 2, background - 2,
 								 background + 3, background + 4, background + 1);
 		if (font) {
 			// Fonts paint into the current render target.
 			Image_buffer8* prev = gwin->push_render_target(buffer);
-			const int      x    = (button_w - font->get_text_width(label.c_str())) / 2;
+			const int      x    = (button.w - font->get_text_width(label.c_str())) / 2;
 			const int      y    = (button_h - font->get_text_height()) / 2;
 			font->paint_text(buffer, label.c_str(), x, y);
 			gwin->pop_render_target(prev);
 		}
-		gwin->layer_set_dirty(button_layer);
-		button_drawn = label;
+		gwin->layer_set_dirty(button.layer);
+		button.drawn = label;
 		gwin->set_painted();
 	}
-	// Under the minimap, or in the top-right corner without it.
 	Image_window* iwin = gwin->get_win();
 	const float   f    = iwin->get_ui_scale_factor(Image_window::UiLayerHudGumps);
 	int           sx;
 	int           sy;
 	iwin->game_to_screen(gwin->get_width() - 5, 5, false, sx, sy);
-	const int dw  = static_cast<int>(button_w * f);
-	const int dh  = static_cast<int>(button_h * f);
-	const int top = map_bottom >= 0 ? map_bottom + static_cast<int>(3 * f) : sy;
-	if (button_rect[0] != sx - dw || button_rect[1] != top || button_rect[2] != dw || button_rect[3] != dh) {
-		button_rect[0] = sx - dw;
-		button_rect[1] = top;
-		button_rect[2] = dw;
-		button_rect[3] = dh;
-		gwin->layer_set_dest(button_layer, sx - dw, top, dw, dh);
+	const int dw = static_cast<int>(button.w * f);
+	const int dh = static_cast<int>(button_h * f);
+	const int at = top >= 0 ? top : sy;
+	if (button.rect[0] != sx - dw || button.rect[1] != at || button.rect[2] != dw || button.rect[3] != dh) {
+		button.rect[0] = sx - dw;
+		button.rect[1] = at;
+		button.rect[2] = dw;
+		button.rect[3] = dh;
+		gwin->layer_set_dest(button.layer, sx - dw, at, dw, dh);
 		gwin->set_painted();
 	}
-	if (!button_shown) {
-		gwin->layer_set_visible(button_layer, true);
-		button_shown = true;
+	if (!button.shown) {
+		gwin->layer_set_visible(button.layer, true);
+		button.shown = true;
 		gwin->set_painted();
 	}
+	return at + dh;
+}
+
+bool button_at(const Corner_button& button, float sx, float sy) {
+	return button.shown && sx >= button.rect[0] && sy >= button.rect[1] && sx < button.rect[0] + button.rect[2]
+		   && sy < button.rect[1] + button.rect[3];
 }
 
 void paint_corner_map(const std::vector<Friend_map_dot>& dots) {
@@ -364,7 +376,8 @@ void paint_corner_map(const std::vector<Friend_map_dot>& dots) {
 
 void Friend_map_hide() {
 	hide_corner_map();
-	hide_button();
+	hide_button(hold_button);
+	hide_button(dock_button);
 }
 
 void Friend_map_paint(const std::vector<Friend_map_dot>& dots, const Friend_map_button& button) {
@@ -377,11 +390,19 @@ void Friend_map_paint(const std::vector<Friend_map_dot>& dots, const Friend_map_
 	} else {
 		hide_corner_map();
 	}
-	if (!button.label.empty() && !gwin->is_in_exult_menu()) {
-		paint_button(button.label);
-	} else {
-		hide_button();
-	}
+	// Under the minimap, or in the top-right corner without it; the dock
+	// button under the other.
+	const float gap    = 3 * gwin->get_win()->get_ui_scale_factor(Image_window::UiLayerHudGumps);
+	int         bottom = map_bottom;
+	auto        place  = [&](Corner_button& which, const std::string& label) {
+        if (label.empty() || gwin->is_in_exult_menu()) {
+            hide_button(which);
+            return;
+        }
+        bottom = paint_button(which, label, bottom >= 0 ? bottom + static_cast<int>(gap) : -1);
+	};
+	place(hold_button, button.label);
+	place(dock_button, button.dock);
 }
 
 int Friend_map_top_right_height() {
@@ -389,13 +410,18 @@ int Friend_map_top_right_height() {
 	if (map_shown) {
 		height = 5 + static_cast<int>((12 * cells + 2) * (Friend_minimap_large ? 1.5f : 1.0f));
 	}
-	if (button_shown) {
-		height = (height ? height + 3 : 5) + button_h;
+	for (const Corner_button* each : {&hold_button, &dock_button}) {
+		if (each->shown) {
+			height = (height ? height + 3 : 5) + button_h;
+		}
 	}
 	return height;
 }
 
 bool Friend_map_button_at(float sx, float sy) {
-	return button_shown && sx >= button_rect[0] && sy >= button_rect[1] && sx < button_rect[0] + button_rect[2]
-		   && sy < button_rect[1] + button_rect[3];
+	return button_at(hold_button, sx, sy);
+}
+
+bool Friend_map_dock_button_at(float sx, float sy) {
+	return button_at(dock_button, sx, sy);
 }

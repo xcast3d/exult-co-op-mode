@@ -36,6 +36,7 @@
 #include "effects.h"
 #include "egg.h"
 #include "exult.h"
+#include "frienddock.h"
 #include "find_nearby.h"
 #include "frflags.h"
 #include "frusefun.h"
@@ -1006,6 +1007,10 @@ void Game_object::activate(int event) {
 	}
 	// Quest of the Companions' keyring has no script: used, it tries its keys.
 	if (event == Usecode_machine::double_click && Friend_keyring_activate(this)) {
+		return;
+	}
+	// A ship's raised gangplank: the ship first slides to where it lands.
+	if (event == Usecode_machine::double_click && Friend_dock_plank(this)) {
 		return;
 	}
 
