@@ -586,6 +586,19 @@ static void Friend_mode_announce(const Qotc_note& note, int except = -1) {
 	}
 }
 
+// A worn Ring of Regeneration crumbles (its script, 1 in 100 per heal):
+// everyone is told whose.
+void Friend_ring_crumbles(Game_object* ring) {
+	if (!GAME_BG || !ring || ring->get_shapenum() != 298 || Friend_mode_is_guest()) {
+		return;
+	}
+	Actor* wearer = ring->get_owner() ? ring->get_outermost()->as_actor() : nullptr;
+	if (!wearer) {
+		return;
+	}
+	Friend_mode_announce(Qotc_note(qm::ring_crumbles, {wearer->get_name()}));
+}
+
 static std::string Friend_mode_actor_name(int npc_num) {
 	Actor* actor = gwin->get_npc(npc_num);
 	return actor ? actor->get_name() : std::string(Qotc_msg(qm::a_companion));
@@ -1546,6 +1559,19 @@ static void Friend_mode_spawn_test_kit() {
 		Friend_test_kit_fill(magic, 835, 0, 1);    // Magic gauntlets.
 		Friend_test_kit_fill(magic, 663, 0, 1);    // Magic shield.
 		Friend_test_kit_fill(magic, 547, 0, 1);    // Magic sword.
+		Friend_test_kit_fill(magic, 298, 0, 1);    // Ring of Regeneration (2026-12-12).
+		Friend_test_kit_fill(magic, 298, 0, 1);    // And one for a guest.
+	}
+	// QOTC_TEST_CRUMBLE=1: a Ring of Regeneration crumbles at its first heal
+	// (usecode/intrinsics.cc), so the party is hurt a little to need one.
+	if (std::getenv("QOTC_TEST_CRUMBLE")) {
+		Actor*    party[10];
+		const int members = gwin->get_party(&party[0], 1);
+		for (int i = 0; i < members; ++i) {
+			if (party[i] && !party[i]->is_dead()) {
+				party[i]->reduce_health(5, Weapon_data::normal_damage);
+			}
+		}
 	}
 	// Bows, crossbows and their ammunition, for the ammo pickup (2026-11-30).
 	Game_object_shared archery;

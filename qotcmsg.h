@@ -670,6 +670,7 @@ constexpr unsigned lobby_closed_connection  = 0x1D50;    // The lobby closed the
 constexpr unsigned lobby_browser_code       = 0x1D51;    // In a browser, join with the host's lobby code
 constexpr unsigned keys_shift_y             = 0x1D52;    // Shift+Y
 constexpr unsigned keys_shift_y_does        = 0x1D53;    // Dock the ship, near a pier or shore
+constexpr unsigned ring_crumbles            = 0x1D54;    // %s's Ring of Regeneration crumbles away
 }
 
 // Class skills.  A skill's name and description come from its id (the one

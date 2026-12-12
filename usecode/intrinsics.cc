@@ -270,7 +270,13 @@ USECODE_INTRINSIC(die_roll) {
 		low           = high;
 		high          = tmp;
 	}
-	const int     val = (rand() % (high - low + 1)) + low;
+	int val = (rand() % (high - low + 1)) + low;
+#ifdef FRIEND_TEST_KEYS
+	// QOTC_TEST_CRUMBLE=1: the Ring of Regeneration's 1 in 100 comes up.
+	if (std::getenv("QOTC_TEST_CRUMBLE") && frame && frame->function && frame->function->id == 0x12A) {
+		val = low;
+	}
+#endif
 	Usecode_value u(val);
 	return u;
 }
@@ -2471,7 +2477,14 @@ USECODE_INTRINSIC(get_container) {
 
 USECODE_INTRINSIC(remove_item) {
 	// Think it's 'delete object'.
-	remove_item(get_item(parms[0]));
+	Game_object* obj = get_item(parms[0]);
+	// Quest of the Companions: a Ring of Regeneration's own script (0x12A)
+	// crumbling it, 1 in 100 per heal, is said (2026-12-12; it went with no
+	// word).
+	if (obj && frame && frame->function && frame->function->id == 0x12A) {
+		Friend_ring_crumbles(obj);
+	}
+	remove_item(obj);
 	modified_map = true;
 	return no_ret;
 }

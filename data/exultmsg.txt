@@ -2118,3 +2118,4 @@
 0x1D51:In a browser, join with the host's lobby code
 0x1D52:Shift+Y
 0x1D53:Dock the ship, near a pier or shore
+0x1D54:%s's Ring of Regeneration crumbles away

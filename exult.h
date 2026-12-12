@@ -87,6 +87,8 @@ bool Friend_keyring_drop(Game_object* ring, Game_object* key);
 bool Friend_keyring_activate(Game_object* ring);
 // A key's script got a keyring as its target: the key goes onto it.
 bool Friend_key_onto_keyring(Game_object* key, Game_object* target);
+// A worn Ring of Regeneration crumbles: everyone is told whose.
+void Friend_ring_crumbles(Game_object* ring);
 // The key to 'target' from a keyring carried: false if none has it.
 bool Friend_keyring_try_on(Game_object* target);
 

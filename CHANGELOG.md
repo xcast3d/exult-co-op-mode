@@ -42,6 +42,8 @@ Doesn't play with 0.9.2: host and guests need 0.9.3.
 - A ship's gangplank vanished for guests once the ship set sail.
 - Using a key and then clicking the keyring did nothing: the key now goes
   onto the ring, as in the Keyring mod.
+- A Ring of Regeneration that crumbled away (a 1 in 100 chance each time
+  it heals) went without a word: now every player is told whose it was.
 
 ## 0.9.2, 2026-12-08 (build 372)
 
