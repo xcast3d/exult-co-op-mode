@@ -24,7 +24,7 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
-## Unreleased (0.9.3)
+## 0.9.3, 2026-12-12 (build 390)
 
 Doesn't play with 0.9.2: host and guests need 0.9.3.
 
