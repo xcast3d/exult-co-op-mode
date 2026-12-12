@@ -872,10 +872,11 @@ bool Egg_object::is_active(
 	}
 	auto cri = static_cast<Egg_criteria>(get_criteria());
 	// Friend Mode: a guest's companion hatches monster eggs as the Avatar
-	// would, so creatures appear wherever a player walks.  Other eggs
-	// (scripts, music, weather) stay the Avatar's.
+	// would, so creatures appear wherever a player walks, and trips the
+	// traps' buttons (2026-12-12: a guest exploring alone walked through
+	// them).  Other eggs (scripts, music, weather) stay the Avatar's.
 	const bool avatar_like = obj == gwin->get_main_actor()
-							 || (type == monster && gwin->is_remote_friend(obj));
+							 || ((type == monster || type == button) && gwin->is_remote_friend(obj));
 
 	const int deltaz = tz - get_lift();
 	switch (cri) {

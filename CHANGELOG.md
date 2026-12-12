@@ -47,6 +47,9 @@ Doesn't play with 0.9.2: host and guests need 0.9.3.
 - A guest whose companion carried a lot couldn't merge their own arrows
   or bolts, and readying stopped short (93 arrows, 75 bolts): what they
   already carried was counted twice against their weight limit.
+- A guest exploring on their own walked straight through traps that
+  spring when someone steps near them (in dungeons: skeletons, liches,
+  fire fields): only the Avatar set them off. Now guests do too.
 
 ## 0.9.2, 2026-12-08 (build 372)
 
