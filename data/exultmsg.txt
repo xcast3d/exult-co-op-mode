@@ -2119,3 +2119,13 @@
 0x1D52:Shift+Y
 0x1D53:Dock the ship, near a pier or shore
 0x1D54:%s's Ring of Regeneration crumbles away
+0x1D55:Wait
+0x1D56:Wait how long?
+0x1D57:1 hour
+0x1D58:%s hours
+0x1D59:Until morning
+0x1D5A:Until evening
+0x1D5B:Not with enemies about
+0x1D5C:Not while sailing
+0x1D5D:It is now %s am
+0x1D5E:It is now %s pm

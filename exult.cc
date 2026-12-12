@@ -5881,6 +5881,69 @@ bool Friend_mode_try_keys_on_pick() {
 	return true;
 }
 
+// Wait (2026-12-12): the Avatar passes time without a bed, picking itself
+// and pressing Shift+Space.  The host's (or a single player's) only, as
+// sleep is; guests get the new time with the clock.
+static bool Friend_may_wait(const Actor* own) {
+	return own && own == gwin->get_main_actor() && !Friend_mode_is_guest();
+}
+
+static void Friend_mode_wait() {
+	Main_actor* avatar = gwin->get_main_actor();
+	if (!avatar || avatar->is_dead() || !avatar->can_act()) {
+		return;
+	}
+	if (gwin->get_moving_barge()) {
+		Friend_mode_target_notice(Qotc_msg(qm::cant_wait_sailing));
+		return;
+	}
+	// Not in a fight, nor with anyone hostile about (as for sleep).
+	bool foes = gwin->in_combat();
+	if (!foes) {
+		Actor_vector near;
+		avatar->find_nearby_actors(near, c_any_shapenum, 20);
+		for (Actor* each : near) {
+			if (!each->is_dead() && Friend_is_hostile_target(avatar, each)) {
+				foes = true;
+				break;
+			}
+		}
+	}
+	if (foes) {
+		Friend_mode_target_notice(Qotc_msg(qm::cant_wait_enemies));
+		return;
+	}
+	const std::vector<std::string> labels{Qotc_msg(qm::wait_one_hour), Qotc_msg(qm::wait_hours, "2"),
+										  Qotc_msg(qm::wait_hours, "4"), Qotc_msg(qm::wait_until_morning),
+										  Qotc_msg(qm::wait_until_evening)};
+	const int picked = Controller_choose(Qotc_msg(qm::wait_how_long), labels);
+	if (picked < 0) {
+		return;
+	}
+	Game_clock* clock = gwin->get_clock();
+	const int   now   = clock->get_hour() * 60 + clock->get_minute();
+	auto        until = [now](int hour) {
+        const int left = (hour * 60 - now + 24 * 60) % (24 * 60);
+        return left ? left : 24 * 60;
+	};
+	static const int hours[] = {1, 2, 4};
+	const int minutes = picked < 3 ? hours[picked] * 60 : until(picked == 3 ? 6 : 18);
+	// As the game's sleep: fade out, the clock on (NPCs to their new
+	// schedules), fade back in.
+	constexpr int fade_cycles = 20;
+	gwin->get_pal()->fade(fade_cycles, 0);
+	clock->increment(minutes);
+	gwin->set_all_dirty();
+	gwin->paint();
+	clock->reset_palette();
+	gwin->get_pal()->fade(fade_cycles, 1);
+	// "It is now 6 pm": whole sentences, so each player reads it in their
+	// own language; only the hour (1-12) travels.
+	const int hour = clock->get_hour();
+	Friend_mode_announce(Qotc_note(hour < 12 ? qm::waited_until_am : qm::waited_until_pm,
+								   {std::to_string(hour % 12 == 0 ? 12 : hour % 12)}));
+}
+
 static bool Friend_mode_space(bool shift, bool alt) {
 	Actor*                   own    = gwin->get_controlled_actor();
 	Actor*                   target = gwin->get_action_target();
@@ -5908,7 +5971,11 @@ static bool Friend_mode_space(bool shift, bool alt) {
 	}
 	// People (2026-10-26).  Oneself: Space views one's character.
 	if (!thing && target == own) {
-		own->show_inventory();
+		if (shift && Friend_may_wait(own)) {
+			Friend_mode_wait();    // Shift+Space on oneself, the Avatar: Wait.
+		} else {
+			own->show_inventory();
+		}
 		return true;
 	}
 	// The party (the Avatar too): Shift+Space views their character; Space
@@ -6257,7 +6324,7 @@ static std::string Friend_space_hint_line(Friend_hint_parts& parts) {
 	// Space talks and Shift+Space views theirs; anyone else, Space talks
 	// and Shift+Space attacks (combat mode coming on by itself).
 	if (!thing && target == own) {
-		return two(Qotc_msg(qm::view_character), "");
+		return two(Qotc_msg(qm::view_character), Friend_may_wait(own) ? Qotc_msg(qm::wait) : "");
 	}
 	if (!thing) {
 		if (!gwin->in_combat()) {

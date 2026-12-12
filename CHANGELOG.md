@@ -30,6 +30,10 @@ Doesn't play with 0.9.2: host and guests need 0.9.3.
 
 ### Added
 
+- Wait: pick yourself as the Avatar and press Shift+Space (the hint shows
+  it) to pass 1, 2 or 4 hours, or wait until morning or evening, without
+  a bed. Townsfolk move on to where they'd be by then, and everyone is
+  told the new time. Not in a fight, with enemies about, or while sailing.
 - Docking a ship: sailing within about 12 tiles of a pier or shore, a Dock
   button shows under Hold. It (or Shift+Y, or Shift+Space on the sails)
   furls the sails, brings the ship in where its gangplank lands, and lowers

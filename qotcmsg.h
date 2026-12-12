@@ -671,6 +671,16 @@ constexpr unsigned lobby_browser_code       = 0x1D51;    // In a browser, join w
 constexpr unsigned keys_shift_y             = 0x1D52;    // Shift+Y
 constexpr unsigned keys_shift_y_does        = 0x1D53;    // Dock the ship, near a pier or shore
 constexpr unsigned ring_crumbles            = 0x1D54;    // %s's Ring of Regeneration crumbles away
+constexpr unsigned wait                     = 0x1D55;    // Wait
+constexpr unsigned wait_how_long            = 0x1D56;    // Wait how long?
+constexpr unsigned wait_one_hour            = 0x1D57;    // 1 hour
+constexpr unsigned wait_hours               = 0x1D58;    // %s hours
+constexpr unsigned wait_until_morning       = 0x1D59;    // Until morning
+constexpr unsigned wait_until_evening       = 0x1D5A;    // Until evening
+constexpr unsigned cant_wait_enemies        = 0x1D5B;    // Not with enemies about
+constexpr unsigned cant_wait_sailing        = 0x1D5C;    // Not while sailing
+constexpr unsigned waited_until_am          = 0x1D5D;    // It is now %s am
+constexpr unsigned waited_until_pm          = 0x1D5E;    // It is now %s pm
 }
 
 // Class skills.  A skill's name and description come from its id (the one
