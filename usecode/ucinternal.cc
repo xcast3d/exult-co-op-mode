@@ -42,6 +42,7 @@
 #include "effects.h"
 #include "egg.h"
 #include "exult.h"
+#include "qotcmsg.h"
 #include "fnames.h"
 #include "font_map.h"
 #include "game.h"
@@ -1817,6 +1818,21 @@ const char* Usecode_internal::get_user_choice() {
 int Usecode_internal::get_user_choice_num() {
 	delete[] user_choice;
 	user_choice = nullptr;
+	// Friend Mode (2026-12-12): "sell" with the merchants who buy, in their
+	// own conversation's list (the one with "bye"), before "bye".  The game's
+	// script never sees it: choosing it runs the sale here, then asks again.
+	int seller = -1;
+	if (!friend_selling && !friend_shopper && !call_stack.empty() && call_stack.front()->function
+		&& conv->locate_answer("bye") >= 0) {
+		const int id = call_stack.front()->function->id;
+		if (id > 0x400 && id < 0x500 && Friend_buys_from_party(id - 0x400)) {
+			seller = id - 0x400;
+		}
+	}
+	const std::string sell = seller >= 0 ? Qotc_msg(qm::sell) : std::string();
+	if (seller >= 0) {
+		conv->insert_answer(sell, "bye");
+	}
 	conv->show_avatar_choices();
 	int x;
 	int y;    // Get click.
@@ -1862,7 +1878,61 @@ int Usecode_internal::get_user_choice_num() {
 	conv->clear_avatar_choices();
 	// Store ->answer string.
 	user_choice = newstrdup(conv->get_answer(choice_num));
+	if (seller >= 0) {
+		const int at = conv->locate_answer(sell.c_str());
+		conv->remove_own_answer(sell);
+		if (choice_num == at) {
+			friend_sell_to(seller);
+			return get_user_choice_num();
+		}
+		if (at >= 0 && choice_num > at) {
+			--choice_num;
+		}
+	}
 	return choice_num;    // Return choice #.
+}
+
+/*
+ *  Friend Mode (2026-12-12): sell to a merchant, one at a time, from a
+ *  list of what the party carries that they buy.  The gold goes to the
+ *  party as the game's own sales pay it.
+ */
+
+void Usecode_internal::friend_sell_to(int npc_num) {
+	friend_selling = true;
+	conv->push_answers();
+	std::string said = Qotc_msg(qm::sell_what);
+	bool        sold = false;
+	for (;;) {
+		const std::vector<Friend_sale_offer> offers = Friend_sale_offers(npc_num);
+		if (offers.empty()) {
+			conv->show_npc_message(sold ? said.c_str() : Qotc_msg(qm::sell_none));
+			break;
+		}
+		conv->show_npc_message(said.c_str());
+		conv->clear_answers();
+		for (const Friend_sale_offer& offer : offers) {
+			conv->insert_answer(offer.label, "");
+		}
+		conv->insert_answer(Qotc_msg(qm::sell_nothing), "");
+		const int picked = get_user_choice_num();
+		if (picked < 0 || picked >= static_cast<int>(offers.size())) {
+			break;
+		}
+		const Friend_sale_offer& offer = offers[picked];
+		Friend_sale_take(offer.obj);
+		Usecode_value gold(offer.price);
+		Usecode_value shape(644);
+		Usecode_value qual(c_any_qual);
+		Usecode_value frame(c_any_framenum);
+		Usecode_value temporary(false);
+		add_party_items(gold, shape, qual, frame, temporary);
+		sold = true;
+		const bool more = Friend_sale_offers(npc_num).size() > 0;
+		said = Qotc_msg(more ? qm::sell_paid_more : qm::sell_paid, {std::to_string(offer.price)});
+	}
+	conv->pop_answers();
+	friend_selling = false;
 }
 
 /*

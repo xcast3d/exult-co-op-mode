@@ -681,6 +681,14 @@ constexpr unsigned cant_wait_enemies        = 0x1D5B;    // Not with enemies abo
 constexpr unsigned cant_wait_sailing        = 0x1D5C;    // Not while sailing
 constexpr unsigned waited_until_am          = 0x1D5D;    // It is now %s am
 constexpr unsigned waited_until_pm          = 0x1D5E;    // It is now %s pm
+constexpr unsigned sell                     = 0x1D5F;    // sell
+constexpr unsigned sell_what                = 0x1D60;    // "What wouldst thou sell?"
+constexpr unsigned sell_none                = 0x1D61;    // "Thou hast nothing I would buy."
+constexpr unsigned sell_paid_more           = 0x1D62;    // "Here are %s gold for it. Anything else?"
+constexpr unsigned sell_paid                = 0x1D63;    // "Here are %s gold for it."
+constexpr unsigned sell_nothing             = 0x1D64;    // nothing
+constexpr unsigned sell_offer               = 0x1D65;    // %s: %s gold
+constexpr unsigned sell_offer_many          = 0x1D66;    // %s (%s): %s gold each
 }
 
 // Class skills.  A skill's name and description come from its id (the one

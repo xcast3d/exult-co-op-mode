@@ -2129,3 +2129,11 @@
 0x1D5C:Not while sailing
 0x1D5D:It is now %s am
 0x1D5E:It is now %s pm
+0x1D5F:sell
+0x1D60:"What wouldst thou sell?"
+0x1D61:"Thou hast nothing I would buy."
+0x1D62:"Here are %s gold for it. Anything else?"
+0x1D63:"Here are %s gold for it."
+0x1D64:nothing
+0x1D65:%s: %s gold
+0x1D66:%s (%s): %s gold each

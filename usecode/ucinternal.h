@@ -421,6 +421,8 @@ class Usecode_internal : public Usecode_machine {
 	void              set_book(Text_gump* b);    // Set book/scroll to display.
 	const char*       get_user_choice();         // Get user's choice.
 	int               get_user_choice_num();
+	bool              friend_selling = false;    // In the sell list (no "sell" in it).
+	void              friend_sell_to(int npc_num);
 	void              clear_usevars();
 	void              read_usevars();    // Read static variables.
 	Usecode_function* find_function(int funcid);

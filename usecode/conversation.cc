@@ -1103,6 +1103,14 @@ int Conversation::locate_answer(const char* str) {
 	return -1;
 }
 
+void Conversation::insert_answer(const std::string& str, const char* before) {
+	if (std::find(answers.begin(), answers.end(), str) != answers.end()) {
+		return;
+	}
+	auto at = std::find(answers.begin(), answers.end(), std::string(before));
+	answers.insert(at, str);
+}
+
 void Conversation::push_answers() {
 	answer_stack.push_front(answers);
 	answers.clear();

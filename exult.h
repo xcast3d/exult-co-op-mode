@@ -89,6 +89,21 @@ bool Friend_keyring_activate(Game_object* ring);
 bool Friend_key_onto_keyring(Game_object* key, Game_object* target);
 // A worn Ring of Regeneration crumbles: everyone is told whose.
 void Friend_ring_crumbles(Game_object* ring);
+// Selling (2026-12-12): weapon, armour and jewelry merchants buy back what
+// they sell, at half their price, in the Avatar's conversation (the host's
+// or a single player's).  One kind the party carries, and an example of it.
+struct Friend_sale_offer {
+	Game_object* obj;      // One to sell: never one readied or worn.
+	int          price;    // Gold for one.
+	int          count;    // How many the party has to sell.
+	std::string  label;    // "sword: 25 gold".
+};
+// True if 'npc_num' buys from the party in this conversation.
+bool Friend_buys_from_party(int npc_num);
+// What the party carries that 'npc_num' buys.
+std::vector<Friend_sale_offer> Friend_sale_offers(int npc_num);
+// Takes one of 'obj' from the party (the gold is the caller's).
+void Friend_sale_take(Game_object* obj);
 // The key to 'target' from a keyring carried: false if none has it.
 bool Friend_keyring_try_on(Game_object* target);
 

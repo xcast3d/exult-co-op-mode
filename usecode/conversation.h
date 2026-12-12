@@ -116,6 +116,11 @@ public:
 		return answers[num].c_str();
 	}
 
+	// Friend Mode: 'str' before the answer 'before' (or last); untranslated.
+	void insert_answer(const std::string& str, const char* before);
+	void remove_own_answer(const std::string& str) {
+		answers.erase(std::remove(answers.begin(), answers.end(), str), answers.end());
+	}
 	void push_answers();
 	void pop_answers();
 

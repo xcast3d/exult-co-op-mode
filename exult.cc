@@ -1573,6 +1573,34 @@ static void Friend_mode_spawn_test_kit() {
 			}
 		}
 	}
+	// Things merchants buy back (2026-12-12): weapons, armour and jewelry.
+	Game_object_shared wares;
+	if (Friend_test_kit_place(802, 0, -2, 8, &wares)) {
+		Friend_test_kit_fill(wares, 599, 0, 1);    // Sword.
+		Friend_test_kit_fill(wares, 599, 0, 1);    // Another.
+		Friend_test_kit_fill(wares, 594, 0, 2);    // Daggers.
+		Friend_test_kit_fill(wares, 569, 0, 1);    // Leather armour.
+		Friend_test_kit_fill(wares, 640, 0, 1);    // Ring.
+		Friend_test_kit_fill(wares, 955, 0, 1);    // Amulet.
+	}
+	// QOTC_TEST_SELL=55,59: those merchants come to the Avatar (55 buys
+	// weapons and armour, 59 jewelry).
+	if (const char* sellers = std::getenv("QOTC_TEST_SELL")) {
+		Actor*      avatar = gwin->get_main_actor();
+		int         step   = 0;
+		const char* at     = sellers;
+		while (avatar && *at) {
+			char*        end      = nullptr;
+			const long   num      = std::strtol(at, &end, 10);
+			Actor* const merchant = end != at ? gwin->get_npc(num) : nullptr;
+			if (merchant) {
+				merchant->set_schedule_type(Schedule::wait);
+				merchant->move(avatar->get_tile() + Tile_coord(2 + 2 * step++, -2, 0));
+				cout << "Friend Mode: test merchant " << num << " brought to the Avatar" << endl;
+			}
+			at = end != at && *end ? end + 1 : at + std::strlen(at);
+		}
+	}
 	// Bows, crossbows and their ammunition, for the ammo pickup (2026-11-30).
 	Game_object_shared archery;
 	if (Friend_test_kit_place(802, 0, -8, 8, &archery)) {
@@ -6884,6 +6912,88 @@ static Actor* Friend_party_member(int index) {
 	}
 	Party_manager* party = gwin->get_party_man();
 	return index <= party->get_count() ? gwin->get_npc(party->get_member(index - 1)) : nullptr;
+}
+
+// Selling (2026-12-12): the weapon, armour and jewelry merchants, by NPC
+// number, and what they buy: shape, frame (-1 any) and gold for one, half
+// their own price.  Made by tools/friend-mode/sell_prices.py.
+struct Friend_sell_price {
+	int shape;
+	int frame;
+	int gold;
+};
+
+static const std::map<int, std::vector<Friend_sell_price>> friend_sell_lists{
+		{18, {{597, -1, 15}, {474, -1, 5}, {590, -1, 7}, {602, -1, 40}, {600, -1, 30}, {599, -1, 25}, {659, -1, 7}, {594, -1, 5}, {569, -1, 20}, {575, -1, 35}, {574, -1, 12}, {572, -1, 7}, {1004, -1, 12}}},
+		{54, {{647, -1, 200}, {598, -1, 62}, {597, -1, 20}}},
+		{55, {{579, -1, 10}, {573, -1, 150}, {571, -1, 75}, {569, -1, 25}, {578, -1, 30}, {542, -1, 37}, {602, -1, 125}, {601, -1, 50}, {593, -1, 12}, {599, -1, 50}, {659, -1, 10}, {592, -1, 12}, {594, -1, 10}, {474, -1, 10}}},
+		{59, {{955, 0, 100}, {640, 1, 75}, {640, 0, 50}}},
+		{87, {{601, -1, 35}, {602, -1, 62}, {599, -1, 35}, {659, -1, 7}, {594, -1, 6}, {593, -1, 10}, {542, -1, 30}, {576, -1, 60}, {573, -1, 150}, {541, -1, 75}, {580, -1, 10}, {575, -1, 25}, {571, -1, 50}, {539, -1, 40}}},
+		{121, {{586, -1, 15}, {570, -1, 60}, {542, -1, 75}, {603, -1, 75}, {599, -1, 30}, {596, -1, 7}, {659, -1, 7}, {594, -1, 5}, {591, -1, 10}, {590, -1, 2}}},
+		{181, {{605, -1, 6}, {601, -1, 25}, {593, -1, 9}}},
+		{196, {{603, -1, 100}, {602, -1, 87}, {599, -1, 32}, {659, -1, 10}, {596, -1, 12}, {592, -1, 12}, {594, -1, 6}, {586, -1, 15}, {576, -1, 87}, {541, -1, 80}, {578, -1, 75}, {545, -1, 11}, {543, -1, 17}, {580, -1, 9}, {353, -1, 9}}},
+		{198, {{606, -1, 200}, {647, -1, 175}, {598, -1, 55}, {597, -1, 17}}},
+		{229, {{603, -1, 125}, {599, -1, 50}, {597, -1, 20}, {594, -1, 10}, {590, -1, 10}, {580, -1, 12}, {570, -1, 50}, {586, -1, 20}, {576, -1, 100}, {573, -1, 162}, {541, -1, 100}}},
+};
+
+bool Friend_buys_from_party(int npc_num) {
+	return GAME_BG && !Friend_mode_is_guest() && friend_sell_lists.count(npc_num) != 0;
+}
+
+std::vector<Friend_sale_offer> Friend_sale_offers(int npc_num) {
+	std::vector<Friend_sale_offer> offers;
+	const auto                     list = friend_sell_lists.find(npc_num);
+	if (list == friend_sell_lists.end()) {
+		return offers;
+	}
+	std::vector<Actor*> party;
+	for (int i = 0; i <= gwin->get_party_man()->get_count(); ++i) {
+		Actor* who = Friend_party_member(i);
+		if (who && !who->is_dead()) {
+			party.push_back(who);
+		}
+	}
+	for (const Friend_sell_price& price : list->second) {
+		Friend_sale_offer offer{nullptr, price.gold, 0, {}};
+		for (Actor* who : party) {
+			Game_object_vector found;
+			who->get_objects(found, price.shape, c_any_qual, price.frame < 0 ? c_any_framenum : price.frame);
+			for (Game_object* each : found) {
+				if (each->get_owner() == who) {
+					continue;    // Readied or worn: not for sale.
+				}
+				if (!offer.obj) {
+					offer.obj = each;
+				}
+				offer.count += std::max(1, each->get_quantity());
+			}
+		}
+		if (!offer.obj) {
+			continue;
+		}
+		const Game_object_shared one  = gwin->get_map()->create_ireg_object(price.shape, offer.obj->get_framenum());
+		std::string              name = one ? one->get_name() : std::string();
+		if (name.empty()) {
+			name = Friend_thing_name(offer.obj);
+		}
+		const std::string gold = std::to_string(price.gold);
+		offer.label            = offer.count > 1 ? Qotc_msg(qm::sell_offer_many, {name, std::to_string(offer.count), gold})
+												 : Qotc_msg(qm::sell_offer, {name, gold});
+		offers.push_back(std::move(offer));
+	}
+	return offers;
+}
+
+void Friend_sale_take(Game_object* obj) {
+	if (!obj) {
+		return;
+	}
+	cout << "Friend Mode: sold shape " << obj->get_shapenum() << endl;
+	if (obj->get_quantity() > 1) {
+		obj->modify_quantity(-1);
+	} else {
+		obj->remove_this();
+	}
 }
 
 // Shift+C: sort the newest open container window (a backpack, a chest, a
