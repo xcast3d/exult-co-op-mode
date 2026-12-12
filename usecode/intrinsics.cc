@@ -1183,6 +1183,10 @@ USECODE_INTRINSIC(click_on_item) {
 			}
 		}
 	}
+	// Quest of the Companions: a key used on the keyring goes onto it.
+	if (obj && frame && Friend_key_onto_keyring(frame->caller_item.get(), obj)) {
+		return Usecode_value(0);
+	}
 	Usecode_value oval(obj);    // Ret. array with obj as 1st elem.
 	Usecode_value ret(4, &oval);
 	Usecode_value xval(t.tx);

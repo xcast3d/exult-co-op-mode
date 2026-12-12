@@ -40,6 +40,8 @@ Doesn't play with 0.9.2: host and guests need 0.9.3.
 - Guests didn't see fire, poison, sleep and caltrops fields (in caves and
   traps, or cast as spells), though walking through them still hurt.
 - A ship's gangplank vanished for guests once the ship set sail.
+- Using a key and then clicking the keyring did nothing: the key now goes
+  onto the ring, as in the Keyring mod.
 
 ## 0.9.2, 2026-12-08 (build 372)
 

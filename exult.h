@@ -85,6 +85,8 @@ bool Friend_is_keyring(const Game_object* obj);
 bool Friend_keyring_drop(Game_object* ring, Game_object* key);
 // A keyring double-clicked: as K.  False if it isn't one.
 bool Friend_keyring_activate(Game_object* ring);
+// A key's script got a keyring as its target: the key goes onto it.
+bool Friend_key_onto_keyring(Game_object* key, Game_object* target);
 // The key to 'target' from a keyring carried: false if none has it.
 bool Friend_keyring_try_on(Game_object* target);
 

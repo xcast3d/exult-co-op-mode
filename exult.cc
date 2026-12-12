@@ -5668,6 +5668,24 @@ static void Friend_mode_apply_keyring(const std::vector<unsigned char>& data) {
 	}
 }
 
+// A key's script asked for its target and got a keyring (2026-12-12: as
+// the Keyring mod did; Black Gate's key script, 0x281, only played a
+// sound): the key goes onto the ring.  On the host, for anyone's key (a
+// guest's comes here through its item use).  True if it was a key on a
+// keyring; the script then gets no target.
+bool Friend_key_onto_keyring(Game_object* key, Game_object* target) {
+	if (!GAME_BG || !key || key->get_shapenum() != friend_key_shape || !Friend_is_keyring(target)
+		|| Friend_mode_is_guest()) {
+		return false;
+	}
+	const bool mine = key->get_outermost() == gwin->get_controlled_actor();
+	if (Friend_keyring_add(key, mine) && mine) {
+		Friend_mode_target_notice(Qotc_msg(Friend_keys_added_msg(1), std::to_string(1)));
+	}
+	Friend_mode_keyring_pass(false);
+	return true;
+}
+
 // Host: a guest's keyring message.
 static void Friend_mode_keyring_for_guest(
 		const std::vector<unsigned char>& data, Actor* actor, Friend_held_item& held, int player) {
