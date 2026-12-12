@@ -102,8 +102,9 @@ struct Friend_sale_offer {
 bool Friend_buys_from_party(int npc_num);
 // What the party carries that 'npc_num' buys.
 std::vector<Friend_sale_offer> Friend_sale_offers(int npc_num);
-// Takes one of 'obj' from the party (the gold is the caller's).
-void Friend_sale_take(Game_object* obj);
+// Takes one of 'obj' from the party (the gold is the caller's).  A guest's
+// sale is also sent to the host, which checks it and pays.
+void Friend_sale_take(int npc_num, const Friend_sale_offer& offer);
 // The key to 'target' from a keyring carried: false if none has it.
 bool Friend_keyring_try_on(Game_object* target);
 

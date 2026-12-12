@@ -1821,8 +1821,9 @@ int Usecode_internal::get_user_choice_num() {
 	// Friend Mode (2026-12-12): "sell" with the merchants who buy, in their
 	// own conversation's list (the one with "bye"), before "bye".  The game's
 	// script never sees it: choosing it runs the sale here, then asks again.
+	// A guest talking to one alone sells too: the host makes the sale.
 	int seller = -1;
-	if (!friend_selling && !friend_shopper && !call_stack.empty() && call_stack.front()->function
+	if (!friend_selling && !call_stack.empty() && call_stack.front()->function
 		&& conv->locate_answer("bye") >= 0) {
 		const int id = call_stack.front()->function->id;
 		if (id > 0x400 && id < 0x500 && Friend_buys_from_party(id - 0x400)) {
@@ -1920,7 +1921,7 @@ void Usecode_internal::friend_sell_to(int npc_num) {
 			break;
 		}
 		const Friend_sale_offer& offer = offers[picked];
-		Friend_sale_take(offer.obj);
+		Friend_sale_take(npc_num, offer);
 		Usecode_value gold(offer.price);
 		Usecode_value shape(644);
 		Usecode_value qual(c_any_qual);

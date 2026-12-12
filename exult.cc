@@ -6937,7 +6937,7 @@ static const std::map<int, std::vector<Friend_sell_price>> friend_sell_lists{
 };
 
 bool Friend_buys_from_party(int npc_num) {
-	return GAME_BG && !Friend_mode_is_guest() && friend_sell_lists.count(npc_num) != 0;
+	return GAME_BG && friend_sell_lists.count(npc_num) != 0;
 }
 
 std::vector<Friend_sale_offer> Friend_sale_offers(int npc_num) {
@@ -6984,7 +6984,7 @@ std::vector<Friend_sale_offer> Friend_sale_offers(int npc_num) {
 	return offers;
 }
 
-void Friend_sale_take(Game_object* obj) {
+static void Friend_sale_remove(Game_object* obj) {
 	if (!obj) {
 		return;
 	}
@@ -6994,6 +6994,51 @@ void Friend_sale_take(Game_object* obj) {
 	} else {
 		obj->remove_this();
 	}
+}
+
+void Friend_sale_take(int npc_num, const Friend_sale_offer& offer) {
+	if (!offer.obj) {
+		return;
+	}
+	// A guest (talking to a merchant alone): the host makes the real sale
+	// (2026-12-12); this copy shows it until the host resends the packs.
+	if (Friend_mode_is_guest() && friend_session.connected()) {
+		std::vector<unsigned char> payload;
+		Friend_put16(payload, npc_num);
+		Friend_put16(payload, offer.obj->get_shapenum());
+		Friend_put16(payload, offer.price);
+		friend_session.send_blob(Friend_mode_session::Blob_kind::guest_sale, payload);
+	}
+	Friend_sale_remove(offer.obj);
+}
+
+// Host: a guest sold one thing.  It must be one this merchant buys, at
+// their price, and the party must carry one (not readied); the gold goes
+// to the guest's companion, as a purchase's things do.
+static void Friend_mode_sale_for_guest(const std::vector<unsigned char>& data, Actor* actor) {
+	if (!actor) {
+		return;
+	}
+	size_t    pos   = 0;
+	const int npc   = Friend_get16(data, pos);
+	const int shape = Friend_get16(data, pos);
+	const int price = Friend_get16(data, pos);
+	for (auto& entry : friend_inventory_hashes) {    // Resend the packs either way.
+		entry.second = 0;
+	}
+	friend_next_item_sync = 0;
+	const std::vector<Friend_sale_offer> offers = Friend_sale_offers(npc);
+	const auto offer = std::find_if(offers.begin(), offers.end(), [&](const Friend_sale_offer& each) {
+		return each.obj->get_shapenum() == shape && each.price == price;
+	});
+	if (pos > data.size() || offer == offers.end()) {
+		cout << "Friend Mode: refused guest sale (not something merchant " << npc << " buys)" << endl;
+		return;
+	}
+	Friend_sale_remove(offer->obj);
+	const std::vector<Usecode_machine::Party_trade_item> gold{{price, 644, c_any_qual, c_any_framenum}};    // Gold coins.
+	gwin->get_usecode()->friend_party_trade({}, gold, actor);
+	cout << "Friend Mode: " << actor->get_name() << " sold shape " << shape << " for " << price << " gold" << endl;
 }
 
 // Shift+C: sort the newest open container window (a backpack, a chest, a
@@ -14751,6 +14796,8 @@ static void Main_loop_pass(bool input) {
 						Friend_mode_apply_journal_open(request, requester);
 					} else if (kind == Friend_mode_session::Blob_kind::guest_trade) {
 						Friend_mode_trade_for_guest(request, guest_actor);
+					} else if (kind == Friend_mode_session::Blob_kind::guest_sale) {
+						Friend_mode_sale_for_guest(request, guest_actor);
 					} else if (kind == Friend_mode_session::Blob_kind::resync_request) {
 						// After a guest's conversation: its copy may hold changes
 						// the host never had.

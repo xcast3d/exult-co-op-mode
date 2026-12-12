@@ -33,7 +33,9 @@ Doesn't play with 0.9.2: host and guests need 0.9.3.
 - Selling: merchants who sell weapons, armour or jewelry now have a "sell"
   answer, and buy back what they sell at half their price. Pick from a
   list of what the party carries; anything readied or worn is left out.
-  Britain's jeweler still buys gems himself.
+  Britain's jeweler still buys gems himself. A guest talking to a
+  merchant alone can sell too, from the whole party's packs, as buying
+  uses the party's gold.
 - Wait: pick yourself as the Avatar and press Shift+Space (the hint shows
   it) to pass 1, 2 or 4 hours, or wait until morning or evening, without
   a bed. Townsfolk move on to where they'd be by then, and everyone is
