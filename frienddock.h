@@ -21,9 +21,10 @@
 
 class Barge_object;
 class Game_object;
+class Tile_coord;
 
 // How far (tiles) the ship may slide to bring its plank to land.
-constexpr int Friend_dock_reach = 12;
+constexpr int Friend_dock_reach = 24;
 
 // objs.cc, Game_object::activate: the raised gangplank (781) was used.
 // If lowered where it is the plank would be blocked or end over water,
@@ -41,6 +42,9 @@ Game_object* Friend_dock_ready();
 // The Dock button (under the hold button): furl, slide and lower that
 // plank.  False if none.
 bool Friend_dock_now();
+
+// Ground or a pier to step onto, whoever is standing there or flying over.
+bool Friend_dock_is_land(const Tile_coord& tile);
 
 // Each frame (host and single player): the ship's slide, then the plank.
 void Friend_dock_frame();

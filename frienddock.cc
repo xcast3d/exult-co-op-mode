@@ -68,7 +68,10 @@ namespace {
 	constexpr int    plank_ignores  = 680;    // The script's one exception.
 	constexpr int    sails_shape    = 251;
 	constexpr uint32 slide_step_ms  = 100;    // Between the ship's steps.
-	constexpr int    sideways_reach = 7;      // Along the shore.
+	constexpr int    sideways_reach = 12;     // Along the shore.
+	// How much further (Candidate::cost) to go for the plank's whole width on
+	// land rather than a corner of it: about 8 tiles along the shore.
+	constexpr int    full_width_worth = 24;
 
 	// The script's offsets by frame (0x829, its arrays as built, last
 	// pushed first): lowered = raised - (dx, dy, 1).
@@ -158,11 +161,59 @@ static bool Plank_blocked(const Plank_obstacles& found, const Plank_shape& shape
 	return false;
 }
 
+// Is this ground or a pier, with room to step off a plank?  Whoever is there
+// doesn't count, for or against: a bird over the sea is solid and one step
+// high, and the plank came down on it (2026-12-18); someone on the pier will
+// move.  Nor does another boat: it may sail.
+bool Friend_dock_is_land(const Tile_coord& tile) {
+	auto passing = [](Game_object* obj) {
+		return obj->as_actor() || Get_barge(obj);
+	};
+	Tile_coord t = tile;
+	if (!Map_chunk::is_blocked(t, 4, MOVE_WALK, 1, 2)) {
+		Game_object* under = t.tz > 0 ? Game_object::find_blocking(Tile_coord(t.tx, t.ty, t.tz - 1)) : nullptr;
+		if (!under || !passing(under)) {
+			return true;
+		}
+	}
+	// Blocked, or only by standing on someone: what is there without them?
+	const Map_chunk* chunk = Gwin()->get_map()->get_chunk_safely(tile.tx / c_tiles_per_chunk, tile.ty / c_tiles_per_chunk);
+	if (!chunk) {
+		return false;
+	}
+	bool someone = false;
+	int  top     = 0;    // Of what can be stood on.
+	for (int z = 0; z < tile.tz + 2 + 4; ++z) {
+		Game_object* obj = Game_object::find_blocking(Tile_coord(tile.tx, tile.ty, z));
+		if (!obj) {
+			continue;
+		}
+		if (passing(obj)) {
+			someone = true;
+		} else if (z < tile.tz + 2) {
+			top = z + 1;
+		} else {
+			return false;    // Something overhead or too high.
+		}
+	}
+	if (!someone) {
+		return false;
+	}
+	if (top > 0) {
+		return true;
+	}
+	const ShapeID flat = chunk->get_flat(tile.tx % c_tiles_per_chunk, tile.ty % c_tiles_per_chunk);
+	return !flat.is_invalid() && !flat.get_info().is_water() && !flat.get_info().is_solid();
+}
+
 // Can someone walk off the lowered plank's far end, with the ship moved
 // by (dx, dy)?  The tiles just past the end, across the plank's width:
-// one that can be stood on, not water, and not part of the ship as it is
-// now.
-static bool Plank_lands(Barge_object* barge, const Plank_shape& shape, int dx, int dy) {
+// those that can be stood on, not water, and not part of the ship as it is
+// now.  All of them is best: the plank square on the dock or shore; some is
+// enough to walk off (2026-12-18: corner to corner looked odd).
+enum class Landing { none, part, full };
+
+static Landing Plank_lands(Barge_object* barge, const Plank_shape& shape, int dx, int dy) {
 	const Shape_info& info  = ShapeID::get_info(lowered_plank);
 	const int         xt    = info.get_3d_xtiles(shape.full_frame);
 	const int         yt    = info.get_3d_ytiles(shape.full_frame);
@@ -179,7 +230,7 @@ static bool Plank_lands(Barge_object* barge, const Plank_shape& shape, int dx, i
 	const int south = py1 - (moved.y + moved.h - 1);
 	const int most  = std::max({west, east, north, south});
 	if (most <= 0) {
-		return false;    // Doesn't reach past the ship.
+		return Landing::none;    // Doesn't reach past the ship.
 	}
 	std::vector<Tile_coord> beyond;
 	if (most == east || most == west) {
@@ -193,15 +244,16 @@ static bool Plank_lands(Barge_object* barge, const Plank_shape& shape, int dx, i
 			beyond.emplace_back(x, y, shape.lowered.tz);
 		}
 	}
-	for (Tile_coord t : beyond) {
+	std::size_t good = 0;
+	for (const Tile_coord& t : beyond) {
 		if (ship.has_world_point(t.tx, t.ty)) {
 			continue;
 		}
-		if (!Map_chunk::is_blocked(t, 4, MOVE_WALK, 1, 2)) {
-			return true;
+		if (Friend_dock_is_land(t)) {
+			++good;
 		}
 	}
-	return false;
+	return !good ? Landing::none : good == beyond.size() ? Landing::full : Landing::part;
 }
 
 // The tiles the ship steps through to be moved by (dx, dy): along one
@@ -252,7 +304,8 @@ static Dock_result Find_dock(Game_object* plank, Barge_object* barge, std::vecto
 		}
 		return Dock_result::none;    // Moving the ship can't help; the script says so.
 	}
-	if (!Plank_blocked(obstacles, shape, 0, 0) && Plank_lands(barge, shape, 0, 0)) {
+	const Landing here = Plank_blocked(obstacles, shape, 0, 0) ? Landing::none : Plank_lands(barge, shape, 0, 0);
+	if (here == Landing::full) {
 		return Dock_result::here;
 	}
 	// Which way the plank points: shifts that way and back come first,
@@ -275,16 +328,44 @@ static Dock_result Find_dock(Game_object* plank, Barge_object* barge, std::vecto
 	std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
 		return a.cost < b.cost;
 	});
+	// The nearest spot with the plank's whole width on land, unless one with
+	// part of it (or where the ship is) is a good deal nearer.
+	const Candidate* part      = nullptr;
+	int              part_cost = here == Landing::part ? 0 : -1;
 	for (const Candidate& each : candidates) {
-		if (!Plank_blocked(obstacles, shape, each.dx, each.dy) && Plank_lands(barge, shape, each.dx, each.dy)
-			&& Slide_path(barge, each.dx, each.dy, outward_x, steps)) {
+		if (part_cost >= 0 && each.cost > part_cost + full_width_worth) {
+			break;
+		}
+		if (Plank_blocked(obstacles, shape, each.dx, each.dy)) {
+			continue;
+		}
+		const Landing landing = Plank_lands(barge, shape, each.dx, each.dy);
+		if (landing == Landing::none || (landing == Landing::part && part_cost >= 0)) {
+			continue;
+		}
+		std::vector<Tile_coord> path;
+		if (!Slide_path(barge, each.dx, each.dy, outward_x, path) && !Slide_path(barge, each.dx, each.dy, !outward_x, path)) {
+			continue;
+		}
+		steps = path;
+		part  = &each;
+		if (landing == Landing::full) {
 			if (log) {
 				cout << "Dock: sliding the ship " << each.dx << ',' << each.dy << " for its plank" << endl;
 			}
 			return Dock_result::slide;
 		}
+		part_cost = each.cost;
 	}
-	steps.clear();
+	if (here == Landing::part) {
+		return Dock_result::here;
+	}
+	if (part) {
+		if (log) {
+			cout << "Dock: sliding the ship " << part->dx << ',' << part->dy << " for part of its plank" << endl;
+		}
+		return Dock_result::slide;
+	}
 	if (log) {
 		cout << "Dock: no spot within " << Friend_dock_reach << " tiles lands the plank" << endl;
 	}
@@ -312,7 +393,7 @@ static bool Furl_sails(Barge_object* barge) {
 }
 
 // Is one of the ship's planks down?  (As the set-sail script looks for
-// them: within 12 tiles.)  A lowered plank lies off the ship, so it isn't
+// them.)  A lowered plank lies off the ship, so it isn't
 // one of its parts and a slide would leave it behind.
 static bool Has_lowered_plank(Barge_object* barge) {
 	Game_object_vector found;
@@ -392,7 +473,7 @@ Game_object* Friend_dock_ready() {
 		return nullptr;
 	}
 	const uint32 now = SDL_GetTicks();
-	if (now - dock_checked_at >= 150) {
+	if (now - dock_checked_at >= 250) {
 		dock_checked_at = now;
 		std::vector<Tile_coord> steps;
 		Game_object_weak        best;
@@ -407,7 +488,7 @@ Game_object* Friend_dock_ready() {
 		if (!best.expired()) {
 			dock_ready    = best;
 			dock_found_at = now;
-		} else if (now - dock_found_at >= 300) {
+		} else if (now - dock_found_at >= 500) {
 			dock_ready.reset();
 		}
 	}

@@ -24,6 +24,20 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
+## Unreleased
+
+### Changed
+
+- Docking reaches twice as far, about 24 tiles from a pier or shore, and
+  further along it. The ship picks a spot where the whole width of the
+  gangplank lands, and only settles for part of it when there's no such
+  spot near.
+
+### Fixed
+
+- A ship could dock with its gangplank over open water, where a bird was
+  flying by: creatures and other boats no longer count as land.
+
 ## 0.9.3, 2026-12-12 (build 390)
 
 Doesn't play with 0.9.2: host and guests need 0.9.3.
