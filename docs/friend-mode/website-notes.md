@@ -13,6 +13,13 @@ changelog.html; `npm run build`; then here `web/build.sh` (after the
 native build) and `web/copy-to-site.sh` for `dist/play/`. Commit there;
 the user pushes and uploads.
 
+### 0.9.4 (build 397, not released yet)
+
+To do once it's out: the version note, the guide's version and the
+changelog page. The guide's Docking part says how near a ship must be:
+check it against the new reach (about 24 tiles). The rest is left to the
+changelog.
+
 ### 0.9.3 (released 2026-12-12, build 390)
 
 On the site (298017d): cards for Sell your spoils, Wait a while and Dock

@@ -24,7 +24,10 @@ upstream has it). It lives in `qotcversion.h` (`QOTC_VERSION`); the build
 number is counted when the game is built (`qotcbuild.h`). The game shows
 both in `--version` and the version files saved with each game.
 
-## Unreleased
+## 0.9.4, 2026-12-19 (build 397)
+
+Plays with 0.9.3: a 0.9.3 player can still join a 0.9.4 game, and the
+other way round. The fixes work best with everyone on 0.9.4.
 
 ### Changed
 
