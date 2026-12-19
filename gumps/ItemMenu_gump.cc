@@ -76,6 +76,44 @@ void Itemmenu_gump::select_object(Game_object* obj) {
 	close();
 }
 
+// Taken or destroyed while the menu was up (co-op)?
+static bool Is_gone(Game_object* obj) {
+	return obj->get_outermost()->get_chunk() == nullptr;
+}
+
+void Itemmenu_gump::hold(Game_object* obj) {
+	held.push_back({obj->shared_from_this(), obj->get_owner(), obj->get_tile()});
+}
+
+void Itemmenu_gump::note_place(int px, int py) {
+	on_gump = gumpman->find_gump(px, py);
+	scrollx = gwin->get_scrolltx();
+	scrolly = gwin->get_scrollty();
+}
+
+void Itemmenu_gump::follow_scroll() {
+	if (!on_gump) {
+		objectSelectedClickXY.x += (scrollx - gwin->get_scrolltx()) * c_tilesize;
+		objectSelectedClickXY.y += (scrolly - gwin->get_scrollty()) * c_tilesize;
+	}
+	scrollx = gwin->get_scrolltx();
+	scrolly = gwin->get_scrollty();
+}
+
+// Picking up and moving go by the place clicked, so it must still be there.
+bool Itemmenu_gump::still_there() {
+	follow_scroll();
+	if (Is_gone(objectSelected) || gumpman->find_gump(objectSelectedClickXY.x, objectSelectedClickXY.y) != on_gump) {
+		return false;
+	}
+	for (const Held& each : held) {
+		if (each.obj.get() == objectSelected) {
+			return objectSelected->get_owner() == each.owner && (each.owner || objectSelected->get_tile() == each.tile);
+		}
+	}
+	return false;
+}
+
 int clamp(int val, int low, int high) {
 	assert(!(high < low));
 	if (val < low) {
@@ -100,6 +138,7 @@ Itemmenu_gump::Itemmenu_gump(Game_object_map_xy* mobjxy, int cx, int cy)
 	objectSelected        = nullptr;
 	objectSelectedClickXY = {-1, -1};
 	objectAction          = no_action;
+	note_place(cx, cy);
 	// set_object_area(TileRect(0, 0, 0, 0), -1, -1);//++++++ ???
 	int       btop = 0;
 	const int maxh = Game_window::get_instance()->get_height() - 2 * button_spacing_y;
@@ -111,6 +150,7 @@ Itemmenu_gump::Itemmenu_gump(Game_object_map_xy* mobjxy, int cx, int cy)
 			continue;
 		}
 		objects[o] = it->second;
+		hold(o);
 		buttons.push_back(
 				std::make_unique<Itemmenu_object>(this, &Itemmenu_gump::select_object, ObjectParams{o}, name, 10, btop, 59, 20));
 		btop += button_spacing_y;
@@ -125,6 +165,8 @@ Itemmenu_gump::Itemmenu_gump(Game_object* obj, int ox, int oy, int cx, int cy)
 	no_dragging = true;
 
 	objectSelected                                  = obj;
+	hold(obj);
+	note_place(ox, oy);
 	objectAction                                    = item_menu;
 	objectSelectedClickXY                           = {ox, oy};
 	int                           btop              = 0;
@@ -177,9 +219,11 @@ void Itemmenu_gump::paint() {
 void Itemmenu_gump::paint_object_outlines() {
 	for (auto& objPos : objects) {
 		const auto& obj = objPos.first;
-		obj->paint_outline(CHARMED_PIXEL);
+		if (!Is_gone(obj)) {
+			obj->paint_outline(CHARMED_PIXEL);
+		}
 	}
-	if (objectSelected) {
+	if (objectSelected && !Is_gone(objectSelected)) {
 		objectSelected->paint_outline(PROTECT_PIXEL);
 	}
 }
@@ -252,10 +296,11 @@ bool Itemmenu_gump::mouse_up(int mx, int my, MouseButton button) {
 }
 
 void Itemmenu_gump::postCloseActions() {
-	if (!objectSelected) {
+	if (!objectSelected || Is_gone(objectSelected)) {
 		return;
 	}
 	Game_window* gwin = Game_window::get_instance();
+	follow_scroll();
 	switch (objectAction) {
 	case show_inventory: {
 		auto* act = objectSelected->as_actor();
@@ -278,7 +323,7 @@ void Itemmenu_gump::postCloseActions() {
 			// Let's give up for now :(
 			break;
 		}
-		if (gwin->start_dragging(objectSelectedClickXY.x, objectSelectedClickXY.y) && gwin->drag(avaX, avaY)) {
+		if (still_there() && gwin->start_dragging(objectSelectedClickXY.x, objectSelectedClickXY.y) && gwin->drag(avaX, avaY)) {
 			gwin->drop_dragged(avaX, avaY, true);
 		}
 		break;
@@ -286,7 +331,7 @@ void Itemmenu_gump::postCloseActions() {
 	case move_item: {
 		int tmpX;
 		int tmpY;
-		if (Get_click(tmpX, tmpY, Mouse::greenselect, nullptr, true)
+		if (Get_click(tmpX, tmpY, Mouse::greenselect, nullptr, true) && still_there()
 			&& gwin->start_dragging(objectSelectedClickXY.x, objectSelectedClickXY.y) && gwin->drag(tmpX, tmpY)) {
 			gwin->drop_dragged(tmpX, tmpY, true);
 		}
@@ -296,6 +341,7 @@ void Itemmenu_gump::postCloseActions() {
 		// Make sure menu is visible on the screen
 		// This will draw a selection menu for the object
 		Itemmenu_gump itemgump(objectSelected, objectSelectedClickXY.x, objectSelectedClickXY.y, x, y);
+		Friend_mode_next_modal_live();    // Co-op: the game goes on.
 		gwin->get_gump_man()->do_modal_gump(&itemgump, Mouse::hand, itemgump.get_outline_painter());
 		break;
 	}

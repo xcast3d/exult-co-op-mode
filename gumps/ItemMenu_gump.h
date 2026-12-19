@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "Modal_gump.h"
 #include "gamewin.h"
+#include "objs.h"
 
 #include <memory>
 #include <vector>
@@ -107,6 +108,21 @@ private:
 	constexpr static const int                button_spacing_y = 22;
 	std::vector<std::unique_ptr<Gump_button>> buttons;
 	Game_object_map_xy                        objects;
+	// Kept while the menu is up, and where each was: in co-op the game goes on,
+	// and another player may take one, or the view scroll, meanwhile.
+	struct Held {
+		Game_object_shared obj;
+		const Game_object* owner;
+		Tile_coord         tile;
+	};
+	std::vector<Held> held;
+	Gump*             on_gump;             // Open window clicked on, if any.
+	int               scrollx, scrolly;    // The view then.
+	void              hold(Game_object* obj);
+	void              note_place(int px, int py);
+	void              follow_scroll();    // objectSelectedClickXY, as the view is now.
+	bool              still_there();      // Selected one: where it was clicked?
+
 	Game_object*                              objectSelected;
 	Position2d                                objectSelectedClickXY;
 	Actions                                   objectAction;

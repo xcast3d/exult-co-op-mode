@@ -69,6 +69,9 @@
 #include "font_map.h"
 #include "qotcmsg.h"
 #include "friendammo.h"
+#ifdef FRIEND_TEST_KEYS
+#	include "ItemMenu_gump.h"
+#endif
 #include "frienddock.h"
 #include "friendbattle.h"
 #include "friendclass.h"
@@ -7399,7 +7402,12 @@ constexpr unsigned char friend_follow_menu_open  = 2;
 constexpr unsigned char friend_follow_menu_close = 3;
 static bool             friend_menu_following    = false;
 
+static void Friend_mode_host_resumes();
+
 void Friend_mode_modal_menu(bool open) {
+	if (!open) {
+		Friend_mode_host_resumes();
+	}
 	if (friend_session.mode() != Friend_mode_session::Mode::guest || !friend_session.connected()) {
 		friend_menu_following = false;
 		return;
@@ -10068,6 +10076,18 @@ static void Friend_mode_show_status(const std::string& line1, const std::string&
 }
 
 static bool friend_host_paused_sent = false;    // Host: guests told we paused.
+
+// Host: the last menu closed.  Told at once, not at the next pass of the main
+// loop: a cursor that follows (a lock pick used from the item menu) would
+// keep the guests stopped until it was aimed (2026-12-18).
+static void Friend_mode_host_resumes() {
+	if (friend_host_paused_sent && friend_session.mode() == Friend_mode_session::Mode::host) {
+		if (friend_session.connected()) {
+			friend_session.send_host_paused(false);
+		}
+		friend_host_paused_sent = false;
+	}
+}
 
 // Host autosave while guests play: every 5 minutes, into three slots of
 // its own at the far end of the numbering (997-999, shown in the load
@@ -15594,6 +15614,178 @@ static void Main_loop_pass(bool input) {
 				cout << line.str() << endl;
 			}
 		}
+		// QOTC_TEST_WALLS=x,y,z (2026-12-18, host): takes the party there, then
+		// compares where slimes split to (the old way and the new) against what
+		// the Avatar can reach, and shuts one slime in a wall to see it freed.
+		if (const char* spot = std::getenv("QOTC_TEST_WALLS"); spot && !Friend_mode_is_guest() && gwin->get_main_actor()
+			&& gwin->get_main_actor()->get_chunk()) {
+			static uint32           walls_t0   = 0;
+			static int              walls_step = 0;
+			static Game_object_weak walled;
+			if (!walls_t0) {
+				walls_t0 = ticks;
+			}
+			const uint32 e  = ticks - walls_t0;
+			int          wx = 0, wy = 0, wz = 0;
+			if (walls_step == 0 && e > 3000 && std::sscanf(spot, "%d,%d,%d", &wx, &wy, &wz) == 3) {
+				walls_step = 1;
+				gwin->teleport_party(Tile_coord(wx, wy, wz), false, -1, false);
+			} else if (walls_step == 1 && e > 5000) {
+				walls_step                = 2;
+				constexpr int    slime    = 529;
+				constexpr int    far      = 24;
+				const Tile_coord avatar   = gwin->get_main_actor()->get_tile();
+				const int        moves    = Map_chunk::get_move_flags(slime);
+				auto             can_meet = [&](const Tile_coord& t) {
+                    const Tile_coord near = Map_chunk::find_reachable_spot(avatar, t, far, slime, 0, moves, false);
+                    return near.tx == t.tx && near.ty == t.ty;
+				};
+				int        tried = 0, old_bad = 0, new_bad = 0, new_none = 0, sealed = 0, new_sealed = 0;
+				Tile_coord pocket(-1, -1, -1);
+				for (int dy = -far / 2; dy <= far / 2; ++dy) {
+					for (int dx = -far / 2; dx <= far / 2; ++dx) {
+						const Tile_coord at(avatar.tx + dx, avatar.ty + dy, avatar.tz);
+						if (!can_meet(at)) {
+							continue;
+						}
+						const Game_object_shared one = Monster_actor::create(slime, at, Schedule::wait, Actor::chaotic);
+						for (int i = 0; i < 4; ++i) {
+							++tried;
+							const Tile_coord was = Map_chunk::find_spot(at, 2, slime, 0, 1);
+							if (was.tx >= 0 && !can_meet(was)) {
+								++old_bad;
+								const Game_object_shared in
+										= Monster_actor::create(slime, was, Schedule::wait, Actor::chaotic);
+								if (Map_chunk::is_sealed_in(in.get(), moves, 12)) {
+									++sealed;
+									pocket = was;
+								}
+								in->remove_this();
+							}
+							const Tile_coord now = Map_chunk::find_reachable_spot(at, at, 2, slime, 0, moves, true);
+							if (now.tx < 0) {
+								++new_none;
+							} else if (!can_meet(now)) {
+								++new_bad;
+								const Game_object_shared in = Monster_actor::create(slime, now, Schedule::wait, Actor::chaotic);
+								new_sealed += Map_chunk::is_sealed_in(in.get(), moves, 12);
+								in->remove_this();
+							}
+						}
+						one->remove_this();
+					}
+				}
+				cout << "Walls test: " << tried << " splits; out of reach: old " << old_bad << " (" << sealed << " sealed in), new "
+					 << new_bad << " (" << new_sealed << " sealed in); no room: new " << new_none << endl;
+				if (pocket.tx >= 0) {
+					const Game_object_shared in = Monster_actor::create(slime, pocket, Schedule::combat, Actor::chaotic);
+					walled                      = weak_from_obj(in.get());
+					if (!gwin->in_combat()) {
+						gwin->toggle_combat();
+					}
+					cout << "Walls test: slime shut in at " << pocket.tx << ',' << pocket.ty << ',' << pocket.tz << endl;
+				}
+			} else if (walls_step == 2 && e > 12000) {
+				walls_step = 3;
+				if (const Game_object_shared in = walled.lock()) {
+					const Tile_coord t = in->get_tile();
+					cout << "Walls test: slime now at " << t.tx << ',' << t.ty << ',' << t.tz << endl;
+				} else {
+					cout << "Walls test: slime gone (killed)" << endl;
+				}
+			}
+		}
+		// QOTC_TEST_PAUSE=1 (2026-12-18, host and guest): once a guest is in,
+		// the host drags part of a gold pile ("How many?"), then opens an item
+		// menu and then a save-style menu, 4 s each; the guest logs whether
+		// it is stopped.
+		if (std::getenv("QOTC_TEST_PAUSE") && friend_session.connected() && gwin->get_main_actor()
+			&& gwin->get_main_actor()->get_chunk() && (Friend_mode_is_guest() || !gwin->get_remote_friends().empty())) {
+			static uint32 pause_t0   = 0;
+			static int    pause_step = 0;
+			static uint32 pause_log  = 0;
+			static int    passes     = 0;
+			if (!pause_t0) {
+				pause_t0 = ticks;
+			}
+			++passes;
+			const uint32 e = ticks - pause_t0;
+			if (e - pause_log >= 1000) {
+				pause_log = e;
+				cout << "Pause test " << e / 1000 << "s: passes " << passes << (input ? "" : " (live)")
+					 << (gwin->is_network_host_paused() ? " STOPPED" : " going") << endl;
+				passes = 0;
+			}
+			auto escape_key = [] {
+				SDL_Event key{};
+				key.type     = SDL_EVENT_KEY_DOWN;
+				key.key.key  = SDLK_ESCAPE;
+				key.key.down = true;
+				SDL_PushEvent(&key);
+			};
+			if (!Friend_mode_is_guest()) {
+				static Game_object_weak pile;
+				if (pause_step == 0 && e > 6000 && input) {
+					pause_step                    = 1;
+					const Game_object_shared gold = gwin->get_map()->create_ireg_object(644, 0);
+					gold->modify_quantity(19);
+					const Tile_coord at = Map_chunk::find_spot(gwin->get_main_actor()->get_tile(), 3, 644, 0, 1);
+					gold->move(at);
+					pile = weak_from_obj(gold.get());
+					int px, py;
+					gwin->get_shape_location(gold.get(), px, py);
+					px -= 3;
+					py -= 3;
+					cout << "Pause test: dragging gold" << endl;
+					const bool began = gwin->start_dragging(px, py) && gwin->drag(px + 24, py);
+					cout << "Pause test: began " << began << endl;
+					gwin->drop_dragged(px + 24, py, true);
+					cout << "Pause test: slider closed; pile " << gold->get_quantity() << " at " << gold->get_tile().tx << ','
+						 << gold->get_tile().ty << " from " << at.tx << ',' << at.ty << endl;
+				} else if (pause_step == 1 && e > 10000) {
+					pause_step = 2;
+					escape_key();
+				} else if (pause_step == 2 && e > 13000 && input) {
+					pause_step = 3;
+					if (const Game_object_shared gold = pile.lock()) {
+						int px, py;
+						gwin->get_shape_location(gold.get(), px, py);
+						cout << "Pause test: item menu" << endl;
+						Itemmenu_gump menu(gold.get(), px - 3, py - 3, 60, 60);
+						Friend_mode_next_modal_live();
+						gwin->get_gump_man()->do_modal_gump(&menu, Mouse::hand, menu.get_outline_painter());
+						menu.cancel_menu();
+						cout << "Pause test: item menu closed" << endl;
+					}
+				} else if (pause_step == 3 && e > 15000) {
+					pause_step = 4;    // The pile vanishes while its menu is up.
+					if (const Game_object_shared gold = pile.lock()) {
+						gold->remove_this();
+						gwin->set_all_dirty();
+					}
+				} else if (pause_step == 4 && e > 17000) {
+					pause_step = 5;
+					escape_key();
+				} else if (pause_step == 5 && e > 20000 && input) {
+					pause_step = 6;    // Not live: guests do stop.
+					cout << "Pause test: a plain menu" << endl;
+					bool escaped = false;
+					SDL_AddTimer(
+							4000,
+							[](void*, SDL_TimerID, Uint32) -> Uint32 {
+								SDL_Event key{};
+								key.type     = SDL_EVENT_KEY_DOWN;
+								key.key.key  = SDLK_ESCAPE;
+								key.key.down = true;
+								SDL_PushEvent(&key);
+								return 0;
+							},
+							nullptr);
+					gwin->get_gump_man()->prompt_for_number(0, 10, 1, 5, nullptr, &escaped);
+					cout << "Pause test: plain menu closed" << endl;
+				}
+			}
+		}
 		// QOTC_TEST_DOCK=<tiles> (2026-12-12, host and guest; may be
 		// negative): once a guest is in, the host takes the party to
 		// Britain's ship, sets sail, waits for the crew to sit and the
@@ -15992,6 +16184,9 @@ static void Main_loop_pass(bool input) {
 			}
 			if (gwin->is_dirty()) {    // Note the ending else in the above #if!
 				gwin->paint_dirty();
+				if (!input) {
+					gwin->get_gump_man()->paint_live_overlay();
+				}
 			}
 			// Reset it for lerping.
 			last_x = last_y = -1;

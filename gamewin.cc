@@ -3166,6 +3166,7 @@ void Game_window::show_items(
 		if (!mobjxy.empty() && Notebook_gump::get_instance() == nullptr) {
 			// Make sure menu is visible on the screen
 			Itemmenu_gump itemgump(&mobjxy, x, y);
+			Friend_mode_next_modal_live();    // Co-op: the game goes on.
 			Game_window::get_instance()->get_gump_man()->do_modal_gump(&itemgump, Mouse::hand, itemgump.get_outline_painter());
 			obj = nullptr;
 		}

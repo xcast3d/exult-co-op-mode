@@ -495,6 +495,21 @@ bool Gump_manager::close_gump(Gump* gump) {
 	return ret;
 }
 
+void Gump_manager::paint_live_overlay() {
+	if (live_paint) {
+		live_paint->paint();
+	}
+}
+
+bool Gump_manager::is_open(const Gump* gump) const {
+	for (const Gump_list* each = open_gumps; each; each = each->next) {
+		if (each->gump == gump) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /*
  *  Remove a gump from the chain
  */
@@ -1100,7 +1115,9 @@ bool Gump_manager::do_modal_gump(
 	do {
 		Delay();                         // Wait a fraction of a second.
 		if (live) {
+			live_paint = paint;
 			Friend_mode_live_pass();
+			live_paint = nullptr;
 		} else {
 			Friend_mode_background_poll();    // Keep Friend Mode peers connected.
 		}

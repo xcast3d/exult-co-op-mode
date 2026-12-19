@@ -95,6 +95,9 @@ public:
 	}
 
 	Gump* find_gump(int x, int y, bool pers = true);    // Find gump x,y is in
+	// Co-op: the main loop, under a live modal, painted the world: its paint too.
+	void  paint_live_overlay();
+	bool  is_open(const Gump* gump) const;    // Still among the open ones?
 	Gump* find_gump(const Game_object* obj);            // Find gump that object is in
 	// Find gump for object obj:
 	Gump* find_gump(const Game_object* owner, int shapenum);
@@ -154,6 +157,7 @@ private:
 	void render_gumps_to_layer(bool modal);
 
 	BackgroundPaintable* background = nullptr;
+	Paintable*           live_paint = nullptr;    // A live modal's, over the world.
 
 public:
 	struct GumpListIterator {

@@ -871,7 +871,33 @@ bool Dragging_info::drop(
 
 	bool escaped = false;
 	if (quantity > 1 && (!on_gump || on_gump != gump) && drop && !aimed_drop) {
+		// Co-op: the game goes on meanwhile (2026-12-18: the host sorting loot
+		// stopped the guests over and over).  The thing itself is in hand, but
+		// either window may close under the question.
+		Game_object_weak holder;
+		if (gump && gump->get_container()) {
+			holder = weak_from_obj(gump->get_container());
+		}
+		const int scrollx = gwin->get_scrolltx();
+		const int scrolly = gwin->get_scrollty();
+		Friend_mode_next_modal_live();
 		quantity = gumpman->prompt_for_number(0, quantity, 1, quantity, nullptr, &escaped);
+		if (gump && !gumpman->is_open(gump)) {    // Put back without it.
+			const Game_object_shared kept = holder.lock();
+			old_owner = kept ? kept->as_container() : nullptr;
+			if (!old_owner) {
+				old_owner = gwin->get_controlled_actor();
+			}
+			gump = nullptr;
+			return false;
+		}
+		if (on_gump != gumpman->find_gump(x, y)) {
+			return false;    // No longer what it was dropped on.
+		}
+		if (!on_gump) {    // The same spot on the map, if the view moved on.
+			x += (scrollx - gwin->get_scrolltx()) * c_tilesize;
+			y += (scrolly - gwin->get_scrollty()) * c_tilesize;
+		}
 	}
 
 	if (quantity <= 0 || escaped) {
@@ -1165,6 +1191,9 @@ bool Game_window::drop_dragged(
 }
 
 void Game_window::stop_dragging() {
+	if (dragging && dragging->dropping) {
+		return;    // In the middle of a drop ("How many?"), which sees to it.
+	}
 	delete dragging;
 	dragging = nullptr;
 }
