@@ -662,6 +662,7 @@ namespace Relight {
 			bool  worn   = false;    // Magic things the party wears.
 			bool  radial = false;    // A plain round glow on screen (x, y), no shadows.
 			float top    = 0;        // Radial: the thing's own height (screen px).
+			int   carrier = -1;      // Who in the party carries it (cap_party_light).
 		};
 
 		std::vector<Lamp> lamps;
@@ -710,6 +711,46 @@ namespace Relight {
 				}
 			}
 			return known[shnum] > 0;
+		}
+
+		// What the party carries and wears, kept from adding up without end
+		// (2026-12-18: a fire sword and full magic armour, with the rest of
+		// the party close by, washed out a dungeon floor and hid its
+		// caltrops).  One person gives at most a torch and a little more;
+		// those close together share about a torch and a half, fading in with
+		// distance so nothing jumps as they spread out.
+		void cap_party_light(Actor* const* party, int cnt) {
+			constexpr float person_most  = 1.0f;     // A torch is 0.8.
+			constexpr float party_most   = 1.2f;
+			constexpr float shared_tiles = 12.0f;    // Apart by this, they don't add up.
+			float           torch[9] = {}, worn[9] = {}, total[9] = {};
+			cnt                      = std::min(cnt, 9);
+			for (const Lamp& l : lamps) {
+				if (l.carrier >= 0 && l.carrier < cnt) {
+					(l.worn ? worn : torch)[l.carrier] += l.power;
+				}
+			}
+			for (int i = 0; i < cnt; i++) {
+				worn[i]  = std::min(worn[i], std::max(0.0f, person_most - torch[i]));
+				total[i] = torch[i] + worn[i];
+			}
+			for (Lamp& l : lamps) {
+				const int i = l.carrier;
+				if (i < 0 || i >= cnt) {
+					continue;
+				}
+				float sum = 0;
+				for (int j = 0; j < cnt; j++) {
+					if (total[j] > 0) {
+						const float apart = i == j ? 0.0f : float(party[i]->distance(party[j]));
+						sum += total[j] * std::max(0.0f, 1.0f - apart / shared_tiles);
+					}
+				}
+				if (l.worn) {
+					l.power = worn[i];    // One lamp for all a person wears.
+				}
+				l.power *= std::min(1.0f, party_most / std::max(sum, 0.01f));
+			}
 		}
 
 		// Moongates are light, not solid: no shadow, no occlusion.
@@ -1057,6 +1098,7 @@ namespace Relight {
 			l.y      = hy + 4.0f * lift - 2.0f;
 			l.radius = 70.0f + 15.0f * std::min(act->get_light_source(), 4);
 			l.power  = 0.8f;
+			l.carrier = i;
 			if (gwin->is_in_dungeon() || (in_buffer(hx, hy) && covered[idx(hx, hy)])) {
 				l.radius = 128.0f;
 				l.indoor = true;
@@ -1146,11 +1188,13 @@ namespace Relight {
 			l.power  = std::min(1.0f, 0.35f + 0.25f * worn);    // 1.3 was too hot (2026-12-02).
 			l.magic  = true;
 			l.worn   = true;
+			l.carrier = i;
 			if (gwin->is_in_dungeon() || (in_buffer(hx, hy) && covered[idx(hx, hy)])) {
 				l.indoor = true;
 			}
 			lamps.push_back(l);
 		}
+		cap_party_light(party, cnt);
 		// The Light spell: a wide, pale glow over whoever the view follows.
 		const Actor* viewer = gwin->get_camera_actor() ? gwin->get_camera_actor() : gwin->get_main_actor();
 		if (gwin->is_special_light() && viewer && viewer->get_lift() < skip) {

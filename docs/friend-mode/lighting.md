@@ -162,11 +162,16 @@ ground.
 | Source | How it's found | Radius (px) | Notes |
 |---|---|---|---|
 | Lamps, fires, sconces | `get_object_light()` (the game's own light data) | 60–140 by light level; 128 indoors | Warm; at the middle of the object's top |
-| Carried torches | `get_light_source()` on party members | 85–130; 128 indoors | Head high, power 0.8 |
+| Carried torches | `get_light_source()` on party members | 85–130; 128 indoors | Head high, power 0.8; capped (below) |
 | Light spell | `is_special_light()` | 200 | Pale, even spread, over whoever the view follows |
 | Windows, open shutters | By name | 64 | Daylight, indoors by day only |
 | Moongates, magic items | By name ("magic", "moongate", "crystal", "wand", …, not "dispel"/"unlock") | 36–72 | Blue round glow on the picture, no shadows |
-| Magic the party wears | By name, per worn item | 60 | A fifth of a torch each |
+| Magic the party wears | By name, per worn item | 72–96 by how many | 0.6–1.0 by how many; capped (below) |
+
+**The party's limit** (2026-12-18, `cap_party_light`): one person's torch
+and worn glow come to at most 1.0 (a torch is 0.8; the glow gives way).
+Members close together share at most 1.2, about a torch and a half; each
+counts less with distance, not at all from 12 tiles.
 
 Indoors and in dungeons a lamp fills the room evenly to about 16 tiles
 (128 px). By day indoor lamps run at half strength, so daylight through
