@@ -814,6 +814,11 @@ void Usecode_internal::set_item_frame(
 	if (!set_rotated) {    // Leave bit alone?
 		frame = (item->get_framenum() & 32) | (frame & 31);
 	}
+	// The script can ask for a frame below 0 (a crew member sitting down on a
+	// ship, 2026-12-18), and reading one crashed the game.
+	if (frame < 0) {
+		return;
+	}
 	if (frame == item->get_framenum()) {
 		return;    // Already set to that.
 	}

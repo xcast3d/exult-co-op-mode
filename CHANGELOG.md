@@ -28,6 +28,13 @@ both in `--version` and the version files saved with each game.
 
 ### Changed
 
+- Guests play on while the host sorts loot: dragging part of a stack
+  ("How many?"), the item menu, and aiming a lock pick from that menu no
+  longer stop everyone. Conversations, saving and the main menus still do.
+- The light a party carries has a limit. A torch, a fire sword and glowing
+  magic armour no longer add up until the floor washes out and hides its
+  traps; companions close together share about a torch and a half. Lamps
+  and the Light spell are as bright as before.
 - Docking reaches twice as far, about 24 tiles from a pier or shore, and
   further along it. The ship picks a spot where the whole width of the
   gangplank lands, and only settles for part of it when there's no such
@@ -35,8 +42,16 @@ both in `--version` and the version files saved with each game.
 
 ### Fixed
 
+- Slimes that split, and creatures appearing in dungeons, could end up
+  inside the walls, where nobody could reach them. Now they only appear
+  where they can walk to. A slime already stuck in an older saved game
+  comes out when you fight near it.
 - A ship could dock with its gangplank over open water, where a bird was
   flying by: creatures and other boats no longer count as land.
+- A guest who joined while the ship was sailing saw nobody walk smoothly,
+  and kept walking after letting go of a movement key, until they joined
+  again.
+- The game could crash while the crew took their seats on a ship.
 
 ## 0.9.3, 2026-12-12 (build 390)
 

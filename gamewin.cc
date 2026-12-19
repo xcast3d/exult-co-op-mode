@@ -692,6 +692,13 @@ Map_patch_collection& Game_window::get_map_patches() {
  */
 
 void Game_window::set_moving_barge(Barge_object* b) {
+	// A guest has none of its own: the host's steps move the vehicle.  Joining
+	// while the host sailed, the world came with the ship marked as under way
+	// and nothing here ever ended that: nobody glided, and the guest walked on
+	// after letting go of a key (2026-12-18).
+	if (b && Friend_mode_is_guest()) {
+		return;
+	}
 	if (b && b != moving_barge) {
 		b->gather();    // Will 'gather' on next move.
 		if (!b->contains(main_actor)) {
