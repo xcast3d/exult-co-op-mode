@@ -392,6 +392,61 @@ void Recall_for_near_foes() {
 	Finish_knocked_out();
 }
 
+// A creature shut in a pocket of the rock (eggs put some there before
+// 2026-12-18, and saves keep them) comes out to the nearest floor a player
+// can reach.  Only slimes (they split) made in play, fighting, with no door
+// around them.
+void Free_walled_in() {
+	Game_window*        gwin = Gwin();
+	std::vector<Actor*> players{gwin->get_main_actor()};
+	for (const auto& each : gwin->get_remote_friends()) {
+		players.push_back(each.actor);
+	}
+	constexpr int                        look_tiles = 14;
+	static std::vector<Game_object_weak> freed;    // Once each: no hopping from mound to mound.
+	freed.erase(std::remove_if(freed.begin(), freed.end(), [](const Game_object_weak& one) {
+					return one.expired();
+				}), freed.end());
+	for (Monster_actor* each = Monster_actor::get_first_in_world(); each; each = each->get_next_in_world()) {
+		const int moves = Map_chunk::get_move_flags(each->get_shapenum());
+		const Monster_info* minf = each->get_info().get_monster_info();
+		if (!minf || !minf->splits()) {
+			continue;    // Others may be shut in on purpose: a crypt, till its wall opens.
+		}
+		if (!moves || !each->get_chunk() || each->is_dead() || each->is_in_party() || !each->get_flag(Obj_flags::is_temporary)
+			|| (each->get_type_flags() & MOVE_ETHEREAL) || each->get_schedule_type() != Schedule::combat) {
+			continue;
+		}
+		if (std::any_of(freed.begin(), freed.end(), [each](const Game_object_weak& one) {
+				return one.lock().get() == each;
+			})) {
+			continue;
+		}
+		const Actor* near = nullptr;
+		for (const Actor* player : players) {
+			if (player && player->get_map() == each->get_map() && Friend_mode_is_hostile(player, each)
+				&& player->distance(each) <= look_tiles && (!near || player->distance(each) < near->distance(each))) {
+				near = player;
+			}
+		}
+		if (!near || !Map_chunk::is_sealed_in(each, moves, 12)) {
+			continue;
+		}
+		const Tile_coord spot = Map_chunk::find_reachable_spot(
+				near->get_tile(), each->get_tile(), look_tiles, each->get_shapenum(), each->get_framenum(), moves, false);
+		if (spot.tx < 0) {
+			continue;
+		}
+		const Tile_coord was = each->get_tile();
+		std::cout << "Friend Mode: " << each->get_name() << " freed from the wall at " << was.tx << ',' << was.ty << ',' << was.tz
+				  << " to " << spot.tx << ',' << spot.ty << ',' << spot.tz << std::endl;
+		each->move(spot.tx, spot.ty, spot.tz);
+		freed.push_back(weak_from_obj(each));
+		gwin->set_all_dirty();
+		return;    // One at a time.
+	}
+}
+
 // How far its readied weapon reaches.
 int Weapon_reach(Actor* npc) {
 	int                points = 0;
@@ -991,6 +1046,7 @@ void Friend_battle_frame() {
 		now >= next_foe_look && gwin->in_combat() && !gwin->get_usecode()->in_usecode()) {
 		next_foe_look = now + 1000;
 		Recall_for_near_foes();
+		Free_walled_in();
 	}
 	Return_runners();
 	if (Friend_enemy_tactics) {

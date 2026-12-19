@@ -4717,8 +4717,10 @@ Game_object_shared Actor::clone() {
 	const int frame = get_framenum();
 	const int xs    = info.get_3d_xtiles(frame);
 	const int ys    = info.get_3d_ytiles(frame);
-	// Find spot.
-	const Tile_coord pos = Map_chunk::find_spot(get_tile(), xs > ys ? xs : ys, get_shapenum(), 0, 1);
+	// Find spot: one it could walk to, never across a wall.
+	const Tile_coord at  = get_tile();
+	const Tile_coord pos = Map_chunk::find_reachable_spot(
+			at, at, xs > ys ? xs : ys, get_shapenum(), 0, Map_chunk::get_move_flags(get_shapenum()), true);
 	if (pos.tx < 0) {
 		return nullptr;    // Failed.
 	}

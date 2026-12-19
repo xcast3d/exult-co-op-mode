@@ -297,7 +297,13 @@ class Monster_egg : public Egg_object {
 	unsigned char  sched, align, cnt;
 
 	void create_monster() const {
-		const Tile_coord dest = Map_chunk::find_spot(get_tile(), 5, mshape, 0, 1);
+		// Not across a wall from its egg.  An egg shut in something (a coffin)
+		// goes by the old way, anywhere near.
+		Tile_coord dest = Map_chunk::find_reachable_spot(
+				get_tile(), get_tile(), 5, mshape, 0, Map_chunk::get_move_flags(mshape), false);
+		if (dest.tx == -1) {
+			dest = Map_chunk::find_spot(get_tile(), 5, mshape, 0, 1);
+		}
 		if (dest.tx != -1) {
 			const Game_object_shared new_monster = Monster_actor::create(mshape, dest, sched, align);
 			Game_object*             monster     = new_monster.get();

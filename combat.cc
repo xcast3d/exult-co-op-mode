@@ -311,7 +311,9 @@ bool Combat_schedule::teleport() {
 	Tile_coord dest = trg->get_tile();
 	dest.tx += 4 - rand() % 8;
 	dest.ty += 4 - rand() % 8;
-	dest = Map_chunk::find_spot(dest, 3, npc, 1);
+	// On the target's side of any wall.
+	dest = Map_chunk::find_reachable_spot(
+			trg->get_tile(), dest, 7, npc->get_shapenum(), npc->get_framenum(), Map_chunk::get_move_flags(npc->get_shapenum()), false);
 	if (dest.tx == -1) {
 		return false;    // No spot found.
 	}

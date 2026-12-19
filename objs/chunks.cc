@@ -41,10 +41,15 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "gamewin.h"
 #include "ignore_unused_variable_warning.h"
 #include "miscinf.h"
+#include "monstinf.h"
 #include "objiter.h"
 #include "objs.h"
 #include "ordinfo.h"
 #include "shapeinf.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <vector>
 
 using std::rand;
 using std::vector;
@@ -1327,6 +1332,185 @@ Tile_coord Map_chunk::find_spot(
 	// Get direction from pos. to object.
 	const int dir = static_cast<int>(Get_direction(pos.ty - t2.ty, t2.tx - pos.tx));
 	return find_spot(pos, dist, obj->get_shapenum(), obj->get_framenum(), max_drop, dir, where);
+}
+
+/*
+ *  Where a creature can get to on foot (2026-12-18).  find_spot() takes any
+ *  free place near by, and looks as if everyone could fly, so gaps in the rock
+ *  between a dungeon's walls count: an egg making several creatures put some
+ *  there (about one place in thirty, over all of Black Gate's eggs), where
+ *  nobody could reach them.
+ */
+
+namespace {
+	class Spot_flood {
+	public:
+		struct Spot {
+			int  dx, dy, tz;
+			bool free;    // No one stands there.
+		};
+
+		std::vector<Spot> spots;
+		bool              open_edge = false;    // Goes on past 'dist'.
+		bool              has_door  = false;    // Something usable shuts it in.
+
+		Spot_flood(const Tile_coord& f, int d, int shapenum, int framenum, int flags, bool placed)
+				: from(f), dist(d), move_flags(flags), seen((2 * d + 1) * (2 * d + 1), false) {
+			const Shape_info& info = ShapeID::get_info(shapenum);
+			xs                     = info.get_3d_xtiles(framenum);
+			ys                     = info.get_3d_ytiles(framenum);
+			zs                     = std::max(1, info.get_3d_height());
+			if (placed) {
+				seen[index(0, 0)] = true;
+				spots.push_back({0, 0, from.tz, false});
+			} else {    // Any way it can stand that takes in 'from'.
+				for (int dy = 0; dy < ys && spots.empty(); ++dy) {
+					for (int dx = 0; dx < xs && spots.empty(); ++dx) {
+						if (dx <= dist && dy <= dist) {
+							visit(dx, dy, from.tz);
+						}
+					}
+				}
+			}
+			for (size_t i = 0; i < spots.size(); ++i) {    // (Grows as it goes.)
+				const Spot at = spots[i];
+				visit(at.dx + 1, at.dy, at.tz);
+				visit(at.dx - 1, at.dy, at.tz);
+				visit(at.dx, at.dy + 1, at.tz);
+				visit(at.dx, at.dy - 1, at.tz);
+			}
+		}
+
+	private:
+		Tile_coord        from;
+		int               dist, move_flags;
+		int               xs = 1, ys = 1, zs = 1;
+		std::vector<bool> seen;
+
+		size_t index(int dx, int dy) const {
+			return size_t(dy + dist) * (2 * dist + 1) + (dx + dist);
+		}
+
+		void visit(int dx, int dy, int tz) {
+			const bool outside = std::abs(dx) > dist || std::abs(dy) > dist;
+			if (outside ? open_edge : seen[index(dx, dy)]) {
+				return;
+			}
+			Spot spot{dx, dy, tz, true};
+			if (!fits(spot)) {
+				return;    // (Perhaps from another side, at another height.)
+			}
+			if (outside) {
+				open_edge = true;
+				return;
+			}
+			seen[index(dx, dy)] = true;
+			spots.push_back(spot);
+		}
+
+		bool fits(Spot& spot) {
+			Game_map* gmap = Game_window::get_instance()->get_map();
+			int       high = -1;
+			for (int y = 0; y < ys; ++y) {
+				for (int x = 0; x < xs; ++x) {
+					const Tile_coord t(
+							(from.tx + spot.dx - x + c_num_tiles) % c_num_tiles, (from.ty + spot.dy - y + c_num_tiles) % c_num_tiles,
+							spot.tz);
+					Map_chunk* chunk = gmap->get_chunk(t.tx / c_tiles_per_chunk, t.ty / c_tiles_per_chunk);
+					chunk->setup_cache();
+					int lift = spot.tz;
+					if (chunk->is_blocked(
+								zs, spot.tz, t.tx % c_tiles_per_chunk, t.ty % c_tiles_per_chunk, lift, move_flags, 1)) {
+						Game_object* blocker = nullptr;
+						for (int z = 0; z < zs && !blocker; ++z) {
+							blocker = Game_object::find_blocking(Tile_coord(t.tx, t.ty, spot.tz + z));
+						}
+						if (!blocker || !blocker->as_actor()) {
+							has_door = has_door || (blocker && (blocker->get_info().is_door() || blocker->usecode_exists()));
+							return false;
+						}
+						spot.free = false;    // Someone's there: past them, perhaps.
+						lift      = spot.tz;
+					}
+					high = std::max(high, lift);
+				}
+			}
+			spot.tz = high;
+			return true;
+		}
+	};
+}    // namespace
+
+int Map_chunk::get_move_flags(int shapenum) {
+	const Monster_info* inf = ShapeID::get_info(shapenum).get_monster_info();
+	if (!inf) {
+		return MOVE_WALK;
+	}
+	const int flags = inf->get_flags();
+	int       moves = 0;
+	if ((flags >> Monster_info::fly) & 1) {
+		moves |= MOVE_FLY;
+	}
+	if ((flags >> Monster_info::swim) & 1) {
+		moves |= MOVE_SWIM;
+	}
+	if ((flags >> Monster_info::walk) & 1) {
+		moves |= MOVE_WALK;
+	}
+	if (!moves && ((flags >> Monster_info::ethereal) & 1)) {
+		moves = MOVE_WALK;    // Wisps: somewhere they can be met.
+	}
+	return moves;
+}
+
+Tile_coord Map_chunk::find_reachable_spot(
+		const Tile_coord& from, const Tile_coord& want, int dist, int shapenum, int framenum, int move_flags, bool placed) {
+	const Spot_flood flood(from, dist, shapenum, framenum, move_flags, placed);
+	struct Found {
+		int               away;
+		int               order;    // Any of the nearest, as likely.
+		Spot_flood::Spot  spot;
+	};
+	std::vector<Found> found;
+	auto               tile_of = [&from](const Spot_flood::Spot& spot) {
+        return Tile_coord(
+                (from.tx + spot.dx + c_num_tiles) % c_num_tiles, (from.ty + spot.dy + c_num_tiles) % c_num_tiles, spot.tz);
+	};
+	for (const auto& spot : flood.spots) {
+		if (spot.free) {
+			found.push_back({tile_of(spot).distance_2d(want), rand(), spot});
+		}
+	}
+	std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) {
+		return a.away != b.away ? a.away < b.away : a.order < b.order;
+	});
+	// And back again: not up on a ledge it can't step down from.
+	constexpr size_t most_tries = 40;
+	for (size_t i = 0; i < found.size() && i < most_tries; ++i) {
+		const Spot_flood::Spot& spot   = found[i].spot;
+		const Spot_flood::Spot& start  = flood.spots.front();
+		const Tile_coord        tile   = tile_of(spot);
+		const int               across = std::max(std::abs(spot.dx - start.dx), std::abs(spot.dy - start.dy));
+		const Spot_flood        back(tile, across + 2, shapenum, framenum, move_flags, true);
+		for (const auto& each : back.spots) {
+			if (spot.dx + each.dx == start.dx && spot.dy + each.dy == start.dy) {
+				return tile;
+			}
+		}
+	}
+	return Tile_coord(-1, -1, -1);
+}
+
+bool Map_chunk::is_sealed_in(Game_object* obj, int move_flags, int most) {
+	auto shut_in = [most](const Spot_flood& flood) {
+		return !flood.open_edge && !flood.has_door && static_cast<int>(flood.spots.size()) <= most;
+	};
+	if (!shut_in(Spot_flood(obj->get_tile(), 6, obj->get_shapenum(), obj->get_framenum(), move_flags, true))) {
+		return false;
+	}
+	// A big one may only be in a tight place, where a person can walk up to it.
+	constexpr int person = 721;    // The Avatar's shape.
+	return shut_in(Spot_flood(obj->get_tile(), 6, person, 0, MOVE_WALK, true));
 }
 
 /*

@@ -1520,8 +1520,12 @@ USECODE_INTRINSIC(summon) {
 		return Usecode_value(0);
 	}
 	const Tile_coord start = gwin->get_main_actor()->get_tile();
-	const Tile_coord dest  = Map_chunk::find_spot(
-            start, 5, shapenum, 0, 1, -1, gwin->is_main_actor_inside() ? Map_chunk::inside : Map_chunk::outside);
+	// Where it can reach the Avatar, if there's such a spot.
+	Tile_coord dest = Map_chunk::find_reachable_spot(start, start, 5, shapenum, 0, Map_chunk::get_move_flags(shapenum), false);
+	if (dest.tx == -1) {
+		dest = Map_chunk::find_spot(
+				start, 5, shapenum, 0, 1, -1, gwin->is_main_actor_inside() ? Map_chunk::inside : Map_chunk::outside);
+	}
 	if (dest.tx == -1) {
 		return Usecode_value(0);
 	}
@@ -1837,6 +1841,9 @@ USECODE_INTRINSIC(clone) {
 		modified_map                       = true;
 		const Game_object_shared new_npc   = npc->clone();
 		auto*                    clonednpc = static_cast<Actor*>(new_npc.get());
+		if (!clonednpc) {
+			return Usecode_value(0);    // No room.
+		}
 		clonednpc->set_alignment(Actor::good);
 		clonednpc->set_schedule_type(Schedule::combat);
 		return Usecode_value(clonednpc);

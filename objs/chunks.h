@@ -301,6 +301,20 @@ public:
 	static Tile_coord find_spot(
 			const Tile_coord& pos, int dist, Game_object* obj, int max_drop = 0, Find_spot_where where = anywhere);
 
+	// How creatures of a shape get about (MOVE_ flags), without walking
+	// through walls: 0 if they stay put.
+	static int get_move_flags(int shapenum);
+	// The free spot nearest 'want' that a creature could walk to from 'from',
+	// within 'dist' tiles of it.  It may pass other creatures, not walls, rock
+	// or closed doors, and can walk back.  'placed': it stands at 'from' already; else it must fit
+	// there first.  (-1, -1, -1) if none.
+	static Tile_coord find_reachable_spot(
+			const Tile_coord& from, const Tile_coord& want, int dist, int shapenum, int framenum, int move_flags, bool placed);
+	// Is a creature shut in a pocket of at most 'most' spots, with no door (or
+	// anything else that can be used) around it, where no person could walk up
+	// to it either?
+	static bool is_sealed_in(Game_object* obj, int move_flags, int most);
+
 	// Set area within egg's influence.
 	void set_egged(Egg_object* egg, TileRect& tiles, bool add) {
 		need_cache()->set_egged(egg, tiles, add);
